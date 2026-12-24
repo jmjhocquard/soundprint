@@ -88,3 +88,12 @@ export const CATALOGUE: readonly CatalogueFamily[] = (data as unknown as Row[]).
 
 /** The name of a family drawn in its own letters, relative to `fonts/`. */
 export const specimenOf = (family: FontFamily): string => `${family.id}/name.svg`;
+
+/** Stands in for a font that cannot be had, so it is one that has every common letter. */
+const STAND_IN = 'schibsted-grotesk';
+
+/** All families, the stand-in first, as `FontLibrary` wants them. */
+export const FAMILIES: readonly [CatalogueFamily, ...CatalogueFamily[]] = [
+  CATALOGUE.find(({ id }) => id === STAND_IN) as CatalogueFamily,
+  ...CATALOGUE.filter(({ id }) => id !== STAND_IN),
+];

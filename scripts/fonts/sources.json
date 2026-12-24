@@ -3271,6 +3271,7 @@
     },
     {
       "id": "fragment-mono",
+      "cap": 0.7,
       "name": "Fragment Mono",
       "designers": ["Wei Huang", "URW Design Studio"],
       "foundry": "Wei Huang",
@@ -3585,6 +3586,7 @@
     },
     {
       "id": "grenze-gotisch",
+      "cap": 0.6,
       "name": "Grenze Gotisch",
       "designers": ["Omnibus-Type"],
       "foundry": "Omnibus-Type",
@@ -8676,6 +8678,7 @@
     },
     {
       "id": "schibsted-grotesk",
+      "cap": 0.7,
       "name": "Schibsted Grotesk",
       "designers": ["Bakken & Bæck", "Henrik Kongsvoll"],
       "foundry": "Schibsted ASA",

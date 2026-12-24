@@ -150,7 +150,7 @@ export class FontLibrary {
   }
 }
 
-async function fetchFile(url: string): Promise<ArrayBuffer> {
+export async function fetchFile(url: string): Promise<ArrayBuffer> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Font request failed with status ${response.status}.`);
   return response.arrayBuffer();

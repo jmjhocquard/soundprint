@@ -8,9 +8,10 @@ import type { Doc, DocObject, Role, TextObject, TextStyle } from './types.ts';
 const VOICES: Record<VoiceId, readonly [string, Record<string, number>, number, number]> = {
   grotesk: ['schibsted-grotesk', { wght: 900 }, -0.03, 0.88],
   wide: ['unbounded', { wght: 700 }, -0.035, 0.98],
-  condensed: ['big-shoulders-display', { wght: 800 }, -0.005, 0.88],
+  // The library's cut of this face draws its former weight of 800 at 733.
+  condensed: ['big-shoulders', { wght: 733, opsz: 72 }, -0.005, 0.88],
   serif: ['gloock', { wght: 400 }, -0.015, 0.98],
-  mono: ['martian-mono', { wght: 300 }, -0.05, 1.12],
+  mono: ['martian-mono', { wght: 300, wdth: 100 }, -0.05, 1.12],
   gothic: ['grenze-gotisch', { wght: 700 }, 0, 0.78],
 };
 

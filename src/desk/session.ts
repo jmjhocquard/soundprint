@@ -1,8 +1,8 @@
 import type { SoundMap } from '../audio/soundmap.ts';
 import type { Doc } from '../doc/types.ts';
 import { Editor } from '../editor/editor.ts';
-import { CLASSIC_FAMILIES } from '../fonts/classic.ts';
-import { FontLibrary } from '../fonts/library.ts';
+import { FAMILIES } from '../fonts/catalogue.ts';
+import { FontLibrary, fetchFile } from '../fonts/library.ts';
 import type { Pictures } from '../output/rasters.ts';
 import { type Evaluated, leavesOf } from '../scene/evaluate.ts';
 import { ArtStore } from './artwork.ts';
@@ -14,7 +14,9 @@ export class NotReadyError extends Error {
 
 /** The open document with everything it is drawn from: fonts, sounds, finished artwork, pictures. */
 export class Session {
-  readonly library = new FontLibrary(CLASSIC_FAMILIES);
+  readonly library = new FontLibrary(FAMILIES, (path) =>
+    fetchFile(`${import.meta.env.BASE_URL}fonts/${path}`),
+  );
   readonly art: ArtStore;
   readonly editor: Editor;
   readonly #sounds = new Map<string, SoundMap>();

@@ -1995,6 +1995,7 @@
     "weights": { "Regular": 400 },
     "features": "c2sc calt case frac smcp zero ss01 ss02",
     "featureNames": { "ss01": "Name: Fragment Logo", "ss02": "Name: Alternate r" },
+    "cap": 0.7,
     "faces": [
       { "weight": 400, "files": ["fragment-mono/FragmentMono-Regular.woff2"], "bytes": 46044 },
       {
@@ -2265,6 +2266,7 @@
       "Black": 900
     },
     "features": "case dlig frac liga lnum onum pnum salt tnum zero ss01",
+    "cap": 0.6,
     "faces": [{ "files": ["grenze-gotisch/GrenzeGotisch-wght.woff2"], "bytes": 81096 }]
   },
   {
@@ -5867,6 +5869,7 @@
       "Black": 900
     },
     "features": "calt case dlig frac liga pnum tnum zero",
+    "cap": 0.7,
     "faces": [
       { "files": ["schibsted-grotesk/SchibstedGrotesk-wght.woff2"], "bytes": 70444 },
       {

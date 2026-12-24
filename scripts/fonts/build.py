@@ -150,7 +150,10 @@ def catalogue_entry(made: dict) -> dict:
     labels = {tag: name for r in reversed(readings) for tag, name in r.feature_names.items()}
     if labels:
         entry["featureNames"] = dict(sorted(labels.items()))
-    if any(reading.cap_is_wrong for reading in readings):
+    if "cap" in family:
+        # As 1.x had rounded it, so that old links keep their baselines.
+        entry["cap"] = family["cap"]
+    elif any(reading.cap_is_wrong for reading in readings):
         # One height serves the whole family, so it is that of the plainest cut.
         entry["cap"] = min(files, key=plainness)["reading"].cap
     if "loose" in family:

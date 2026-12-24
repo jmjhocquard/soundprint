@@ -1,8 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CLASSIC_FAMILIES } from '../src/fonts/classic.ts';
 import { type FontFamily, FontLibrary, nearestFace } from '../src/fonts/library.ts';
-import { classicTypefaces } from './support/typefaces.ts';
 
 const file = (name: string, weight: number, subset = 'latin') =>
   `@fontsource/${name}/files/${name}-${subset}-${weight}-normal.woff`;
@@ -93,16 +91,5 @@ describe('the font library', () => {
     expect(pick({})).toBe('regular');
     expect(pick({ axes: { wght: 700 } })).toBe('heavy');
     expect(pick({ italic: true, axes: { wght: 700 } })).toBe('italic');
-  });
-
-  it('knows the typefaces of 1.x as the recorded sheets were compared with', async () => {
-    const recorded = await classicTypefaces();
-    const names: string[] = [];
-    for (const { id, cap, loose, faces } of CLASSIC_FAMILIES) {
-      names.push(id);
-      expect(recorded.cuts(style(id)), id).toHaveLength(faces[0].files.length);
-      expect(recorded.notes?.(id), id).toEqual({ cap, ...(loose && { loose }) });
-    }
-    expect(new Set(names).size).toBe(7);
   });
 });

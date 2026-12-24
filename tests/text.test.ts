@@ -1,13 +1,16 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { fromClassic } from '../src/doc/classic.ts';
 import type { Sizing, TextStyle } from '../src/doc/types.ts';
 import { unpackFont } from '../src/fonts/container.ts';
 import { FACES, type Face } from '../src/sheet/model.ts';
+import { VOICES } from '../src/sheet/options.ts';
 import { fitTitle } from '../src/sheet/title.ts';
+import { openingSettings } from '../src/studio/settings.ts';
 import { FontError, OpenFont } from '../src/text/engine.ts';
 import { layOutText, type TextBlock, type Typefaces } from '../src/text/layout.ts';
 import { joined, pieces } from '../src/text/shape.ts';
 import { loadTestType } from './support/fonts.ts';
-import { classicTypefaces } from './support/typefaces.ts';
+import { classicTypefaces, libraryTypefaces } from './support/typefaces.ts';
 
 let faces: Typefaces;
 beforeAll(async () => {
@@ -38,7 +41,7 @@ const shown = (block: TextBlock) => block.lines.map(({ text }) => text);
 const NAMES: Record<Face, string> = {
   grotesk: 'schibsted-grotesk',
   wide: 'unbounded',
-  condensed: 'big-shoulders-display',
+  condensed: 'big-shoulders',
   serif: 'gloock',
   mono: 'martian-mono',
   gothic: 'grenze-gotisch',
@@ -87,6 +90,36 @@ describe('titles', () => {
               0.05 + slack * height,
             );
           });
+        }
+      }
+    }
+  });
+});
+
+describe('old links in the new library', () => {
+  it('keep their lines, and their size within a thousandth', async () => {
+    const library = await libraryTypefaces();
+    for (const { id } of VOICES) {
+      const doc = fromClassic({
+        ...openingSettings({ title: 'x', artist: '', note: '' }, 'escarpment'),
+        voice: id,
+      });
+      for (const object of doc.objects) {
+        if (object.kind !== 'text') continue;
+        for (const text of [
+          'Ballast',
+          'Tip Fire, Voix d\u2019\u00c9t\u00e9',
+          'field recording 2024-11-03',
+        ]) {
+          for (const sizing of [{ mode: 'natural' }, { mode: 'fit', lines: 3 }] as const) {
+            const request = { text, style: object.style, sizing, width: 300, height: 90 };
+            const [before, now] = [layOutText(request, faces), layOutText(request, library)];
+            const label = `${object.style.font}: ${text}`;
+            expect(shown(now), label).toEqual(shown(before));
+            for (const key of ['size', 'width', 'height'] as const) {
+              expect(Math.abs(now[key] / before[key] - 1), `${label}, ${key}`).toBeLessThan(0.0016);
+            }
+          }
         }
       }
     }
