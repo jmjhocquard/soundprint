@@ -249,6 +249,136 @@
   gap: 8px;
 }
 
+.desk .keys-wrap {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+}
+
+/* ----------------------------------------------------------------- Paints */
+
+/* Checks show through a colour that is not solid. */
+.chip {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  overflow: hidden;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgb(18 20 19 / 30%);
+}
+.chip[data-none]::before,
+.chip[data-mixed]::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1px),
+    var(--alert) calc(50% - 1px) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+  content: "";
+}
+.chip[data-mixed]::before {
+  background: repeating-linear-gradient(135deg, var(--soft) 0 2px, transparent 2px 6px);
+}
+.paint {
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+}
+.paint .pick-field {
+  justify-content: flex-start;
+  padding-left: 6px;
+}
+.paint .pick-field > .paint-says {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.paint > .button-bare {
+  width: 24px;
+  margin-left: 4px;
+}
+.paint-popup {
+  display: grid;
+  gap: 8px;
+  width: 288px;
+  overflow-y: auto;
+}
+.colour-pick,
+.stops {
+  display: grid;
+  gap: 8px;
+}
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.slots .key {
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+  background: none;
+}
+.slots .chip {
+  width: 100%;
+  height: 28px;
+}
+.slots .key[data-checked] {
+  background: none;
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.slots .key:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+.stops-control {
+  padding: 0 9px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.stops-track {
+  position: relative;
+  height: 24px;
+  margin-bottom: 12px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(18 20 19 / 30%);
+}
+.stops-thumb {
+  width: 18px;
+  height: 24px;
+}
+.stops-thumb .chip {
+  width: 18px;
+  height: 18px;
+  margin-top: 17px;
+  border: 2px solid var(--panel);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.stops-thumb[data-chosen] .chip {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.stops-thumb:has(:focus-visible) .chip {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.stops-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+@media (pointer: coarse) {
+  .slots .key {
+    width: 40px;
+    min-height: 40px;
+  }
+  .slots .chip {
+    height: 40px;
+  }
+}
+
 /* ------------------------------------------------------------------ Tools */
 
 .tools {
