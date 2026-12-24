@@ -61,7 +61,7 @@ Three strategies, chosen by the person:
 
 - **Scale**: centres keep their relative place, and sizes follow the ratio of the short sides. Every page has one such scalar, so any way there and back is exact.
 - **Pin**: each object keeps its distance to the edges or centre lines it is pinned to.
-- **Reflow**: objects still under automatic layout are arranged again for the new page. Objects placed by hand, or opted out, are pinned instead.
+- **Reflow**: objects still under automatic layout are arranged again for the new page. Objects placed by hand, or opted out, first take the size of the new page by the ratio of the short sides and are then pinned to its shape. Turning a page leaves their size alone, and a poster made into a postcard still looks like the poster.
 
 None of the three can be undone by arithmetic. Measured with 20,000 random placements and ten round trips each, floating point changed the last bits of 10% of scaled centres, 35% of scaled sizes and 37% of pinned positions, by at most 2e-13 mm. That is invisible, but the document would no longer be the same document.
 
@@ -72,7 +72,7 @@ So nothing is undone by arithmetic (`src/doc/page.ts`). Each object keeps one re
 - An edit needs no bookkeeping. If an object no longer has what the last change gave it, somebody edited it, and the page it is on becomes its new home. This holds for the whole object: changing only its type size on the second page also makes that page its home.
 - "Geometry" is everything a strategy may touch: placement, type size, strokes, the artwork's line unit. Margins and guides of the page go through the same function.
 - There is one record for each object, however many pages it has seen.
-- An object under automatic layout has no home of its own. Scale and Pin take it out of the layout, starting from where the layout had put it. Going home, or choosing Reflow, puts it back.
+- An object under automatic layout has no home of its own. Scale and Pin take it out of the layout, starting from where the layout had put it. Going home puts it back. What the layout had written into it is remembered with its home (`given`) and taken back too, except where a person has changed it since.
 
 A property test walks at random over eight pages, the three strategies and edits, and compares every step with one direct change from the last edit.
 
@@ -83,6 +83,8 @@ Layouts of 1.x become arrangers: given a page and the objects with a role (`art`
 Title, artist, note and every measured figure are text objects of their own. A figure is a text with a field in it, such as `Peak {peak}`. A layout with a table sets the figures it knows as label, tab, value, and leaves a text alone that a person has changed.
 
 These placements are worked out when the document is evaluated and are not stored. The document only says which layout it uses and which objects follow it. A longer title, a font that arrives late or a new page therefore never leaves a stale position behind, and Reflow of an automatic object has nothing to drift. An object leaves automatic layout as soon as its placement is edited by hand: the placement it had at that moment is written into the document, and the edit applies to it. It can be put back.
+
+Only edits to what the layout decides have this effect (`src/editor/adjust.ts`). Another colour or typeface leaves a title in the layout.
 
 An object placed by hand still counts when the layout works out the others, although it does not follow. Otherwise the artwork would jump into the room of the title at the first touch. Deleting or hiding an object does give its room away.
 

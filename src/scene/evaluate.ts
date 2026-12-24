@@ -2,7 +2,7 @@ import type { ArtRequest } from '../art/generate.ts';
 import type { Box, Layer } from '../art/geometry.ts';
 import type { InkPlan } from '../art/inks.ts';
 import type { SoundMap } from '../audio/soundmap.ts';
-import type { Patch, SetText } from '../doc/arrange.ts';
+import type { Arranged, Patch, SetText } from '../doc/arrange.ts';
 import {
   expandStops,
   isGradient,
@@ -80,6 +80,8 @@ export interface Evaluated {
   scene: Scene;
   /** Every leaf as the layout and its own text leave it, hidden ones too. */
   objects: ReadonlyMap<string, Leaf>;
+  /** What the layout decided about those that follow it. */
+  arranged: Arranged;
   blocks: ReadonlyMap<string, TextBlock>;
   /** What each artwork shows once it is drawn. */
   art: ReadonlyMap<string, ArtWanted>;
@@ -280,6 +282,7 @@ export function evaluate(doc: Doc, resources: Resources): Evaluated {
       ground: fillOf(doc.ground, palette, size.width, size.height, sheet),
     },
     objects,
+    arranged,
     blocks,
     art,
     missing,

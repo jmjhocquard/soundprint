@@ -30,6 +30,7 @@ import {
   DOC_VERSION,
   type Doc,
   type DocObject,
+  type Given,
   type ImageObject,
   type LengthUnit,
   type Page,
@@ -70,6 +71,14 @@ export interface ReadNote {
   /** For a person to read. */
   text: string;
 }
+
+/** What a layout may decide about an object besides its place. */
+const GIVEN: readonly string[] = [
+  ...['text', 'style', 'sizing', 'fill', 'hidden', 'offset', 'line'],
+];
+
+const pick = (from: Raw, keys: readonly string[]) =>
+  Object.fromEntries(keys.map((key) => [key, from[key]]));
 
 export type ReadResult =
   | { ok: true; doc: Doc; notes: readonly ReadNote[] }
@@ -143,6 +152,10 @@ class Fields {
 
   keys(): string[] {
     return Object.keys(this.#raw);
+  }
+
+  all(): Raw {
+    return this.#raw;
   }
 
   /** To be called when everything has been read. */
@@ -422,7 +435,45 @@ class DocReader {
     }
     const object = read[kind as keyof typeof read]();
     if (object) fields.done();
-    return object;
+    if (!object?.home || object.kind === 'group') return object;
+    const given = this.#given(fields);
+    if (given === undefined) return object;
+    if (given) return { ...object, home: { ...object.home, given } };
+    fields.note('home.given', 'Damaged. The object no longer remembers its earlier page.');
+    const { home: _, ...rest } = object;
+    return rest;
+  }
+
+  /** What the layout wrote into an object, read as if the object itself had it. */
+  #given(fields: Fields): Given | null | undefined {
+    const object = fields.all();
+    const given = (object.home as Raw).given;
+    if (given === undefined) return undefined;
+    if (!isRecord(given)) return null;
+    const part = (raw: unknown) => {
+      if (!isRecord(raw) || !Object.keys(raw).every((key) => GIVEN.includes(key))) return null;
+      const { home: _, ...tried } = { ...object, ...raw } as Record<string, unknown>;
+      if (raw.style !== undefined) {
+        if (!isRecord(raw.style) || !isRecord(object.style)) return null;
+        tried.style = { ...object.style, ...raw.style };
+      }
+      for (const key of Object.keys(raw)) if (raw[key] === null) delete tried[key];
+      const reader = new DocReader();
+      reader.#page = this.#page;
+      const read = reader.#object(new Fields(tried, '', reader), LIMITS.depth);
+      if (!read || reader.notes.length > 0) return null;
+      const good = read as unknown as Raw;
+      const style = good.style as Raw;
+      return Object.fromEntries(
+        Object.keys(raw).map((key) => {
+          if (raw[key] === null) return [key, null];
+          if (key !== 'style') return [key, good[key]];
+          return [key, pick(style, Object.keys(raw.style as Raw))];
+        }),
+      );
+    };
+    const [was, put] = [part(given.was), part(given.put)];
+    return was && put ? { was, put } : null;
   }
 
   #id(fields: Fields): string {
@@ -491,6 +542,8 @@ class DocReader {
     const page = size(fields.get('page'));
     const was = geometryOf(fields.get('was'));
     const put = geometryOf(fields.get('put'));
+    // Belongs to objects, and is read with them.
+    fields.get('given');
     fields.done();
     if (page && was && put) return { page, was, put };
     fields.note('page', 'Damaged. The object no longer remembers its earlier page.');

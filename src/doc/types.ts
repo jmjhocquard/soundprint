@@ -109,6 +109,16 @@ export type Details = Partial<Record<DetailField, string>>;
 /** How an object takes part in a layout. */
 export type Role = 'art' | 'title' | 'artist' | 'note' | 'fact' | 'panel' | 'frame';
 
+/**
+ * What the layout had written into an object when a page change took it out,
+ * so that going back can take it back. Null is a setting it did not have.
+ */
+export interface Given {
+  was: Readonly<Record<string, unknown>>;
+  put: Readonly<Record<string, unknown>>;
+}
+export type ObjectHome = Home & { given?: Given | undefined };
+
 interface Base {
   id: string;
   /** Given by a person. Without one, the layer list describes the object. */
@@ -117,7 +127,7 @@ interface Base {
   place: Placement;
   /** Placed by the layout. `place` is then only where it was before. */
   auto?: boolean | undefined;
-  home?: Home | undefined;
+  home?: ObjectHome | undefined;
   pins?: Pins | undefined;
   hidden?: boolean | undefined;
   locked?: boolean | undefined;

@@ -75,8 +75,21 @@ export function changePage(
   if (samePage(page, to)) return { now: was };
   // The layout places it again, so there is nothing to work out or remember.
   if (strategy === 'reflow' && was.auto) return { now: was };
-  const put = strategy === 'scale' ? scaled(was, page, to) : pinned(was, page, to, pins);
+  const put =
+    strategy === 'scale'
+      ? scaled(was, page, to)
+      : strategy === 'pin'
+        ? pinned(was, page, to, pins)
+        : reflowed(was, page, to, pins);
   return { now: put, home: { page, was, put } };
+}
+
+/** To the size of the new page first, then to its shape: a poster made a postcard keeps its looks. */
+function reflowed(was: Geometry, from: PageSize, to: PageSize, pins: Pins): Geometry {
+  const size = short(to) / short(from);
+  if (size === 1) return pinned(was, from, to, pins);
+  const alike = { width: from.width * size, height: from.height * size };
+  return pinned(scaled(was, from, alike), alike, to, pins);
 }
 
 const samePage = (a: PageSize, b: PageSize) => a.width === b.width && a.height === b.height;
