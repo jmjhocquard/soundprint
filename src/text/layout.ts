@@ -272,7 +272,9 @@ function flowed(
   const even = sizing.mode === 'width' && sizing.even === true;
 
   let lines: Broken[] = text.split('\n').flatMap((paragraph, i) => {
-    const broken = curve || !wraps ? [paragraph] : wrap(setter, paragraph, room, even, most);
+    // One line alone is cut to its last letter, not to its last whole word.
+    const whole = curve || !wraps || most === 1;
+    const broken = whole ? [paragraph] : wrap(setter, paragraph, room, even, most);
     return broken.map((line, n) => ({
       text: line,
       last: n === broken.length - 1,
