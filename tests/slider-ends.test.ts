@@ -46,6 +46,7 @@ const FRAMES: readonly [number, number][] = [
     [75_000, 12],
     [75_000, 3750],
     [3750, 75_000],
+    [75_000, 75_000],
   ] as [number, number][]),
 ];
 
