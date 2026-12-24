@@ -177,7 +177,7 @@ export const phase: Family = {
           // Silence on an oscilloscope is a point.
           const point = lines.of(inkOf(time, 0)).begin(weight * 1.6, time);
           point.to(x, y);
-          point.to(x + 0.1, y);
+          point.to(x + unit / 24, y);
           continue;
         }
         const own = scaleOf(moment.reach) * radius;

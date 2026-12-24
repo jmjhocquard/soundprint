@@ -101,7 +101,7 @@ export const field: Family = {
   },
 };
 
-function drawEddies({ passage, box, params, inks, reading, seed, unit }: ArtInput) {
+function drawEddies({ passage, box, params, inks, reading, seed, unit, offset }: ArtInput) {
   const get = reader(params);
   const angle = (get('turn') * Math.PI) / 180;
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
@@ -143,8 +143,12 @@ function drawEddies({ passage, box, params, inks, reading, seed, unit }: ArtInpu
   });
 
   const cell = size / 150;
-  const columns = Math.ceil(box.width / cell) + 1;
-  const rows = Math.ceil(box.height / cell) + 1;
+  // Links from 1.x read the noise at the place their frame had on the sheet.
+  const [ox, oy] = [(offset?.x ?? 0) * size, (offset?.y ?? 0) * size];
+  // The short side is 150 cells, whichever way its division rounds.
+  const cells = (side: number) => Math.ceil(side / cell - 1e-6);
+  const columns = cells(box.width) + 1;
+  const rows = cells(box.height) + 1;
   const stream = new Float64Array(columns * rows);
   let low = Number.POSITIVE_INFINITY;
   let high = Number.NEGATIVE_INFINITY;
@@ -154,8 +158,8 @@ function drawEddies({ passage, box, params, inks, reading, seed, unit }: ArtInpu
       const y = box.y + r * cell;
       let value = -(x - mx) * sin + (y - my) * cos;
       const f = 1.6 / size;
-      value +=
-        drift * size * 0.16 * (noise(x * f, y * f) + 0.4 * noise(x * f * 2.3 + 9, y * f * 2.3));
+      const [nx, ny] = [(x + ox) * f, (y + oy) * f];
+      value += drift * size * 0.16 * (noise(nx, ny) + 0.4 * noise(nx * 2.3 + 9, ny * 2.3));
       for (const stone of stones) {
         const d = ((x - stone.x) ** 2 + (y - stone.y) ** 2) / (stone.spread * stone.spread);
         // Falls off slowly, so distant lines still lean towards an event.

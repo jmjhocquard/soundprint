@@ -191,7 +191,9 @@ export class Passage {
   /** Index of the section that holds a time, and how many there are. */
   sectionAt(time: number, sections = this.sections()): number {
     let index = 0;
-    while (index < sections.length - 2 && time >= (sections[index + 1] as number)) index++;
+    // A mark exactly on a boundary may not change sides with the rounding of its place.
+    const at = time + 1e-9;
+    while (index < sections.length - 2 && at >= (sections[index + 1] as number)) index++;
     return index;
   }
 

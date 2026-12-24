@@ -17,6 +17,7 @@ export interface ArtRequest {
   box: Box;
   /** One thousandth of the shorter side of the sheet. */
   unit: number;
+  offset?: { x: number; y: number } | undefined;
 }
 
 /** The same sound and request always give the same marks. */

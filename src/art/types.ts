@@ -44,6 +44,8 @@ export interface ArtInput {
   seed: number;
   /** One thousandth of the shorter side of the sheet. Line weights are given in this. */
   unit: number;
+  /** Where the frame was on a 1.x sheet, in shares of its own short side. */
+  offset?: { x: number; y: number } | undefined;
 }
 
 export interface Family {
@@ -70,7 +72,9 @@ export function inkFor(
   mode: InkMode,
   mark: { pitch: number; level: number; section: number },
 ): InkIndex {
-  if (mode === 'pitch') return mark.pitch < 0.36 ? 0 : mark.pitch < 0.66 ? 1 : 2;
+  // Marks lie on grids, so some land exactly on a limit. Rounding may not decide for them.
+  const pitch = mark.pitch + 1e-9;
+  if (mode === 'pitch') return pitch < 0.36 ? 0 : pitch < 0.66 ? 1 : 2;
   if (mode === 'level') return mark.level > 0.68 ? 1 : mark.level > 0.3 ? 0 : 2;
   if (mode === 'section') return (mark.section % 3) as InkIndex;
   return 0;
