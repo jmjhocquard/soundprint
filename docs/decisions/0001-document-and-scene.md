@@ -36,7 +36,16 @@ Three strategies, chosen by the person:
 
 None of the three can be undone by arithmetic. Measured with 20,000 random placements and ten round trips each, floating point changed the last bits of 10% of scaled centres, 35% of scaled sizes and 37% of pinned positions, by at most 2e-13 mm. That is invisible, but the document would no longer be the same document.
 
-So the document remembers, for each page shape it has had, where every object was and where the change put it. Going back restores the earlier placement of every object that was not edited in between. Repeating a round trip any number of times gives the same document, and a property test with random placements and awkward ratios holds this.
+So nothing is undone by arithmetic (`src/doc/page.ts`). Each object keeps one record, its **home**: the page it was last edited on, its geometry there, and what the latest page change made of it. A page change is always worked out from home, never from the page before.
+
+- Going back to the home page gives exactly what was there. The way taken makes no difference, and repeating a trip any number of times gives the same document.
+- Another strategy for the same page gives that strategy's own result, not a remembered one.
+- An edit needs no bookkeeping. If an object no longer has what the last change gave it, somebody edited it, and the page it is on becomes its new home. This holds for the whole object: changing only its type size on the second page also makes that page its home.
+- "Geometry" is everything a strategy may touch: placement, type size, strokes, the artwork's line unit. Margins and guides of the page go through the same function.
+- There is one record for each object, however many pages it has seen.
+- An object under automatic layout has no home of its own. Scale and Pin take it out of the layout, starting from where the layout had put it. Going home, or choosing Reflow, puts it back.
+
+A property test walks at random over eight pages, the three strategies and edits, and compares every step with one direct change from the last edit.
 
 ## Automatic layout
 
@@ -48,4 +57,6 @@ These placements are worked out when the document is evaluated and are not store
 
 A 1.x link is read by the 1.x reader and turned into a document with the same picture.
 
-"The same picture" is defined by `tests/fixtures/sheets-1.1.jsonl`: the artwork frame and the bounds of every word and rectangle, recorded from the 1.1.0 code for 759 sheets (23 presets, 11 page shapes, 3 sets of words). Bytes cannot be compared, because artwork is now generated at the origin and placed by a matrix. The converter is compared with these records while the 1.x typesetter still sets the words. The text engine changes after that, as a step of its own with its own comparison, so a difference always has one cause.
+"The same picture" is defined by `tests/fixtures/sheets-1.1.jsonl`: the artwork frame and the bounds of every word and rectangle, recorded from the 1.1.0 code for 759 sheets (23 presets, 11 page shapes, 3 sets of words). Bytes cannot be compared, because artwork is now generated at the origin and placed by a matrix. The converter is compared with these records in 1.x sheet units, with HarfBuzz reading the very font files 1.1.0 shipped. There is no step in between with the old typesetter: with the same files, a difference can only come from the engine or from the arrangement, and the bounds of each word tell the two apart.
+
+The records say nothing about the artwork inside its frame. That needs a test of its own: every family and form, generated in the 1.1.0 frame and at the origin, has to give the same points once moved and scaled. Line widths need a tolerance of their own: they are rounded to a quarter of a unit when drawn, and that unit is no longer the same size as in 1.x on pages that are not square.
