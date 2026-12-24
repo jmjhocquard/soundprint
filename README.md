@@ -88,7 +88,7 @@ pnpm dev        # http://localhost:4332/soundprint/
 | `pnpm preview`              | Serves the production build                                                                                                                      |
 | `pnpm lint` / `pnpm format` | Biome check, or check and fix                                                                                                                    |
 | `pnpm test`                 | Unit tests (Vitest)                                                                                                                              |
-| `pnpm test:e2e`             | Browser tests against the production build (Playwright). Run `pnpm build` first, and `pnpm exec playwright install chromium firefox webkit` once |
+| `pnpm test:e2e`             | Browser tests against the production build (Playwright). Run `pnpm build` first, and `pnpm exec playwright install chromium firefox webkit` once. Firefox needs a sound output, real or virtual, to pass the playback tests |
 | `pnpm check`                | All of the above checks in order                                                                                                                 |
 
 Set `SITE_URL` to run the browser tests against a deployed copy. To host the app under another path, change `base` in `vite.config.ts`.
