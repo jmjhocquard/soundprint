@@ -50,6 +50,8 @@ export interface SoundMap {
   correlation: Float32Array;
   /** -1 left to 1 right. Mono is 0. */
   balance: Float32Array;
+  /** 0 for pitched sound, 1 for noise. Maps made by hand may leave it out. */
+  noisiness?: Float32Array;
 
   onsets: Onset[];
   /** Null when no steady pulse stands out. */

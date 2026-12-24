@@ -1,4 +1,5 @@
 import { BANDS } from '../audio/soundmap.ts';
+import { similarity } from '../audio/structure.ts';
 import { type Passage, smooth } from './passage.ts';
 
 /** Finer than anything drawn along time, and quick to blur. */
@@ -45,6 +46,30 @@ const register = (from: number, to: number) => (passage: Passage) => {
   }
   return between(spread(passage.track(track, STEPS)));
 };
+
+const REPEAT_BLOCKS = 256;
+
+/**
+ * How surely each moment comes back after something else was heard, 0 to 1.
+ * Going away from a moment in either direction, likeness first falls. What it
+ * regains later is the return, so a held sound, which never left, has none.
+ */
+export function repetition({ map, range }: Passage): Float32Array {
+  const blocks = REPEAT_BLOCKS;
+  const alike = similarity(map.spectrum, map.chroma, blocks, range.from, range.to);
+  return Float32Array.from({ length: blocks }, (_, i) => {
+    let most = 0;
+    for (const step of [-1, 1]) {
+      let least = 1;
+      for (let j = i + step; j >= 0 && j < blocks; j += step) {
+        const value = alike[i * blocks + j] as number;
+        least = Math.min(least, value);
+        most = Math.max(most, value - least);
+      }
+    }
+    return most;
+  });
+}
 
 /**
  * What of the sound can steer something. Each one is measured, never guessed:
@@ -106,6 +131,23 @@ export const FEATURES = {
     hint: 'Left is zero, centre is a half, right is one.',
     read: (passage) =>
       between(passage.track(passage.map.balance, STEPS).map((value) => (value + 1) / 2)),
+  },
+  noisiness: {
+    name: 'Noise',
+    hint: 'From pitched sound at zero to hiss, breath and cymbals at one.',
+    read: (passage) => {
+      const { noisiness } = passage.map;
+      if (!noisiness) return () => 0;
+      // Pauses hold nothing but the hiss of the recording. It fades out from 24 to 48 dB down.
+      const loud = passage.loudness(STEPS);
+      const track = passage.track(noisiness, STEPS);
+      return between(track.map((value, i) => value * Math.min(1, 2 * (loud[i] as number))));
+    },
+  },
+  repetition: {
+    name: 'Repetition',
+    hint: 'How surely a moment comes back later, or was heard before. What never returns is zero.',
+    read: (passage) => between(repetition(passage)),
   },
   progress: {
     name: 'Time',

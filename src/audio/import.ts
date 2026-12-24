@@ -56,6 +56,8 @@ export async function importAudio(file: File, options: ImportOptions): Promise<S
   const wav = readWavInfo(bytes);
   const seconds = wav ? wav.duration : await abortable(probeDuration(file, signal), signal);
   if (seconds > LIMITS.seconds) throw new AudioImportError('too-long');
+  // Decoders call a WAV without samples broken, but it is only empty.
+  if (wav && seconds === 0) throw new AudioImportError('empty');
 
   const rate = wav ? clamp(wav.sampleRate, MIN_RATE, MAX_RATE) : DEFAULT_RATE;
   const channelCount = wav?.channels ?? readChannelCount(bytes) ?? 2;
