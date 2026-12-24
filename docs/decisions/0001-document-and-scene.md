@@ -30,6 +30,20 @@ The inks of an artwork are clipped to its frame one by one. Clipping them as a g
 
 Artwork is generated in a worker, always at the origin of its own frame, and cached by what it depends on: the shape of the frame counted in line units, never position. Moving, turning or scaling an object together with its line unit changes its matrix and generates nothing. Changing the frame alone generates again at the same line weight.
 
+## Drawing a scene
+
+`src/output/` holds one writer for each format: `canvas.ts`, `png.ts`, `svg.ts` and `pdf.ts`. What they have to agree on is in `trace.ts`, and the pixels of pictures and paper textures in `rasters.ts`.
+
+- **Put together on its own.** A group, an ink with lines of several widths that mixes or is seen through, and a stroke with a gradient are the same case: drawn apart, then laid down as one thing. Canvas uses a second canvas no larger than what is seen of it, SVG a `<g>`, PDF a transparency group. A group that would look the same without it is drawn straight onto the page.
+- **Masks count coverage**, not colour. A mask that is one solid outline becomes a clipping path, which other programs can edit. Any other becomes a soft mask, whose contents SVG and PDF get in white.
+- **Mixing stands on the element itself** in SVG, never on a group around it, or the paper would be shut out.
+- **Line widths** are rounded to a quarter of an artwork unit, a twelfth of a line unit, so that lines share paths. 1.x rounded to a quarter of a sheet unit, so an old link can differ from 1.1 by half a step.
+- **Coordinates** are rounded to what the page needs: artwork within a hundredth of a millimetre, letters and shapes within half of that, and finer on pages under 400 mm, which are often enlarged.
+- **Halftones are dots**, not pixels, so they stay sharp. Paper textures are one tile of 1024 pixels that repeats without a seam, the same for the same seed in every format.
+- **PNG is written by our own encoder**, a band of 1024 rows at a time. A large print does not depend on the largest canvas a browser allows, and the file says how large the sheet is.
+
+`e2e/output.spec.ts` draws twelve awkward scenes through every format and compares pixels: SVG and PNG with the canvas in Chromium, Firefox and WebKit, PDF with the canvas through Poppler. Ten faults planted on purpose, such as an ink out of register, a pattern in the wrong place or a group that shuts the paper out, each made it fail.
+
 ## Changing the page
 
 Three strategies, chosen by the person:

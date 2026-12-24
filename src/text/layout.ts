@@ -1,5 +1,6 @@
 import type { Curve, Sizing, TextStyle } from '../doc/types.ts';
-import { type Cut, pointsOf } from './engine.ts';
+import type { Cut } from './engine.ts';
+import { pointsOf } from './path.ts';
 import {
   joined,
   type Piece,

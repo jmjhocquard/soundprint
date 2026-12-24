@@ -10,8 +10,8 @@ import { eachPoint } from '../src/scene/outline.ts';
 import type { SceneNode } from '../src/scene/types.ts';
 import type { Settings } from '../src/sheet/options.ts';
 import { openingSettings } from '../src/studio/settings.ts';
-import type { Outline } from '../src/text/engine.ts';
 import type { Typefaces } from '../src/text/layout.ts';
+import type { Outline } from '../src/text/path.ts';
 import { demoMap } from './support/sounds.ts';
 import { classicTypefaces } from './support/typefaces.ts';
 

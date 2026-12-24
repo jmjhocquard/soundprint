@@ -1,6 +1,6 @@
 import type { ShapeObject } from '../doc/types.ts';
-import { type Outline, pointsOf } from '../text/engine.ts';
 import type { BlockLine, TextBlock } from '../text/layout.ts';
+import { type Outline, pointsOf } from '../text/path.ts';
 
 /** Distance of the handles that make four curves read as a circle. */
 const KAPPA = 0.5522847498;

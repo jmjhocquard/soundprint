@@ -1,7 +1,7 @@
 import type { Box, Layer } from '../art/geometry.ts';
 import type { ResolvedStop } from '../doc/colour.ts';
 import type { Blend, ImageObject, TextureKind } from '../doc/types.ts';
-import type { Outline } from '../text/engine.ts';
+import type { Outline } from '../text/path.ts';
 import type { Matrix } from './matrix.ts';
 
 /**
@@ -94,7 +94,8 @@ export interface PictureNode extends NodeBase {
   width: number;
   height: number;
   asset: string;
-  treatment: ImageObject['treatment'];
+  /** `silhouette` is only what the picture covers, in `hex`. Masks are made of it. */
+  treatment: ImageObject['treatment'] | 'silhouette';
   hex: string;
   /** Where the whole picture lies. What is outside the frame is cut off. */
   picture: Box;
