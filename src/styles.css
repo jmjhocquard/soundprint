@@ -1,0 +1,520 @@
+:root {
+  --wall: #383936;
+  --rail: #292a27;
+  --field: #1f201d;
+  --text: #efeee6;
+  --muted: #b9bab0;
+  --line: #8c8e85;
+  --acid: #e3f01c;
+
+  --condensed: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --quick: 120ms ease-out;
+  --reveal: 180ms cubic-bezier(0.2, 0, 0, 1);
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--wall);
+  color: var(--text);
+  font: 400 13px / 20px var(--mono);
+  -webkit-text-size-adjust: 100%;
+}
+
+p,
+h1 {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--acid);
+  outline-offset: 2px;
+}
+
+/* Frame: the wall holds the sheet, the rail holds every control. */
+
+.studio {
+  display: grid;
+  grid-template: "wall masthead" auto "wall rail" minmax(0, 1fr) "wall export" auto / minmax(0, 1fr) 312px;
+  height: 100dvh;
+  min-height: 480px;
+  isolation: isolate;
+}
+
+.masthead {
+  grid-area: masthead;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px 12px;
+  background: var(--rail);
+}
+
+.masthead-actions {
+  display: flex;
+  gap: 8px;
+  margin-right: -8px;
+}
+
+.wordmark {
+  font: 700 28px / 28px var(--condensed);
+}
+
+.wall {
+  grid-area: wall;
+  position: relative;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+/* The largest sheet that keeps its shape and 40px clear on every side. */
+.sheet {
+  --clear: 80px;
+  width: min(100cqw - var(--clear), (100cqh - var(--clear)) * var(--ratio));
+  aspect-ratio: var(--ratio);
+}
+
+.poster {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.wall::after {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border: 4px solid var(--acid);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--reveal);
+}
+
+.wall[data-dragging]::after {
+  opacity: 1;
+}
+
+.drop-hint {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  padding: 8px 16px;
+  background: var(--acid);
+  color: var(--rail);
+  font: 600 24px / 28px var(--condensed);
+}
+
+.rail {
+  grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 8px 24px 16px;
+  overflow-y: auto;
+  background: var(--rail);
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
+}
+
+.export {
+  grid-area: export;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 16px 24px;
+  background: var(--rail);
+}
+
+/* Controls */
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.label {
+  font: 600 17px / 20px var(--condensed);
+}
+
+.value {
+  color: var(--text);
+}
+
+.help {
+  color: var(--muted);
+}
+
+.error {
+  padding-left: 12px;
+  border-left: 2px solid var(--acid);
+  animation: reveal var(--reveal);
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+}
+
+.button-row {
+  display: flex;
+  gap: 8px;
+}
+
+.button {
+  flex: 1;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text);
+  font: 600 19px / 24px var(--condensed);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--quick),
+    border-color var(--quick);
+}
+
+.button:active {
+  background: var(--field);
+}
+
+.button.primary {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--rail);
+}
+
+.button[aria-disabled="true"] {
+  cursor: progress;
+}
+
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px;
+  text-decoration: none;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--muted);
+  font: 600 17px / 20px var(--condensed);
+  cursor: pointer;
+  transition: color var(--quick);
+}
+
+.title-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--field);
+  color: var(--text);
+  font: 600 24px / 28px var(--condensed);
+}
+
+.choice {
+  display: flex;
+  gap: 8px;
+}
+
+.option {
+  position: relative;
+  display: flex;
+  cursor: pointer;
+  color: var(--muted);
+  transition: color var(--quick);
+}
+
+.option[data-checked] {
+  color: var(--text);
+}
+
+.option-name {
+  font: 600 17px / 20px var(--condensed);
+}
+
+.layouts .option,
+.shapes .option {
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The hairline keeps dark papers visible on a dark ground. */
+.sheet .poster,
+.layouts .poster,
+.palettes svg {
+  box-shadow: 0 0 0 1px #5c5e56;
+}
+
+/* A selected picture is held by an acid frame with a gap, so it shows on any palette. */
+.layouts .poster,
+.palettes svg {
+  display: block;
+  height: auto;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color var(--quick);
+}
+
+.layouts .option[data-checked] .poster,
+.palettes .option[data-checked] svg {
+  outline-color: var(--acid);
+}
+
+.layouts {
+  gap: 16px;
+}
+
+.palettes {
+  justify-content: space-between;
+}
+
+.palettes .option {
+  width: 36px;
+}
+
+.shape-box {
+  display: grid;
+  place-items: end start;
+  height: 28px;
+}
+
+.shape-outline {
+  border: 1px solid var(--line);
+  transition:
+    background-color var(--quick),
+    border-color var(--quick);
+}
+
+.shapes .option[data-checked] .shape-outline {
+  border-color: var(--acid);
+  background: var(--acid);
+}
+
+.group:has(> .sizes) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sizes {
+  gap: 0;
+  width: 184px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+
+.sizes .option {
+  flex: 1;
+  justify-content: center;
+  padding: 6px 0;
+}
+
+.sizes .option + .option {
+  border-left: 1px solid var(--line);
+}
+
+.sizes .option[data-checked] {
+  box-shadow: inset 0 -3px var(--acid);
+}
+
+.slider {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.slider-track {
+  width: 100%;
+  height: 4px;
+  background: var(--line);
+}
+
+.slider-fill {
+  background: var(--text);
+}
+
+.slider-thumb {
+  width: 12px;
+  height: 24px;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.slider-thumb:has(:focus-visible) {
+  outline: 2px solid var(--acid);
+  outline-offset: 2px;
+}
+
+.progress {
+  width: 100%;
+  height: 4px;
+  accent-color: var(--text);
+}
+
+.notice {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+
+.notice:empty {
+  display: none;
+}
+
+.notice[data-failed] {
+  padding-left: 12px;
+  border-left: 2px solid var(--acid);
+}
+
+@media (hover: hover) {
+  .button:not(.primary):hover {
+    border-color: var(--text);
+  }
+
+  .button.primary:hover {
+    background: #fff;
+    border-color: #fff;
+  }
+
+  .text-button:hover,
+  .option:hover {
+    color: var(--text);
+  }
+
+  .layouts .option:not([data-checked]):hover .poster,
+  .palettes .option:not([data-checked]):hover svg {
+    outline-color: var(--line);
+  }
+
+  .shapes .option:not([data-checked]):hover .shape-outline {
+    border-color: var(--text);
+  }
+}
+
+/* First load */
+
+.opening {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 40px;
+}
+
+.opening .button {
+  margin-top: 12px;
+}
+
+/* Narrow: the sheet stays in view while the controls scroll under it. */
+
+@media (max-width: 820px) {
+  /* Keeps a focused control clear of the pinned sheet and the export bar. */
+  html {
+    scroll-padding: min(48dvh, 436px) 0 96px;
+  }
+
+  .studio {
+    display: block;
+    height: auto;
+    min-height: 100dvh;
+    padding-bottom: 72px;
+    background: var(--rail);
+  }
+
+  .masthead {
+    padding: 8px 16px;
+  }
+
+  .wall {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    height: min(46dvh, 420px);
+    background: var(--wall);
+  }
+
+  .sheet {
+    --clear: 32px;
+  }
+
+  .rail {
+    padding: 24px 16px;
+    overflow: visible;
+  }
+
+  .export {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 2;
+    padding: 12px 16px;
+    border-top: 1px solid var(--wall);
+  }
+
+  .button,
+  .text-button {
+    min-height: 44px;
+  }
+
+  .palettes .option {
+    width: 44px;
+  }
+
+  .sizes .option {
+    padding: 12px 0;
+  }
+
+  .slider {
+    height: 44px;
+  }
+
+  .shapes .option {
+    min-height: 56px;
+  }
+}
+
+@media (max-width: 820px) and (max-height: 600px) {
+  .wall {
+    position: relative;
+    height: 80dvh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --quick: 0ms;
+    --reveal: 0ms;
+  }
+}
+
+@media (forced-colors: active) {
+  .poster,
+  .palettes svg,
+  .shape-outline {
+    forced-color-adjust: none;
+  }
+}
