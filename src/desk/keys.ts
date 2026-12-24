@@ -1,0 +1,186 @@
+import { PIXEL } from '../doc/formats.ts';
+import type { LengthUnit } from '../doc/types.ts';
+import * as act from '../editor/actions.ts';
+import type { Editor } from '../editor/editor.ts';
+import { find, groupsAround, isHeld } from '../editor/tree.ts';
+import { type Press, runKey } from './commands.ts';
+import type { Tool } from './hand.ts';
+
+/**
+ * Where a key was pressed. Someone who types gets every key. On a slider or a
+ * button only shortcuts with Control or Command count, so no single key does
+ * something to the sheet that was meant for the control.
+ */
+export type Focus = 'typing' | 'control' | 'sheet';
+
+export interface KeyHost {
+  editor: Editor;
+  /** Whether a pointer is changing something right now. */
+  busy(): boolean;
+  /** Calls off what the pointer is doing. */
+  cancel(): void;
+  /** Goes into an object: its words, or a group. */
+  enter(id: string): void;
+  /** What Escape does once nothing is left to let go of. False when that is nothing. */
+  leave(): boolean;
+  tool(tool: Tool): void;
+  fit(): void;
+  zoomBy(way: 1 | -1): void;
+  zoomTo(share: number): void;
+  /** Shows the selection as large as it fits. */
+  look(): void;
+  save(): void;
+  open(): void;
+  export(): void;
+}
+
+export interface KeyPress extends Press {
+  repeat: boolean;
+}
+
+/** One letter for each tool, as other studios have them. */
+export const TOOL_KEYS = {
+  ...{ v: 'select', h: 'pan', t: 'text', a: 'art' },
+  ...{ r: 'rect', o: 'ellipse', l: 'line' },
+} as const satisfies Record<string, Tool>;
+
+const ARROWS: Record<string, readonly [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+/** How far an arrow key moves something: a unit as the page shows it, never less than one can see. */
+export const nudgeOf = (unit: LengthUnit): number =>
+  unit === 'px' ? PIXEL : unit === 'in' ? 25.4 / 32 : 1;
+
+/** Turns keys into edits. It knows nothing of React or the DOM. */
+export class Keys {
+  readonly #host: KeyHost;
+  #nudging = false;
+
+  constructor(host: KeyHost) {
+    this.#host = host;
+  }
+
+  /** True when the key did something, or the browser's own use of it would get in the way. */
+  down(press: KeyPress, focus: Focus): boolean {
+    const { editor, busy, cancel } = this.#host;
+    if (focus === 'typing') return false;
+    if (busy()) {
+      if (press.key === 'Escape') cancel();
+      // Nothing else changes the sheet while something on it is held.
+      return press.key === 'Escape' || press.mod;
+    }
+    if (press.mod && !press.alt && this.#file(press)) return true;
+    if (focus === 'control' && !press.mod) return false;
+    if (!press.mod && !press.alt && this.#plain(press)) return true;
+    const again = press.mod && /^[zy]$/i.test(press.key);
+    if (press.repeat && !again) return press.mod && isLetter(press);
+    return runKey(editor, press);
+  }
+
+  up(key: string): void {
+    if (!(key in ARROWS)) return;
+    this.release();
+  }
+
+  /** Ends a row of steps with the arrow keys. */
+  release(): void {
+    if (!this.#nudging) return;
+    this.#nudging = false;
+    // The pointer has an edit of its own by now, which is not over yet.
+    if (!this.#host.busy()) this.#host.editor.settle();
+  }
+
+  #file({ key, shift, repeat }: KeyPress): boolean {
+    const { save, open, export: exportIt } = this.#host;
+    const letter = key.toLowerCase();
+    const run = !shift && letter === 's' ? save : !shift && letter === 'o' ? open : null;
+    const what = shift && letter === 'e' ? exportIt : run;
+    if (!what) return false;
+    if (!repeat) what();
+    return true;
+  }
+
+  #plain(press: KeyPress): boolean {
+    const { editor, enter, zoomBy, zoomTo } = this.#host;
+    const { selection } = editor.view;
+    const arrow = ARROWS[press.key];
+    if (arrow) return this.#nudge(arrow, press.shift);
+    switch (press.key) {
+      case 'Enter': {
+        const [only] = selection;
+        if (selection.length !== 1 || only === undefined) return false;
+        enter(only);
+        return true;
+      }
+      case 'Escape':
+        return this.#escape();
+      case '+':
+      case '=':
+        zoomBy(1);
+        return true;
+      case '-':
+        zoomBy(-1);
+        return true;
+      case '0':
+        this.#host.fit();
+        return true;
+      case '1':
+        zoomTo(1);
+        return true;
+      case '2':
+        this.#host.look();
+        return true;
+      default:
+        return this.#tool(press);
+    }
+  }
+
+  #tool({ key, code, shift, repeat }: KeyPress): boolean {
+    // As with shortcuts, the place of a key counts only where it has no Latin letter.
+    const letter = (/^[a-z]$/i.test(key) ? key : code.replace(/^Key/, '')).toLowerCase();
+    const tool: Tool | undefined = TOOL_KEYS[letter as keyof typeof TOOL_KEYS];
+    if (!tool || shift || repeat) return false;
+    this.#host.tool(tool);
+    return true;
+  }
+
+  #nudge([x, y]: readonly [number, number], far: boolean): boolean {
+    const { editor } = this.#host;
+    const ids = editor.view.selection.filter((id) => !isHeld(editor.doc, id));
+    if (ids.length === 0) return false;
+    const step = nudgeOf(editor.doc.page.unit) * (far ? 10 : 1);
+    this.#nudging = true;
+    editor.edit('Move', (doc, shown) => act.move(doc, shown, ids, x * step, y * step), 'nudge');
+    return true;
+  }
+
+  /** One step out at a time: the tool, the group, the selection. */
+  #escape(): boolean {
+    const { editor, leave } = this.#host;
+    if (leave()) return true;
+    const { selection, inside, doc } = editor.view;
+    if (inside !== null && find(doc, inside)) {
+      editor.select([inside], groupsAround(doc, inside).at(-1)?.id ?? null);
+      return true;
+    }
+    if (selection.length === 0) return false;
+    editor.select([]);
+    return true;
+  }
+}
+
+const isLetter = ({ key }: Press) => /^[a-z]$/i.test(key);
+
+const TYPED =
+  'textarea, select, [contenteditable], input:not([type]), input[type="text"], input[type="search"], input[type="number"], input[type="url"], input[type="color"]';
+
+export function focusOf(target: EventTarget | null): Focus {
+  if (!(target instanceof Element) || target === document.body) return 'sheet';
+  // A menu or a dialog has the keyboard to itself.
+  if (target.closest(`${TYPED}, [role="menu"], [role="dialog"], [role="listbox"]`)) return 'typing';
+  return target.closest('[data-keys]') ? 'sheet' : 'control';
+}

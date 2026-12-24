@@ -163,7 +163,9 @@ export function isPressed(keys: string, press: Press): boolean {
   // Brackets move with the keyboard's language, their place on it does not.
   if (key === ']') return press.key === ']' || press.code === 'BracketRight';
   if (key === '[') return press.key === '[' || press.code === 'BracketLeft';
-  return press.key.toLowerCase() === key.toLowerCase() || press.code === `Key${key}`;
+  // The letter on the key counts. Its place is only for keyboards that write no Latin letters.
+  if (/^[a-z]$/i.test(press.key)) return press.key.toLowerCase() === key.toLowerCase();
+  return press.code === `Key${key}`;
 }
 
 /** Runs the command that belongs to a key. False when there is none, or nothing for it to do. */

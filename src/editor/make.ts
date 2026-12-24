@@ -86,6 +86,26 @@ export function newArt(doc: Doc, family: FamilyId, form: string, place: Placemen
   };
 }
 
+/** Where something new goes that was drawn from one point to another, or put down with a click. */
+export function placeFor(
+  doc: Doc,
+  shape: ShapeKind | 'art',
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): Placement {
+  const [dx, dy] = [to.x - from.x, to.y - from.y];
+  const usual = shortOf(doc) * (shape === 'art' ? 0.6 : 0.25);
+  if (shape === 'line') {
+    const far = Math.hypot(dx, dy);
+    if (far === 0) return boxAt(from.x, from.y, usual, 1);
+    const line = boxAt(from.x + dx / 2, from.y + dy / 2, far, 1);
+    return { ...line, turn: Math.round(((Math.atan2(dy, dx) * 180) / Math.PI) * 1e4) / 1e4 + 0 };
+  }
+  if (dx === 0 && dy === 0) return boxAt(from.x, from.y, usual, usual);
+  const [width, height] = [Math.max(1, Math.abs(dx)), Math.max(1, Math.abs(dy))];
+  return boxAt(from.x + dx / 2, from.y + dy / 2, width, height);
+}
+
 /** A box in the middle of the sheet, as a share of its short side. */
 export function middleOf(doc: Doc, across: number, down = across): Placement {
   const { width, height } = doc.page;

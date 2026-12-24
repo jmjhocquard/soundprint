@@ -17,11 +17,14 @@ import {
   pulled,
   turned,
 } from '../src/editor/geometry.ts';
+import { placeFor } from '../src/editor/make.ts';
+import { nameOf } from '../src/editor/names.ts';
 import { selectable, touched, under } from '../src/editor/pick.ts';
+import { dropAt, rowsOf } from '../src/editor/rows.ts';
 import { resizePage } from '../src/editor/sheet.ts';
 import { linesOf, snapBox } from '../src/editor/snap.ts';
 import * as tree from '../src/editor/tree.ts';
-import { type Evaluated, evaluate, type Resources } from '../src/scene/evaluate.ts';
+import { type Evaluated, evaluate, leavesOf, type Resources } from '../src/scene/evaluate.ts';
 import { at, matrixOf } from '../src/scene/matrix.ts';
 import { PRESETS } from '../src/sheet/presets.ts';
 import { openingSettings } from '../src/studio/settings.ts';
@@ -459,5 +462,82 @@ describe('another page', () => {
       expect((two?.x ?? 0) * 4).toBeCloseTo(one?.x ?? 0, 6);
       expect((two?.width ?? 0) * 4).toBeCloseTo(one?.width ?? 0, 6);
     }
+  });
+});
+
+describe('the list of layers', () => {
+  const nested = (): Doc => {
+    const base = plain(box('a', 20, 20), box('b', 40, 40), box('c', 60, 60), box('d', 80, 80));
+    const { doc, id } = tree.group(base, ['b', 'c']);
+    return tree.update(doc, [id as string], (object) => ({ ...object, id: 'g', locked: true }));
+  };
+  const none = new Set<string>();
+
+  it('has the front one first, and what is in a group under it', () => {
+    const rows = rowsOf(nested(), none);
+    expect(rows.map(({ object, depth }) => `${depth}${object.id}`).join(' ')).toBe(
+      '0d 0g 1c 1b 0a',
+    );
+    expect(rows[2]).toMatchObject({ parent: 'g', index: 1, locked: true, hidden: false });
+    expect(rowsOf(nested(), new Set(['g'])).map(({ object }) => object.id)).toStrictEqual([
+      ...['d', 'g', 'a'],
+    ]);
+  });
+
+  it('puts dragged layers where the line is shown', () => {
+    const doc = nested();
+    const rows = rowsOf(doc, none);
+    const dropped = (id: string, at: number, share: number, closed = none) => {
+      const { parent, under } = dropAt(
+        closed === none ? rows : rowsOf(doc, closed),
+        at,
+        share,
+        closed,
+      );
+      return order(tree.moveTo(doc, [id], parent, under));
+    };
+    expect(dropped('a', 0, 0.2)).toBe('g b c d a');
+    expect(dropped('a', 0, 0.8)).toBe('g b c a d');
+    expect(dropped('a', 1, 0.1)).toBe('g b c a d');
+    expect(dropped('a', 1, 0.5)).toBe('g b c a d');
+    expect(tree.groupsAround(tree.moveTo(doc, ['a'], 'g', 2), 'a').map(({ id }) => id)).toEqual([
+      'g',
+    ]);
+    expect(dropped('a', 1, 0.9, new Set(['g']))).toBe('a g b c d');
+    expect(dropped('d', 3, 0.3)).toBe('a g b d c');
+    // Onto itself nothing moves.
+    expect(dropped('c', 2, 0.3)).toBe(order(doc));
+  });
+
+  it('calls things what they are, until someone names them', () => {
+    const doc = sheet();
+    const shown = see(doc);
+    const names = new Map(leavesOf(doc.objects).map((o) => [o.id, nameOf(doc, shown, o)]));
+    expect(names.get('title')).toBe('Ballast');
+    expect(names.get('artwork') ?? names.get('art')).toMatch(/^Strata/);
+    const plainDoc = nested();
+    const say = (id: string) => nameOf(plainDoc, see(plainDoc), get(plainDoc, id));
+    expect([say('a'), say('g')]).toStrictEqual(['Rectangle', 'Group']);
+    const named = act.rename(plainDoc, 'a', ' Panel ');
+    expect(nameOf(named, see(named), get(named, 'a'))).toBe('Panel');
+  });
+});
+
+describe('something new', () => {
+  it('goes where it was drawn, whichever way', () => {
+    const doc = plain();
+    expect(placeFor(doc, 'rect', { x: 50, y: 60 }, { x: 10, y: 20 })).toMatchObject({
+      ...{ x: 30, y: 40, width: 40, height: 40, turn: 0 },
+    });
+    const line = placeFor(doc, 'line', { x: 50, y: 50 }, { x: 20, y: 10 });
+    const matrix = matrixOf(line);
+    const [start, end] = [at(matrix, 0, 0.5), at(matrix, line.width, 0.5)];
+    expect(start[0]).toBeCloseTo(50, 3);
+    expect(start[1]).toBeCloseTo(50, 3);
+    expect(end[0]).toBeCloseTo(20, 3);
+    expect(end[1]).toBeCloseTo(10, 3);
+    const put = placeFor(doc, 'star', { x: 30, y: 30 }, { x: 30, y: 30 });
+    expect(put).toMatchObject({ x: 30, y: 30 });
+    expect(put.width).toBeGreaterThan(5);
   });
 });

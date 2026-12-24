@@ -1,10 +1,10 @@
-import type { SoundMap } from '../audio/soundmap.ts';
-import type { Doc } from '../doc/types.ts';
+import type { Doc, TextStyle } from '../doc/types.ts';
 import { Editor } from '../editor/editor.ts';
 import { FAMILIES } from '../fonts/catalogue.ts';
 import { FontLibrary, fetchFile } from '../fonts/library.ts';
 import type { Pictures } from '../output/rasters.ts';
-import { type Evaluated, leavesOf } from '../scene/evaluate.ts';
+import type { Evaluated } from '../scene/evaluate.ts';
+import type { Source } from '../studio/sources.ts';
 import { ArtStore } from './artwork.ts';
 
 /** Said to a person as it stands. */
@@ -12,42 +12,83 @@ export class NotReadyError extends Error {
   override name = 'NotReadyError';
 }
 
+/** A sound that can be drawn, and played if it still has its audio. */
+export type Sound = Pick<Source, 'name' | 'map'> & { url?: string };
+
+export type SoundState = 'ready' | 'loading' | 'failed' | 'absent';
+
+/** What a session needs from outside. Tests put their own in. */
+export interface SessionParts {
+  library: FontLibrary;
+  art: (changed: () => void) => ArtStore;
+  /** Fetches a sound by its id. Null for one that only its owner can bring back. */
+  fetch(id: string): Promise<Sound> | null;
+}
+
+const parts = (fetchSound: SessionParts['fetch']): SessionParts => ({
+  library: new FontLibrary(FAMILIES, (path) =>
+    fetchFile(`${import.meta.env.BASE_URL}fonts/${path}`),
+  ),
+  art: (changed) => new ArtStore(changed),
+  fetch: fetchSound,
+});
+
 /** The open document with everything it is drawn from: fonts, sounds, finished artwork, pictures. */
 export class Session {
-  readonly library = new FontLibrary(FAMILIES, (path) =>
-    fetchFile(`${import.meta.env.BASE_URL}fonts/${path}`),
-  );
+  readonly library: FontLibrary;
   readonly art: ArtStore;
   readonly editor: Editor;
-  readonly #sounds = new Map<string, SoundMap>();
   readonly pictures: Pictures = () => undefined;
+  readonly #fetch: SessionParts['fetch'];
+  readonly #sounds = new Map<string, Sound>();
+  readonly #loading = new Set<string>();
+  readonly #failed = new Set<string>();
   #waiting = false;
 
-  constructor(doc: Doc) {
-    const { library } = this;
-    this.art = new ArtStore(() => this.#refresh());
+  constructor(doc: Doc, from: SessionParts | SessionParts['fetch']) {
+    const { library, art: makeArt, fetch: get } = typeof from === 'function' ? parts(from) : from;
+    this.library = library;
+    this.#fetch = get;
+    this.art = makeArt(() => this.#refresh());
     const { art } = this;
     this.editor = new Editor(doc, {
       get faces() {
         return library.faces;
       },
-      sound: (id) => this.#sounds.get(id) ?? null,
+      sound: (id) => this.#sounds.get(id)?.map ?? null,
       art: (key) => art.get(key),
       earlier: (id) => art.earlier(id),
     });
     library.subscribe(() => this.#refresh());
     this.editor.subscribe(() => this.#want());
+    this.#want();
   }
 
-  sound(id: string | undefined): SoundMap | null {
+  sound(id: string | undefined): Sound | null {
     return (id !== undefined && this.#sounds.get(id)) || null;
   }
 
-  addSound(id: string, map: SoundMap): void {
-    if (this.#sounds.has(id)) return;
-    this.#sounds.set(id, map);
-    this.art.addSound(id, map);
+  soundState(id: string): SoundState {
+    if (this.#sounds.has(id)) return 'ready';
+    if (this.#loading.has(id)) return 'loading';
+    return this.#failed.has(id) ? 'failed' : 'absent';
+  }
+
+  addSound(id: string, sound: Sound): void {
+    this.#loading.delete(id);
+    this.#failed.delete(id);
+    if (!this.#sounds.has(id)) {
+      this.#sounds.set(id, sound);
+      this.art.addSound(id, sound.map);
+    }
     this.#refresh();
+  }
+
+  /** Tries again to get what could not be had. */
+  retry(): void {
+    this.library.retry();
+    this.#failed.clear();
+    this.#want();
   }
 
   /** Several things often arrive together. One new picture is enough for all of them. */
@@ -61,43 +102,88 @@ export class Session {
   }
 
   #want(): void {
-    this.art.want(this.editor.shown.art.values());
+    const { shown } = this.editor;
+    this.art.want(shown.art.values());
+    for (const { kind, detail: id } of shown.notices) {
+      if (kind !== 'sound' || !id || this.soundState(id) !== 'absent') continue;
+      const coming = this.#fetch(id);
+      if (!coming) continue;
+      this.#loading.add(id);
+      coming.then(
+        (sound) => this.addSound(id, sound),
+        () => {
+          this.#loading.delete(id);
+          this.#failed.add(id);
+          this.#refresh();
+        },
+      );
+    }
   }
 
   /**
-   * The present document with nothing missing, for a file. Fonts come first,
-   * because a new one can move the frame of the artwork.
+   * The present document with nothing missing, for a file. Whatever arrives can
+   * ask for something else: a font moves the frame of an artwork, which then has
+   * to be drawn again. So it looks again after each one.
    */
   async complete(signal?: AbortSignal): Promise<{ doc: Doc; shown: Evaluated }> {
     const { editor, library, art } = this;
-    const { doc } = editor;
-    const styles = leavesOf(doc.objects).flatMap((leaf) =>
-      leaf.kind === 'text' ? [leaf.style] : [],
-    );
-    await library.load(styles);
-    const failed = styles.find((style) => ['failed', 'unknown'].includes(library.state(style)));
-    if (failed) {
-      throw new NotReadyError(`The typeface “${failed.font}” could not be loaded.`);
+    if (shownStyles(editor.shown).some((style) => library.state(style) === 'failed')) {
+      library.retry();
     }
+    let rounds = 0;
     for (;;) {
       signal?.throwIfAborted();
-      if (editor.doc !== doc) return this.complete(signal);
-      const { shown } = editor;
+      const { doc, shown } = editor;
+      const styles = shownStyles(shown);
+      const failed = styles.find((style) => library.state(style) === 'failed');
+      if (failed) {
+        const { name } = FAMILIES.find(({ id }) => id === failed.font) ?? { name: failed.font };
+        throw new NotReadyError(
+          `The typeface ${name} could not be loaded. Check the connection and try again.`,
+        );
+      }
+      const unset = shown.notices.some(({ kind }) => kind === 'font');
+      if (unset || styles.some((style) => ['idle', 'loading'].includes(library.state(style)))) {
+        // One font can lead to another, but not for ever.
+        if (++rounds > 8) throw new NotReadyError('The words could not be set in their font.');
+        await library.load(styles);
+        editor.refresh();
+        continue;
+      }
+      const silent = shown.notices.filter(({ kind }) => kind === 'sound');
+      if (silent.some(({ detail }) => this.soundState(detail) !== 'loading')) {
+        throw new NotReadyError(
+          'An artwork has no sound to be drawn from. Load its sound, or hide it.',
+        );
+      }
       if (shown.missing.some(({ key }) => art.failed(key))) {
         throw new NotReadyError('An artwork could not be drawn. Change one of its settings.');
       }
-      if (shown.missing.length === 0) return { doc, shown };
+      if (shown.missing.length === 0 && silent.length === 0) return { doc, shown };
       this.#want();
-      await new Promise<void>((resolve, reject) => {
-        const stop = editor.subscribe(() => {
-          stop();
-          resolve();
-        });
-        signal?.addEventListener('abort', () => {
-          stop();
-          reject(signal.reason);
-        });
-      });
+      await this.#change(signal);
     }
   }
+
+  #change(signal?: AbortSignal): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const stop = this.editor.subscribe(() => {
+        stop();
+        signal?.removeEventListener('abort', give);
+        resolve();
+      });
+      const give = () => {
+        stop();
+        reject(signal?.reason);
+      };
+      signal?.addEventListener('abort', give, { once: true });
+    });
+  }
+}
+
+/** Styles of the texts that are printed, as the layout leaves them. */
+function shownStyles({ objects }: Evaluated): TextStyle[] {
+  return [...objects.values()].flatMap((leaf) =>
+    leaf.kind === 'text' && !leaf.hidden ? [leaf.style] : [],
+  );
 }

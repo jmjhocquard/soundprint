@@ -15,8 +15,17 @@ import { drawScene } from '../output/canvas.ts';
 import type { Pictures } from '../output/rasters.ts';
 import { useSize } from '../studio/useSize.ts';
 import { ACTUAL_SIZE, type Camera, fitted, held, nextStop, panned, zoomed } from './camera.ts';
-import { type Drawable, Hand, type Marks, NO_MARKS, type Tool, type Touch } from './hand.ts';
+import {
+  type Drawable,
+  Hand,
+  type Marks,
+  NO_MARKS,
+  type Point,
+  type Tool,
+  type Touch,
+} from './hand.ts';
 import { Overlay } from './Overlay.tsx';
+import { Words } from './Words.tsx';
 
 export interface StageHandle {
   fit(): void;
@@ -26,6 +35,8 @@ export interface StageHandle {
   look(box: Edges): void;
   /** Calls off what the pointer is doing. False when it does nothing. */
   cancel(): boolean;
+  /** Whether a pointer is changing something right now. */
+  busy(): boolean;
 }
 
 export interface StageProps {
@@ -40,11 +51,13 @@ export interface StageProps {
   /** Only the picture, without anything to work on it. */
   clean: boolean;
   length(millimetres: number): string;
-  onDraw(tool: Drawable, box: Edges | null, x: number, y: number): void;
-  onEnter(id: string): void;
+  onDraw(tool: Drawable, from: Point, to: Point): void;
+  onEnter(id: string, leaf: string): void;
   /** Zoom as a share of actual size. */
   onZoom(share: number): void;
-  onMenu(x: number, y: number): void;
+  /** The text whose words are being typed. */
+  writing: string | null;
+  onWritten(): void;
   children?: React.ReactNode;
 }
 
@@ -87,7 +100,7 @@ export function Stage(props: StageProps) {
         snapTo: () => now.current.props.snapTo,
         length: (value) => now.current.props.length(value),
         cursor: setCursor,
-        enter: (id) => now.current.props.onEnter(id),
+        enter: (...what) => now.current.props.onEnter(...what),
       }),
   );
 
@@ -108,6 +121,7 @@ export function Stage(props: StageProps) {
       if (busy) hand.cancel();
       return busy;
     },
+    busy: () => hand.busy,
   }));
 
   const zoom = camera.scale / ACTUAL_SIZE;
@@ -190,6 +204,7 @@ export function Stage(props: StageProps) {
     <div
       ref={root}
       className="desk-stage"
+      data-keys
       role="group"
       aria-label="Sheet"
       aria-describedby="stage-help"
@@ -205,15 +220,23 @@ export function Stage(props: StageProps) {
         event.currentTarget.setPointerCapture(event.pointerId);
         hand.down(touch(event), event.timeStamp);
       }}
+      onMouseDown={(event) => {
+        // The browser would take the focus back from the words that a double click opens.
+        if (event.target instanceof Element && event.target.closest('[data-over]')) return;
+        event.preventDefault();
+      }}
       onPointerMove={(event) => hand.move(touch(event))}
       onPointerUp={(event) => hand.up(touch(event))}
       onPointerCancel={(event) => hand.cancel(event.pointerId)}
       onPointerLeave={() => hand.leave()}
       onContextMenu={(event) => {
-        if (event.target instanceof Element && event.target.closest('[data-over]')) return;
-        event.preventDefault();
+        if (event.target instanceof Element && event.target.closest('[data-over]')) {
+          // Words have the browser's own menu, with its dictionary.
+          event.stopPropagation();
+          return;
+        }
         const bounds = event.currentTarget.getBoundingClientRect();
-        props.onMenu(event.clientX - bounds.left, event.clientY - bounds.top);
+        hand.aim(event.clientX - bounds.left, event.clientY - bounds.top);
       }}
     >
       <p id="stage-help" className="unseen">
@@ -247,6 +270,13 @@ export function Stage(props: StageProps) {
           editing={tool !== 'pan'}
           editor={editor}
           length={length}
+        />
+      )}
+      {ready && props.writing !== null && (
+        <Words
+          key={props.writing}
+          {...{ id: props.writing, editor, view, camera, size }}
+          onDone={props.onWritten}
         />
       )}
       {children}

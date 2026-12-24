@@ -1,5 +1,5 @@
 import type { Placement } from '../doc/page.ts';
-import type { Doc } from '../doc/types.ts';
+import type { Doc, ShapeKind } from '../doc/types.ts';
 import * as act from '../editor/actions.ts';
 import { type Marked, pullTo, turnTo } from '../editor/drag.ts';
 import type { Editor, Gesture } from '../editor/editor.ts';
@@ -21,6 +21,8 @@ import { type Camera, panned, toPage, zoomed } from './camera.ts';
 export interface Marks {
   hover: string | null;
   area: Edges | null;
+  /** A line that is being drawn. */
+  line: { from: Point; to: Point } | null;
   lines: readonly Marked[];
   gaps: readonly Gap[];
   /** A few words at the pointer: a size, an angle, a distance. */
@@ -29,26 +31,26 @@ export interface Marks {
   busy: boolean;
 }
 export const NO_MARKS: Marks = {
-  ...{ hover: null, area: null, lines: [], gaps: [], note: null, busy: false },
+  ...{ hover: null, area: null, line: null, lines: [], gaps: [], note: null, busy: false },
 };
 
 export type Tool = 'select' | 'pan' | Drawable;
-export type Drawable = 'text' | 'rect' | 'ellipse' | 'line' | 'art';
+export type Drawable = 'text' | 'art' | Exclude<ShapeKind, 'path'>;
 
 export interface HandHost {
   editor: Editor;
   camera(): Camera;
   setCamera(camera: Camera): void;
   tool(): Tool;
-  /** A new object of the current tool was drawn, or only a point was clicked. */
-  draw(tool: Drawable, box: Edges | null, x: number, y: number): void;
+  /** A new object of the current tool was drawn, or, when both ends are the same, a point clicked. */
+  draw(tool: Drawable, from: Point, to: Point): void;
   mark(marks: Marks): void;
   snapTo(): SnapTo | null;
   /** Lengths as the page shows them. */
   length(millimetres: number): string;
   cursor(name: string): void;
-  /** Goes into an object: its words, or a group. */
-  enter(id: string): void;
+  /** Goes into an object: its words, or a group, where `leaf` is what was pointed at. */
+  enter(id: string, leaf: string): void;
 }
 
 /** A pointer event, as far as it matters here. `x` and `y` are pixels of the stage. */
@@ -64,7 +66,7 @@ export interface Touch {
   command: boolean;
 }
 
-interface Point {
+export interface Point {
   x: number;
   y: number;
 }
@@ -203,6 +205,14 @@ export class Hand {
     this.#host.mark(NO_MARKS);
   }
 
+  /** Selects what a menu is about to be opened for, unless it is selected already. */
+  aim(x: number, y: number): void {
+    const { editor, camera } = this.#host;
+    const found = this.#pick(toPage(camera(), x, y), 'mouse', false);
+    const { selection } = editor.view;
+    if (!found.some((id) => selection.includes(id))) editor.select(found.slice(0, 1));
+  }
+
   /** Shows what a click would take hold of. */
   #look(touch: Touch): void {
     const { camera, tool, cursor, mark } = this.#host;
@@ -274,15 +284,18 @@ export class Hand {
       time - this.#last.time < 400 &&
       Math.hypot(touch.x - this.#last.x, touch.y - this.#last.y) < 12;
     this.#last = { time, id: top ?? null, x: touch.x, y: touch.y };
-    if (again && top !== undefined) {
-      this.#last = null;
-      this.#host.enter(top);
-      return null;
-    }
+    // Going in waits for the pointer to come up, so a quick second press can still drag.
+    const enter =
+      again && top !== undefined
+        ? () => {
+            this.#last = null;
+            this.#host.enter(top, this.#pick(page, touch.kind, true)[0] ?? top);
+          }
+        : undefined;
     const chosen = found.find((id) => selection.includes(id));
     if (touch.kind === 'touch') {
       // One finger moves what is selected already. Anywhere else it moves the view.
-      const click = () => this.#click(top, touch);
+      const click = enter ?? (() => this.#click(top, touch));
       return chosen === undefined ? this.#pan(touch, click) : this.#moving(page, click);
     }
     if (top === undefined) return this.#marquee(page, touch);
@@ -295,10 +308,10 @@ export class Hand {
     }
     if (chosen === undefined) {
       editor.select([top]);
-      return this.#moving(page);
+      return this.#moving(page, enter);
     }
     // What is selected can be dragged from behind something else. A mere click takes the front one.
-    return this.#moving(page, () => this.#click(top, touch));
+    return this.#moving(page, enter ?? (() => this.#click(top, touch)));
   }
 
   #click(top: string | undefined, { shift }: Touch): void {
@@ -326,7 +339,7 @@ export class Hand {
     };
   }
 
-  #moving(from: Point, click?: () => void): Work {
+  #moving(from: Point, click?: (() => void) | undefined): Work {
     const { editor, camera, mark, snapTo, length } = this.#host;
     const { doc, shown, selection } = editor.view;
     const ids = selection.filter((id) => !isHeld(doc, id));
@@ -458,14 +471,16 @@ export class Hand {
 
   #drawing(tool: Drawable, from: Point): Work {
     const { draw, mark, length } = this.#host;
-    let area: Edges | null = null;
+    let to = from;
     return {
       move: (now, page) => {
-        let to = page;
+        to = page;
         if (now.shift && tool === 'line') {
-          // Straight along the sheet.
-          const level = Math.abs(page.x - from.x) > Math.abs(page.y - from.y);
-          to = level ? { x: page.x, y: from.y } : { x: from.x, y: page.y };
+          // In steps of 45 degrees.
+          const far = Math.hypot(page.x - from.x, page.y - from.y);
+          const step = Math.PI / 4;
+          const angle = Math.round(Math.atan2(page.y - from.y, page.x - from.x) / step) * step;
+          to = { x: from.x + far * Math.cos(angle), y: from.y + far * Math.sin(angle) };
         } else if (now.shift) {
           const side = Math.max(Math.abs(page.x - from.x), Math.abs(page.y - from.y));
           to = {
@@ -473,12 +488,17 @@ export class Hand {
             y: from.y + side * Math.sign(page.y - from.y || 1),
           };
         }
-        area = areaOf(from, to);
-        const { left, top, right, bottom } = area;
-        const text = `${length(right - left)} × ${length(bottom - top)}`;
-        mark({ ...NO_MARKS, area, busy: true, note: { x: now.x, y: now.y, text } });
+        const area = areaOf(from, to);
+        const line = tool === 'line' ? { from, to } : null;
+        const text = line
+          ? length(Math.hypot(to.x - from.x, to.y - from.y))
+          : `${length(area.right - area.left)} × ${length(area.bottom - area.top)}`;
+        mark({
+          ...{ ...NO_MARKS, busy: true, line, area: line ? null : area },
+          note: { x: now.x, y: now.y, text },
+        });
       },
-      end: () => draw(tool, area, from.x, from.y),
+      end: () => draw(tool, from, to),
       cancel: () => {},
     };
   }
@@ -503,7 +523,7 @@ export class Hand {
   }
 }
 
-const areaOf = (a: Point, b: Point): Edges => ({
+export const areaOf = (a: Point, b: Point): Edges => ({
   ...{ left: Math.min(a.x, b.x), right: Math.max(a.x, b.x) },
   ...{ top: Math.min(a.y, b.y), bottom: Math.max(a.y, b.y) },
 });

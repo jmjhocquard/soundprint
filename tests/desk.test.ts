@@ -1,0 +1,655 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SoundMap } from '../src/audio/soundmap.ts';
+import type { ArtStore } from '../src/desk/artwork.ts';
+import type { Camera } from '../src/desk/camera.ts';
+import { COMMANDS, isPressed, type Press, runKey, written } from '../src/desk/commands.ts';
+import { pngChoices, stemOf } from '../src/desk/files.ts';
+import { Hand, type HandHost, type Tool, type Touch } from '../src/desk/hand.ts';
+import { type Focus, type KeyHost, type KeyPress, Keys } from '../src/desk/keys.ts';
+import { NotReadyError, Session, type Sound } from '../src/desk/session.ts';
+import { fromClassic } from '../src/doc/classic.ts';
+import type { Doc, DocObject, ShapeObject } from '../src/doc/types.ts';
+import { Editor } from '../src/editor/editor.ts';
+import * as tree from '../src/editor/tree.ts';
+import { wordsOf, write } from '../src/editor/words.ts';
+import type { FontLibrary } from '../src/fonts/library.ts';
+import { type ArtWanted, evaluate, type Resources } from '../src/scene/evaluate.ts';
+import { PRESETS } from '../src/sheet/presets.ts';
+import { openingSettings } from '../src/studio/settings.ts';
+import type { Typefaces } from '../src/text/layout.ts';
+import { demoMap } from './support/sounds.ts';
+import { classicTypefaces } from './support/typefaces.ts';
+
+let faces: Typefaces;
+beforeAll(async () => {
+  faces = await classicTypefaces();
+});
+const resources = (): Resources => ({ faces, sound: () => demoMap('ballast'), art: () => [] });
+
+const sheet = (): Doc =>
+  fromClassic(
+    openingSettings({ title: 'Ballast', artist: 'Someone', note: '' }, PRESETS[0]?.id ?? ''),
+    { id: 'ballast', name: 'ballast.wav' },
+  );
+const box = (id: string, x: number, y: number, width = 20, height = 20): ShapeObject => ({
+  ...{ kind: 'shape', id, shape: 'rect', opacity: 1, blend: 'normal' },
+  place: { x, y, width, height, turn: 0, flipX: false, flipY: false },
+  ...{ fill: 'ink1', stroke: 'none', strokeWidth: 0 },
+});
+const plain = (...objects: DocObject[]): Doc => ({ ...sheet(), layout: null, objects });
+const placeOf = (editor: Editor, id: string) => (tree.find(editor.doc, id) as ShapeObject).place;
+const ids = (editor: Editor) => editor.doc.objects.map(({ id }) => id);
+
+const press = (keys: string, more: Partial<KeyPress> = {}): KeyPress => {
+  const parts = keys.split('+');
+  const key = parts.at(-1) || '+';
+  return {
+    ...{ key, code: '', repeat: false },
+    ...{ mod: parts.includes('Mod'), shift: parts.includes('Shift'), alt: parts.includes('Alt') },
+    ...more,
+  };
+};
+
+describe('shortcuts', () => {
+  const pressed = (keys: string, one: Partial<Press>) =>
+    isPressed(keys, { ...press(keys), key: '', code: '', ...one });
+
+  it('go by the letter on the key, wherever it is', () => {
+    // The key labelled Q on a French keyboard is where an English one has A.
+    expect(pressed('Mod+A', { key: 'q', code: 'KeyA' })).toBe(false);
+    expect(pressed('Mod+A', { key: 'a', code: 'KeyQ' })).toBe(true);
+    expect(pressed('Mod+Z', { key: 'w', code: 'KeyZ' })).toBe(false);
+  });
+
+  it('go by the place of the key where letters are not Latin, or Alt changes them', () => {
+    expect(pressed('Mod+Z', { key: 'я', code: 'KeyZ' })).toBe(true);
+    expect(pressed('Mod+Alt+M', { key: 'µ', code: 'KeyM' })).toBe(true);
+    expect(pressed('Shift+]', { key: '}', code: 'BracketRight' })).toBe(true);
+  });
+
+  it('need exactly their own modifiers', () => {
+    expect(isPressed('Mod+Z', press('Mod+Shift+z'))).toBe(false);
+    expect(isPressed('Shift+H', press('h'))).toBe(false);
+    expect(isPressed('Delete', press('Backspace'))).toBe(true);
+  });
+
+  it('are never given twice, and never to a key the browser cannot spare', () => {
+    const keys = Object.values(COMMANDS).flatMap((command) =>
+      'keys' in command ? [command.keys] : [],
+    );
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const taken of ['Mod+W', 'Mod+T', 'Mod+N', 'Mod+C', 'Mod+V', 'Mod+X', 'Mod+S', 'Mod+O']) {
+      expect(keys).not.toContain(taken);
+    }
+    expect(written('Mod+Shift+Z')).toBe('Ctrl+Shift+Z');
+  });
+});
+
+describe('commands', () => {
+  const start = (...objects: DocObject[]) => new Editor(plain(...objects), resources());
+
+  it('do what they say, each as one step', () => {
+    const editor = start(box('a', 20, 20), box('b', 60, 60), box('c', 100, 100));
+    expect(runKey(editor, press('Mod+a'))).toBe(true);
+    expect(editor.view.selection).toStrictEqual(['a', 'b', 'c']);
+    editor.select(['a']);
+    runKey(editor, press('Shift+}', { code: 'BracketRight' }));
+    expect(ids(editor)).toStrictEqual(['b', 'c', 'a']);
+    runKey(editor, press('['));
+    expect(ids(editor)).toStrictEqual(['b', 'a', 'c']);
+    runKey(editor, press('Mod+d'));
+    expect(editor.doc.objects).toHaveLength(4);
+    expect(editor.view.selection).not.toContain('a');
+    runKey(editor, press('Delete'));
+    expect(ids(editor)).toStrictEqual(['b', 'a', 'c']);
+    editor.select(['a', 'b']);
+    runKey(editor, press('Mod+g'));
+    const [group] = editor.view.selection as [string];
+    expect(tree.find(editor.doc, group)?.kind).toBe('group');
+    runKey(editor, press('Mod+Shift+g'));
+    expect(editor.view.selection).toStrictEqual(['b', 'a']);
+    for (let i = 0; i < 6; i++) runKey(editor, press('Mod+z'));
+    expect(ids(editor)).toStrictEqual(['a', 'b', 'c']);
+    expect(editor.view.steps.undo).toBeNull();
+  });
+
+  it('leave locked objects where they are', () => {
+    const editor = start({ ...box('a', 20, 20), locked: true }, box('b', 60, 60));
+    editor.select(['a', 'b']);
+    expect(COMMANDS.remove.can(editor)).toBe(true);
+    runKey(editor, press('Delete'));
+    expect(ids(editor)).toStrictEqual(['a']);
+    editor.select(['a']);
+    expect(runKey(editor, press('Delete'))).toBe(false);
+  });
+
+  it('keep the browser from undoing something of its own when there is nothing to undo', () => {
+    const editor = start(box('a', 20, 20));
+    expect(runKey(editor, press('Mod+z'))).toBe(true);
+    expect(runKey(editor, press('Mod+y'))).toBe(true);
+    expect(runKey(editor, press('Mod+g'))).toBe(false);
+  });
+});
+
+describe('keys', () => {
+  let editor: Editor;
+  let host: { [K in keyof KeyHost]: KeyHost[K] };
+  let keys: Keys;
+  let busy = false;
+  beforeEach(() => {
+    busy = false;
+    editor = new Editor(plain(box('a', 20, 20), box('b', 60, 60)), resources());
+    host = {
+      ...{ editor, busy: () => busy, cancel: vi.fn(), enter: vi.fn(), leave: () => false },
+      ...{ tool: vi.fn(), fit: vi.fn(), zoomBy: vi.fn(), zoomTo: vi.fn(), look: vi.fn() },
+      ...{ save: vi.fn(), open: vi.fn(), export: vi.fn() },
+    };
+    keys = new Keys(host);
+  });
+  const down = (name: string, focus: Focus = 'sheet', more?: Partial<KeyPress>) =>
+    keys.down(press(name, more), focus);
+
+  it('move a selection in steps, and one undo takes back a whole row of them', () => {
+    editor.select(['a']);
+    for (let i = 0; i < 3; i++) down('ArrowRight', 'sheet', { repeat: i > 0 });
+    down('Shift+ArrowDown');
+    keys.up('ArrowRight');
+    expect(placeOf(editor, 'a')).toMatchObject({ x: 23, y: 30 });
+    down('ArrowLeft');
+    keys.up('ArrowLeft');
+    editor.undo();
+    expect(placeOf(editor, 'a')).toMatchObject({ x: 23, y: 30 });
+    editor.undo();
+    expect(placeOf(editor, 'a')).toMatchObject({ x: 20, y: 20 });
+  });
+
+  it('do not move what is locked, and leave the arrows alone when nothing is selected', () => {
+    expect(down('ArrowRight')).toBe(false);
+    editor.edit('Lock', (doc) => tree.update(doc, ['a'], (o) => ({ ...o, locked: true })));
+    editor.select(['a']);
+    expect(down('ArrowRight')).toBe(false);
+    expect(placeOf(editor, 'a').x).toBe(20);
+  });
+
+  it('never end a drag that began while an arrow was held', () => {
+    editor.select(['a']);
+    down('ArrowRight');
+    busy = true;
+    const drag = editor.gesture('Move');
+    const by = (dx: number) => (doc: Doc) =>
+      tree.update(doc, ['a'], (o) => ({ ...o, place: { ...o.place, x: 21 + dx } }));
+    drag.to(by(5));
+    keys.up('ArrowRight');
+    drag.to(by(9));
+    drag.end();
+    expect(placeOf(editor, 'a').x).toBe(30);
+    editor.undo();
+    expect(placeOf(editor, 'a').x).toBe(21);
+  });
+
+  it('change nothing during a drag, except that Escape calls it off', () => {
+    busy = true;
+    editor.select(['a']);
+    expect(down('Delete')).toBe(false);
+    expect(down('Mod+z')).toBe(true);
+    expect(ids(editor)).toStrictEqual(['a', 'b']);
+    expect(down('Escape')).toBe(true);
+    expect(host.cancel).toHaveBeenCalledOnce();
+  });
+
+  it('belong to whoever types, and single ones to the control that has the focus', () => {
+    editor.select(['a']);
+    for (const name of ['Delete', 'ArrowLeft', 'Mod+z', 'Mod+s', 'Escape', '0']) {
+      expect(down(name, 'typing')).toBe(false);
+    }
+    for (const name of ['Delete', 'ArrowLeft', 'Enter', '[', 'Shift+H', '0']) {
+      expect(down(name, 'control')).toBe(false);
+    }
+    expect(down('Mod+d', 'control')).toBe(true);
+    expect(editor.doc.objects).toHaveLength(3);
+  });
+
+  it('hold down only what makes sense to repeat', () => {
+    editor.select(['a']);
+    down('Mod+d');
+    expect(down('Mod+d', 'sheet', { repeat: true })).toBe(true);
+    expect(editor.doc.objects).toHaveLength(3);
+    down('Mod+d');
+    down('Mod+z');
+    down('Mod+z', 'sheet', { repeat: true });
+    expect(editor.doc.objects).toHaveLength(2);
+    down('Mod+s');
+    down('Mod+s', 'sheet', { repeat: true });
+    expect(host.save).toHaveBeenCalledOnce();
+  });
+
+  it('go into one object with Enter, and out again one step at a time with Escape', () => {
+    editor.select(['a', 'b']);
+    expect(down('Enter')).toBe(false);
+    runKey(editor, press('Mod+g'));
+    const [group] = editor.view.selection as [string];
+    down('Enter');
+    expect(host.enter).toHaveBeenCalledWith(group);
+    editor.select(['a'], group);
+    down('Escape');
+    expect(editor.view).toMatchObject({ selection: [group], inside: null });
+    down('Escape');
+    expect(editor.view.selection).toStrictEqual([]);
+    expect(down('Escape')).toBe(false);
+  });
+
+  it('choose a tool by its letter, which is not taken from a shortcut', () => {
+    for (const name of ['v', 't', 'l', 'Shift+R']) down(name);
+    down('д', 'sheet', { code: 'KeyA' });
+    expect(vi.mocked(host.tool).mock.calls.flat()).toStrictEqual(['select', 'text', 'line', 'art']);
+    editor.select(['a']);
+    down('Shift+H');
+    expect(placeOf(editor, 'a').flipX).toBe(true);
+    down('t', 'control');
+    expect(host.tool).toHaveBeenCalledTimes(4);
+  });
+
+  it('open, save, export and zoom', () => {
+    for (const name of ['Mod+o', 'Mod+s', 'Mod+Shift+E', '0', '1', '-']) down(name);
+    down('+');
+    expect(host.open).toHaveBeenCalledOnce();
+    expect(host.export).toHaveBeenCalledOnce();
+    expect(host.fit).toHaveBeenCalledOnce();
+    expect(host.zoomTo).toHaveBeenCalledWith(1);
+    expect(vi.mocked(host.zoomBy).mock.calls).toStrictEqual([[-1], [1]]);
+  });
+});
+
+describe('the pointer', () => {
+  let editor: Editor;
+  let host: HandHost;
+  let hand: Hand;
+  let camera: Camera;
+  let tool: Tool;
+  let time = 0;
+  beforeEach(() => {
+    [camera, tool] = [{ scale: 2, x: 10, y: 10 }, 'select'];
+    editor = new Editor(plain(box('a', 30, 30), box('b', 100, 100)), resources());
+    host = {
+      ...{ editor, camera: () => camera, tool: () => tool, snapTo: () => null },
+      setCamera: (next) => {
+        camera = next;
+      },
+      ...{ draw: vi.fn(), mark: vi.fn(), cursor: vi.fn(), enter: vi.fn() },
+      length: (mm) => String(Math.round(mm)),
+    };
+    hand = new Hand(host);
+  });
+  /** A pointer at a place on the page. */
+  const on = (x: number, y: number, more: Partial<Touch> = {}): Touch => ({
+    ...{ id: 1, kind: 'mouse', button: 0, shift: false, alt: false, command: false },
+    ...{ x: x * camera.scale + camera.x, y: y * camera.scale + camera.y },
+    ...more,
+  });
+  const click = (x: number, y: number, more?: Partial<Touch>) => {
+    time += 1000;
+    hand.down(on(x, y, more), time);
+    hand.up(on(x, y, more));
+  };
+  const drag = (from: [number, number], to: [number, number], more?: Partial<Touch>) => {
+    time += 1000;
+    hand.down(on(...from, more), time);
+    const half = on((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, more);
+    hand.move(half);
+    hand.move(on(...to, more));
+    hand.up(on(...to, more));
+  };
+
+  it('selects with a click, adds with Shift, and lets go beside everything', () => {
+    click(30, 30);
+    expect(editor.view.selection).toStrictEqual(['a']);
+    click(100, 100, { shift: true });
+    expect(editor.view.selection).toStrictEqual(['a', 'b']);
+    click(30, 30, { shift: true });
+    expect(editor.view.selection).toStrictEqual(['b']);
+    click(150, 40);
+    expect(editor.view.selection).toStrictEqual([]);
+    expect(editor.view.steps.undo).toBeNull();
+  });
+
+  it('moves with a drag, and a click that trembles moves nothing', () => {
+    drag([30, 30], [30.9, 30]);
+    expect(placeOf(editor, 'a').x).toBe(30);
+    drag([30, 30], [45, 50]);
+    expect(placeOf(editor, 'a')).toMatchObject({ x: 45, y: 50 });
+    editor.undo();
+    expect(placeOf(editor, 'a')).toMatchObject({ x: 30, y: 30 });
+    expect(editor.view.steps.undo).toBeNull();
+  });
+
+  it('keeps to one direction with Shift, once something is selected', () => {
+    click(30, 30);
+    time += 1000;
+    hand.down(on(30, 30), time);
+    hand.move(on(50, 34, { shift: true }));
+    hand.up(on(50, 34, { shift: true }));
+    expect(placeOf(editor, 'a')).toMatchObject({ x: 50, y: 30 });
+  });
+
+  it('drags a copy with Alt, and Escape takes it away again', () => {
+    drag([30, 30], [60, 60], { alt: true });
+    expect(editor.doc.objects).toHaveLength(3);
+    expect(placeOf(editor, 'a')).toMatchObject({ x: 30, y: 30 });
+    const [copy] = editor.view.selection as [string];
+    expect(placeOf(editor, copy)).toMatchObject({ x: 60, y: 60 });
+    editor.undo();
+    editor.select([]);
+    time += 1000;
+    hand.down(on(30, 30, { alt: true }), time);
+    hand.move(on(60, 60, { alt: true }));
+    hand.cancel();
+    expect(ids(editor)).toStrictEqual(['a', 'b']);
+    expect(editor.view.selection).toStrictEqual(['a']);
+  });
+
+  it('resizes by a corner, from the middle with Alt, in proportion with Shift', () => {
+    click(30, 30);
+    drag([40, 40], [50, 45]);
+    expect(placeOf(editor, 'a')).toMatchObject({ x: 35, y: 32.5, width: 30, height: 25 });
+    editor.undo();
+    drag([40, 40], [45, 45], { alt: true });
+    expect(placeOf(editor, 'a')).toMatchObject({ x: 30, y: 30, width: 30, height: 30 });
+    editor.undo();
+    drag([40, 40], [60, 40], { shift: true });
+    const { width, height } = placeOf(editor, 'a');
+    expect(width).toBeCloseTo(height, 9);
+    expect(width).toBeGreaterThan(20);
+  });
+
+  it('turns by the handle above, in steps with Shift', () => {
+    click(30, 30);
+    // The handle is 24 pixels, 12 mm here, above the box.
+    drag([30, 8], [52, 30]);
+    expect(placeOf(editor, 'a').turn).toBeCloseTo(90, 6);
+    editor.undo();
+    drag([30, 8], [40, 10], { shift: true });
+    expect(placeOf(editor, 'a').turn % 15).toBeCloseTo(0, 6);
+  });
+
+  it('selects everything a rectangle touches, and a mere click there nothing', () => {
+    drag([5, 5], [95, 95]);
+    expect(editor.view.selection).toStrictEqual(['a', 'b']);
+    drag([5, 5], [25, 25]);
+    expect(editor.view.selection).toStrictEqual(['a']);
+  });
+
+  it('goes into what is clicked twice, and says what was under the pointer', () => {
+    editor.select(['a', 'b']);
+    runKey(editor, press('Mod+g'));
+    const [group] = editor.view.selection as [string];
+    time += 1000;
+    for (const later of [0, 200]) {
+      hand.down(on(100, 100), time + later);
+      hand.up(on(100, 100));
+    }
+    expect(host.enter).toHaveBeenCalledExactlyOnceWith(group, 'b');
+  });
+
+  it('still drags when the second press comes at once', () => {
+    const finger = { kind: 'touch' };
+    for (const more of [finger, {}]) {
+      time += 1000;
+      hand.down(on(100, 100, more), time);
+      hand.up(on(100, 100, more));
+      hand.down(on(100, 100, more), time + 150);
+      hand.move(on(120, 100, more));
+      hand.up(on(120, 100, more));
+      expect(placeOf(editor, 'b').x).toBe(120);
+      editor.undo();
+    }
+    expect(host.enter).not.toHaveBeenCalled();
+  });
+
+  it('draws with a tool, and says where a click was', () => {
+    tool = 'rect';
+    drag([10, 10], [30, 50]);
+    expect(host.draw).toHaveBeenLastCalledWith('rect', { x: 10, y: 10 }, { x: 30, y: 50 });
+    click(20, 20);
+    expect(host.draw).toHaveBeenLastCalledWith('rect', { x: 20, y: 20 }, { x: 20, y: 20 });
+  });
+
+  it('moves the view with one finger, and an object only once it is selected', () => {
+    const finger = { kind: 'touch' };
+    drag([30, 30], [60, 60], finger);
+    expect(placeOf(editor, 'a').x).toBe(30);
+    expect(camera).not.toMatchObject({ x: 10 });
+    click(30, 30, finger);
+    expect(editor.view.selection).toStrictEqual(['a']);
+    const before = { ...camera };
+    drag([30, 30], [60, 60], finger);
+    expect(camera).toStrictEqual(before);
+    expect(placeOf(editor, 'a').x).toBe(60);
+  });
+
+  it('takes a second finger as a pinch, and drops what the first one began', () => {
+    editor.select(['a']);
+    const finger = (id: number, x: number, y: number): Touch => ({
+      ...{ id, x, y, kind: 'touch', button: 0, shift: false, alt: false, command: false },
+    });
+    hand.down(finger(1, 70, 70), 0);
+    hand.move(finger(1, 100, 70));
+    expect(placeOf(editor, 'a').x).not.toBe(30);
+    hand.down(finger(2, 200, 70), 50);
+    expect(placeOf(editor, 'a').x).toBe(30);
+    expect(editor.view.steps.undo).toBeNull();
+    hand.move(finger(2, 300, 70));
+    expect(camera.scale).toBeCloseTo(4, 9);
+    // What was between the fingers still is.
+    expect((200 - camera.x) / camera.scale).toBeCloseTo((150 - 10) / 2, 9);
+    hand.up(finger(2, 300, 70));
+    hand.move(finger(1, 0, 0));
+    hand.up(finger(1, 0, 0));
+    expect(hand.busy).toBe(false);
+    expect(placeOf(editor, 'a').x).toBe(30);
+  });
+});
+
+describe('words', () => {
+  it('that show a detail change the detail, for everything that shows it', () => {
+    const doc = sheet();
+    const title = doc.objects.find(({ role }) => role === 'title') as DocObject;
+    expect(wordsOf(doc, title.id)).toStrictEqual({ value: 'Ballast', field: 'title' });
+    const next = write(doc, title.id, 'Night bus');
+    expect(next.details.title).toBe('Night bus');
+    expect(next.objects).toBe(doc.objects);
+    expect(write(next, title.id, 'Night bus')).toBe(next);
+  });
+
+  it('of its own stay in the text, which stays in the layout', () => {
+    const doc = sheet();
+    const fact = doc.objects.find((o) => o.kind === 'text' && o.role === 'fact' && o.auto);
+    const { id } = fact as DocObject;
+    const next = write(doc, id, 'Side A');
+    expect(tree.find(next, id)).toMatchObject({ text: 'Side A', auto: true });
+    expect(wordsOf(doc, 'nothing')).toBeNull();
+  });
+});
+
+describe('a file', () => {
+  it('comes in sizes that suit the sheet, and none too large to draw', () => {
+    const { scene } = evaluate(sheet(), resources());
+    const print = pngChoices(scene, 'mm', false);
+    const long = Math.max(scene.width, scene.height);
+    expect(print[1]?.longest).toBe(Math.round((long / 25.4) * 300));
+    expect(pngChoices({ ...scene, bleed: 3 }, 'mm', true)[0]?.longest).toBe(
+      Math.round(((long + 6) / 25.4) * 150),
+    );
+    const poster = pngChoices({ ...scene, width: 841, height: 1189 }, 'mm', false);
+    expect(poster.map(({ longest }) => longest)).toStrictEqual([7022, 12_000]);
+    const square = { ...scene, width: 285.75, height: 285.75 };
+    expect(pngChoices(square, 'px', false).map(({ width }) => width)).toStrictEqual([
+      1080, 2160, 4320,
+    ]);
+  });
+
+  it('is named after the sheet', () => {
+    expect(stemOf({ ...sheet(), name: 'Été / 2026' })).toBe('ete-2026');
+    expect(stemOf({ ...sheet(), name: '', details: {} })).toBe('soundprint');
+  });
+});
+
+describe('an export', () => {
+  type State = 'ready' | 'loading' | 'failed' | 'idle' | 'unknown';
+
+  /** Fonts and artwork that arrive when a test says so. */
+  function made(doc: Doc, sound: () => Promise<Sound> | null = () => null) {
+    const none: Typefaces = { ...faces, cuts: () => [] };
+    let state: State = 'idle';
+    let tell = () => {};
+    let arrive = () => {};
+    const library = {
+      get faces() {
+        return state === 'ready' ? faces : none;
+      },
+      state: () => state,
+      subscribe: (listener: () => void) => {
+        tell = listener;
+        return () => {};
+      },
+      load: () => {
+        if (state === 'ready' || state === 'failed') return Promise.resolve();
+        state = 'loading';
+        return new Promise<void>((resolve) => {
+          arrive = resolve;
+        });
+      },
+      retry: vi.fn(() => {
+        if (state === 'failed') state = 'idle';
+      }),
+    };
+    const drawn = new Set<string>();
+    const failed = new Set<string>();
+    let wanted: ArtWanted[] = [];
+    let changed = () => {};
+    const art = {
+      get: (key: string) => (drawn.has(key) ? [] : undefined),
+      earlier: () => undefined,
+      failed: (key: string) => failed.has(key),
+      want: (list: Iterable<ArtWanted>) => {
+        wanted = [...list];
+      },
+      addSound: vi.fn(),
+    };
+    const session = new Session(doc, {
+      library: library as unknown as FontLibrary,
+      art: (listener) => {
+        changed = listener;
+        return art as unknown as ArtStore;
+      },
+      fetch: sound,
+    });
+    const settle = async (next: State) => {
+      state = next;
+      tell();
+      arrive();
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+    const draw = async (ok = true) => {
+      for (const { key } of wanted) (ok ? drawn : failed).add(key);
+      changed();
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+    return { session, settle, draw, library, wanted: () => wanted };
+  }
+  const map = (): SoundMap => demoMap('ballast');
+  const ballast = async (): Promise<Sound> => ({ name: 'ballast', map: map() });
+  const watch = (promise: Promise<unknown>) => {
+    const seen = { state: 'waiting', error: null as unknown };
+    promise.then(
+      () => {
+        seen.state = 'done';
+      },
+      (error) => {
+        seen.state = 'failed';
+        seen.error = error;
+      },
+    );
+    return seen;
+  };
+  const tick = () => new Promise((resolve) => setTimeout(resolve));
+
+  it('waits for the sound, the fonts, and the artwork in the frame the fonts leave it', async () => {
+    const { session, settle, draw, wanted } = made(sheet(), ballast);
+    const result = session.complete();
+    const seen = watch(result);
+    await tick();
+    expect(seen.state).toBe('waiting');
+    await draw();
+    expect(seen.state).toBe('waiting');
+    const early = wanted()[0]?.key;
+    await settle('ready');
+    // With real words the layout leaves the artwork another frame.
+    expect(wanted()[0]?.key).not.toBe(early);
+    expect(seen.state).toBe('waiting');
+    await draw();
+    expect(seen.state).toBe('done');
+    const { doc, shown } = await result;
+    expect(shown.missing).toHaveLength(0);
+    expect(shown.notices.filter(({ kind }) => kind !== 'outside')).toHaveLength(0);
+    expect(doc).toBe(session.editor.doc);
+  });
+
+  it('holds what was changed while it waited', async () => {
+    const { session, settle, draw } = made(sheet(), ballast);
+    const result = session.complete();
+    await settle('ready');
+    session.editor.edit('Edit words', (doc) => write(doc, 'title', 'Later'));
+    await draw();
+    await draw();
+    const { doc, shown } = await result;
+    expect(doc.details.title).toBe('Later');
+    expect(shown.scene).toStrictEqual(session.editor.shown.scene);
+  });
+
+  it('says why it cannot be made instead of waiting for ever', async () => {
+    const silent = made(sheet());
+    const without = watch(silent.session.complete());
+    await silent.settle('ready');
+    expect(without.error).toBeInstanceOf(NotReadyError);
+    expect(String(without.error)).toContain('no sound');
+
+    const gone = made(sheet(), () => Promise.reject(new Error('gone')));
+    const lost = watch(gone.session.complete());
+    await gone.settle('ready');
+    expect(String(lost.error)).toContain('no sound');
+
+    const broken = made(sheet(), ballast);
+    const undrawn = watch(broken.session.complete());
+    await broken.settle('ready');
+    await broken.draw(false);
+    expect(String(undrawn.error)).toContain('could not be drawn');
+
+    const mute = made(sheet(), ballast);
+    const unset = watch(mute.session.complete());
+    await tick();
+    await mute.settle('failed');
+    expect(String(unset.error)).toContain('typeface');
+  });
+
+  it('fetches a font again that failed before', async () => {
+    const { session, settle, draw, library } = made(sheet(), ballast);
+    await settle('failed');
+    const seen = watch(session.complete());
+    expect(library.retry).toHaveBeenCalled();
+    await tick();
+    await settle('ready');
+    await draw();
+    expect(seen.state).toBe('done');
+  });
+
+  it('can be called off', async () => {
+    const { session, settle } = made(sheet(), ballast);
+    const stop = new AbortController();
+    const seen = watch(session.complete(stop.signal));
+    await settle('ready');
+    expect(seen.state).toBe('waiting');
+    stop.abort(new Error('called off'));
+    await tick();
+    expect(String(seen.error)).toContain('called off');
+  });
+});

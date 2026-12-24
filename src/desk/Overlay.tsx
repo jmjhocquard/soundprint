@@ -67,6 +67,7 @@ export function Overlay({
         <polygon
           key={id}
           className="mark-selected"
+          data-id={id}
           data-several={several || undefined}
           points={box(place)}
         />
@@ -133,6 +134,13 @@ export function Overlay({
         );
       })}
       {marks.area && <polygon className="mark-area" points={box(frameOf(marks.area))} />}
+      {marks.line && (
+        <line
+          className="mark-selected"
+          {...{ x1: px(marks.line.from.x), y1: py(marks.line.from.y) }}
+          {...{ x2: px(marks.line.to.x), y2: py(marks.line.to.y) }}
+        />
+      )}
       {marks.note && (
         <foreignObject x={marks.note.x + 14} y={marks.note.y + 16} width={220} height={28}>
           <span className="mark-note">{marks.note.text}</span>
