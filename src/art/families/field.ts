@@ -2,7 +2,7 @@ import { createNoise2D, createNoise3D } from 'simplex-noise';
 import { createRandom } from '../../audio/random.ts';
 import { type InkIndex, Lines, perInk, Shapes } from '../geometry.ts';
 import { isolines, relax } from '../isolines.ts';
-import { type ArtInput, clamp, ease, type Family, inkFor, reader } from '../types.ts';
+import { type ArtInput, clamp, ease, type Family, reader } from '../types.ts';
 
 const TAU = Math.PI * 2;
 
@@ -12,9 +12,24 @@ export const field: Family = {
   name: 'Field',
   hint: 'Lines that bend around events, the way water bends around stones.',
   forms: [
-    { id: 'eddies', name: 'Eddies', hint: 'Attacks become whirlpools in a stream of time.' },
-    { id: 'rings', name: 'Growth rings', hint: 'Each ring is a moment. Loud moments grow more.' },
-    { id: 'veil', name: 'Veil', hint: 'A cloth of parallel lines, folded by the sound.' },
+    {
+      id: 'eddies',
+      name: 'Eddies',
+      hint: 'Attacks become whirlpools in a stream of time.',
+      marks: ['mark.opacity'],
+    },
+    {
+      id: 'rings',
+      name: 'Growth rings',
+      hint: 'Each ring is a moment. Loud moments grow more.',
+      marks: ['mark.weight', 'mark.density', 'mark.opacity'],
+    },
+    {
+      id: 'veil',
+      name: 'Veil',
+      hint: 'A cloth of parallel lines, folded by the sound.',
+      marks: ['mark.weight', 'mark.density', 'mark.opacity'],
+    },
   ],
   params: [
     {
@@ -34,6 +49,7 @@ export const field: Family = {
       unit: '%',
       hint: 'How hard the sound bends them.',
       vary: 0.24,
+      live: ['rings', 'veil'],
     },
     {
       id: 'scale',
@@ -83,6 +99,7 @@ export const field: Family = {
       step: 0.1,
       hint: 'Line weight.',
       vary: 0.06,
+      live: true,
     },
     {
       id: 'swell',
@@ -101,7 +118,17 @@ export const field: Family = {
   },
 };
 
-function drawEddies({ passage, box, params, inks, reading, seed, unit, offset }: ArtInput) {
+function drawEddies({
+  passage,
+  box,
+  params,
+  ink: inkOf,
+  dial,
+  reading,
+  seed,
+  unit,
+  offset,
+}: ArtInput) {
   const get = reader(params);
   const angle = (get('turn') * Math.PI) / 180;
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
@@ -111,7 +138,6 @@ function drawEddies({ passage, box, params, inks, reading, seed, unit, offset }:
   const random = createRandom(seed ^ 0x3c6e);
   const size = Math.min(box.width, box.height);
   const sound = passage.grid(240, 48, reading, 0.006, 0.03);
-  const sections = passage.sections();
 
   // Position along the flow is time, position across it is pitch.
   const reachU = (Math.abs(box.width * cos) + Math.abs(box.height * sin)) / 2;
@@ -211,8 +237,8 @@ function drawEddies({ passage, box, params, inks, reading, seed, unit, offset }:
       const y = box.y + gy * cell;
       const { u, v } = toSound(x, y);
       const level = sound.at(clamp(u), clamp(v));
-      const next = inkFor(inks, { pitch: v, level, section: passage.sectionAt(u, sections) });
-      const full = weight * (1 - swell * 0.75 + swell * 3.2 * level);
+      const next = inkOf({ time: u, pitch: v, level });
+      const full = dial('weight', clamp(u)) * unit * (1 - swell * 0.75 + swell * 3.2 * level);
       // Lines that thin out leave their room to the ones that stay, as gradually as they go.
       let free = spacing;
       for (let lower = 1; lower < rank; lower *= 2) {
@@ -289,7 +315,7 @@ function printStretch(
 const through = (a: number, b: number, c: number, d: number, t: number) =>
   b + (t / 2) * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 
-function drawRings({ passage, box, params, inks, reading, seed, unit }: ArtInput) {
+function drawRings({ passage, box, params, ink: inkOf, dial, reading, seed, unit }: ArtInput) {
   const get = reader(params);
   const count = Math.round(get('lines'));
   const force = get('force') / 100;
@@ -300,7 +326,6 @@ function drawRings({ passage, box, params, inks, reading, seed, unit }: ArtInput
   const pan = passage.track(passage.map.balance, count, 0.01);
   const loud = passage.loudness(count);
   const noise = createNoise2D(createRandom(seed));
-  const sections = passage.sections();
 
   // Growth only ever adds, so rings can crowd together but never cross.
   const growth = new Float64Array(count * samples);
@@ -316,7 +341,10 @@ function drawRings({ passage, box, params, inks, reading, seed, unit }: ArtInput
       const side = 1 + (pan[i] as number) * 1.4 * Math.sin(around);
       const bark =
         1 + drift * 0.5 * noise(Math.cos(around) * 2.2 + 40, Math.sin(around) * 2.2 + t * 3);
-      const grown = (0.16 * (1 - force * 0.75) + force * 1.5 * level * side) * bark;
+      const grown =
+        (0.16 * (1 - (dial('force', t) / 100) * 0.75) +
+          (dial('force', t) / 100) * 1.5 * level * side) *
+        bark;
       growth[i * samples + s] = grown;
       (total[s] as number) += grown;
     }
@@ -357,17 +385,13 @@ function drawRings({ passage, box, params, inks, reading, seed, unit }: ArtInput
   rings.forEach((ring, i) => {
     const t = i / Math.max(1, count - 1);
     const level = loud[i] as number;
-    const ink = inkFor(inks, {
-      pitch: pitch[i] as number,
-      level,
-      section: passage.sectionAt(t, sections),
-    });
+    const ink = inkOf({ time: t, pitch: pitch[i] as number, level });
     // Thin years stay readable as lines instead of closing up.
     const inner = rings[i - 1];
     const room = inner
       ? (ring.reduce((sum, radius, s) => sum + radius - (inner[s] as number), 0) / samples) * fit
       : weight;
-    const full = weight * (1 - swell * 0.7 + swell * 2.4 * level ** 2);
+    const full = dial('weight', t) * unit * (1 - swell * 0.7 + swell * 2.4 * level ** 2);
     const collector = lines.of(ink).begin(Math.max(0.3 * unit, Math.min(full, room * 0.6)), t);
     for (let s = 0; s < samples; s++) {
       const around = (s / samples) * TAU + Math.PI / 2 + turn;
@@ -378,7 +402,7 @@ function drawRings({ passage, box, params, inks, reading, seed, unit }: ArtInput
   return lines.layers({ smooth: true, closed: true });
 }
 
-function drawVeil({ passage, box, params, inks, reading, seed, unit }: ArtInput) {
+function drawVeil({ passage, box, params, ink: inkOf, dial, reading, seed, unit }: ArtInput) {
   const get = reader(params);
   const count = Math.round(get('lines'));
   const force = get('force') / 100;
@@ -389,9 +413,7 @@ function drawVeil({ passage, box, params, inks, reading, seed, unit }: ArtInput)
   const samples = 260;
   const grid = passage.grid(samples, 48, reading, 0.012 + 0.03 * (get('scale') / 100), 0.07);
   const noise = createNoise3D(createRandom(seed));
-  const sections = passage.sections();
   const size = Math.min(box.width, box.height);
-  const weight = get('weight') * unit;
   const swell = get('swell') / 100;
   const mx = box.x + box.width / 2;
   const my = box.y + box.height / 2;
@@ -409,18 +431,20 @@ function drawVeil({ passage, box, params, inks, reading, seed, unit }: ArtInput)
       const level = grid.at(u, 1 - v);
       const fold = noise(u * scale, v * scale * 0.7, 0) * Math.PI * 1.5;
       const edge = ease(u / 0.05) * ease((1 - u) / 0.05);
-      const push = size * force * 0.62 * (0.12 * drift + level) * edge;
+      const push = size * (dial('force', u) / 100) * 0.62 * (0.12 * drift + level) * edge;
       const along = (u - 0.5) * w + push * Math.sin(fold) * 0.55;
       const across = (v - 0.5) * h * (1 - 0.3 * force) - push * Math.cos(fold) * 0.5;
       const x = mx + along * cos - across * sin;
       const y = my + along * sin + across * cos;
-      const next = inkFor(inks, { pitch: 1 - v, level, section: passage.sectionAt(u, sections) });
+      const next = inkOf({ time: u, pitch: 1 - v, level });
       const nextBlock = Math.floor(s / 10);
       if (next !== ink || nextBlock !== block) {
         collector?.to(x, y);
         ink = next;
         block = nextBlock;
-        collector = lines.of(ink).begin(weight * (1 - swell * 0.7 + swell * 2.6 * level), u);
+        collector = lines
+          .of(ink)
+          .begin(dial('weight', u) * unit * (1 - swell * 0.7 + swell * 2.6 * level), u);
       }
       collector?.to(x, y);
     }

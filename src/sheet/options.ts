@@ -1,6 +1,6 @@
 import type { FamilyId } from '../art/families.ts';
 import type { Range, Reading } from '../art/passage.ts';
-import type { InkMode, Params } from '../art/types.ts';
+import type { ClassicInkMode, Params } from '../art/types.ts';
 
 export interface Palette {
   id: string;
@@ -97,7 +97,7 @@ export interface Look {
   family: FamilyId;
   form: string;
   params: Params;
-  inks: InkMode;
+  inks: ClassicInkMode;
   reading: Reading;
   palette: PaletteId;
   overprint: boolean;

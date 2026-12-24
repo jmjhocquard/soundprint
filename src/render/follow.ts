@@ -1,5 +1,5 @@
 import type { Layer } from '../art/geometry.ts';
-import type { Sheet } from '../sheet/model.ts';
+import type { Sheet, SheetInk } from '../sheet/model.ts';
 import { clipToArt, compositeOf, drawLayer, drawMarks, drawNode, drawPaper } from './canvas.ts';
 
 /** How much of the finished artwork shows before its moment comes. */
@@ -36,7 +36,12 @@ export class FollowPrint {
     const ghost = this.#surface();
     clipToArt(ghost.context, sheet);
     for (const layer of sheet.layers) {
-      drawLayer(ghost.context, layer, sheet.inks[layer.ink], sheet.blends[layer.ink]);
+      drawLayer(
+        ghost.context,
+        layer,
+        sheet.inks[layer.ink as SheetInk],
+        sheet.blends[layer.ink as SheetInk],
+      );
     }
     const under = this.#surface();
     drawPaper(under.context, sheet);
@@ -52,8 +57,8 @@ export class FollowPrint {
     this.#plates = sheet.layers.map((layer) => {
       const { canvas, context } = this.#surface();
       clipToArt(context, sheet);
-      context.fillStyle = sheet.inks[layer.ink];
-      context.strokeStyle = sheet.inks[layer.ink];
+      context.fillStyle = sheet.inks[layer.ink as SheetInk];
+      context.strokeStyle = sheet.inks[layer.ink as SheetInk];
       const order = Uint32Array.from(layer.times, (_, i) => i).sort(
         (a, b) => (layer.times[a] as number) - (layer.times[b] as number),
       );
@@ -71,7 +76,7 @@ export class FollowPrint {
     target.drawImage(this.#under, 0, 0);
     for (const plate of this.#plates) {
       this.#print(plate, time);
-      target.globalCompositeOperation = compositeOf(blends[plate.layer.ink]);
+      target.globalCompositeOperation = compositeOf(blends[plate.layer.ink as SheetInk]);
       target.drawImage(plate.canvas, 0, 0);
     }
     target.setTransform(this.#scale, 0, 0, this.#scale, 0, 0);
@@ -82,9 +87,9 @@ export class FollowPrint {
       let first = printed;
       while (first > 0 && (layer.times[order[first - 1] as number] as number) > time - lead)
         first--;
-      target.globalCompositeOperation = compositeOf(blends[layer.ink]);
-      target.fillStyle = inks[layer.ink];
-      target.strokeStyle = inks[layer.ink];
+      target.globalCompositeOperation = compositeOf(blends[layer.ink as SheetInk]);
+      target.fillStyle = inks[layer.ink as SheetInk];
+      target.strokeStyle = inks[layer.ink as SheetInk];
       // The marks now sounding print heavier, then settle.
       drawMarks(target, layer, order, first, printed, Math.min(width, height) / 380);
     }
@@ -124,7 +129,7 @@ export class FollowPrint {
     }
     context.clip();
     context.clearRect(art.x, art.y, art.width, art.height);
-    drawLayer(context, layer, this.#sheet.inks[layer.ink], 'normal');
+    drawLayer(context, layer, this.#sheet.inks[layer.ink as SheetInk], 'normal');
     context.restore();
   }
 

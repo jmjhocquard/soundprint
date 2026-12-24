@@ -1,5 +1,8 @@
 import type { Box, Layer } from '../art/geometry.ts';
 
+/** A 1.x sheet has three inks. */
+export type SheetInk = 0 | 1 | 2;
+
 export type Blend = 'normal' | 'multiply' | 'screen';
 
 export type Face = 'grotesk' | 'wide' | 'condensed' | 'serif' | 'mono' | 'gothic' | 'caption';

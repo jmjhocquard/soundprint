@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ArtRequest } from '../art/generate.ts';
 import type { Layer } from '../art/geometry.ts';
+import { threeInks } from '../art/inks.ts';
 import { compose } from '../sheet/compose.ts';
 import type { Layout, Sheet } from '../sheet/model.ts';
 import type { Settings } from '../sheet/options.ts';
@@ -11,7 +12,17 @@ import type { Source } from './sources.ts';
 export function requestFor(settings: Settings, layout: Layout): ArtRequest {
   const { family, form, params, inks, reading, seed, range } = settings;
   const unit = Math.min(layout.width, layout.height) / 1000;
-  return { family, form, params, inks, reading, seed, range, box: layout.art, unit };
+  return {
+    family,
+    form,
+    params,
+    inks: threeInks(inks),
+    reading,
+    seed,
+    range,
+    box: layout.art,
+    unit,
+  };
 }
 
 interface Drawn {

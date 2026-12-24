@@ -1,5 +1,5 @@
 import type { Layer } from '../art/geometry.ts';
-import { type Blend, FACES, type Sheet, type SheetNode } from '../sheet/model.ts';
+import { type Blend, FACES, type Sheet, type SheetInk, type SheetNode } from '../sheet/model.ts';
 import { byWidth, markCount, needsPlate, type Pen, traceMark, widthOf } from './pen.ts';
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -28,7 +28,12 @@ export function drawSheet(context: Context, sheet: Sheet, options: { paper: bool
   context.save();
   clipToArt(context, sheet);
   for (const layer of sheet.layers) {
-    drawLayer(context, layer, sheet.inks[layer.ink], sheet.blends[layer.ink]);
+    drawLayer(
+      context,
+      layer,
+      sheet.inks[layer.ink as SheetInk],
+      sheet.blends[layer.ink as SheetInk],
+    );
   }
   context.restore();
   for (const node of sheet.nodes) drawNode(context, node);

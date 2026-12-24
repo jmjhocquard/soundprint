@@ -1,5 +1,5 @@
 import type { Layer } from '../art/geometry.ts';
-import { FACES, num, type Sheet, type SheetNode } from '../sheet/model.ts';
+import { FACES, num, type Sheet, type SheetInk, type SheetNode } from '../sheet/model.ts';
 import { byWidth, markCount, type Pen, traceMark } from './pen.ts';
 
 /** A tenth of a unit is a hundredth of a millimetre on an A3 sheet. */
@@ -34,9 +34,9 @@ export function toSvg(
     // Clipped ink by ink: a clip on the whole group would shut the paper out of the mixing.
     '<g id="artwork">',
     ...sheet.layers.map((layer, i) => {
-      const blend = sheet.blends[layer.ink];
+      const blend = sheet.blends[layer.ink as SheetInk];
       const style = blend === 'normal' ? '' : ` style="mix-blend-mode:${blend}"`;
-      return `<g id="ink-${layer.ink + 1}-${i + 1}" clip-path="url(#frame)"${style}>${layerPaths(layer, escapeXml(sheet.inks[layer.ink]))}</g>`;
+      return `<g id="ink-${layer.ink + 1}-${i + 1}" clip-path="url(#frame)"${style}>${layerPaths(layer, escapeXml(sheet.inks[layer.ink as SheetInk]))}</g>`;
     }),
     '</g>',
     `<g id="type">${sheet.nodes.map(node).join('')}</g>`,

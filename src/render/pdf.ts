@@ -1,5 +1,5 @@
 import type { Layer } from '../art/geometry.ts';
-import type { Blend, Sheet, SheetNode } from '../sheet/model.ts';
+import type { Blend, Sheet, SheetInk, SheetNode } from '../sheet/model.ts';
 import { byWidth, markCount, needsPlate, type Pen, traceMark } from './pen.ts';
 
 /** Distance of the handles that make four curves read as a circle. */
@@ -107,7 +107,10 @@ export function pageContent(
     '1 J 1 j',
   );
   for (const layer of sheet.layers) {
-    const [ink, blend] = [colour(sheet.inks[layer.ink]), sheet.blends[layer.ink]];
+    const [ink, blend] = [
+      colour(sheet.inks[layer.ink as SheetInk]),
+      sheet.blends[layer.ink as SheetInk],
+    ];
     out.push(`/${MODES[blend]} gs`);
     if (needsPlate(layer, blend)) {
       out.push(`/Plate${plates.length} Do`);

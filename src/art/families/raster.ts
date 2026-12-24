@@ -1,6 +1,6 @@
 import { contours } from 'd3-contour';
 import { type Box, Dots, type InkIndex, Lines, perInk, Shapes } from '../geometry.ts';
-import { type ArtInput, ease, type Family, inkFor, reader } from '../types.ts';
+import { type ArtInput, ease, type Family, reader } from '../types.ts';
 
 /** The spectrogram, printed the ways pictures are printed. */
 export const raster: Family = {
@@ -8,11 +8,31 @@ export const raster: Family = {
   name: 'Raster',
   hint: 'The spectrogram as a print: time across, pitch up.',
   forms: [
-    { id: 'halftone', name: 'Halftone', hint: 'Dots that grow with level.' },
-    { id: 'engraving', name: 'Engraving', hint: 'Parallel lines that swell with level.' },
-    { id: 'contour', name: 'Contour', hint: 'Lines of equal level, like a map.' },
+    {
+      id: 'halftone',
+      name: 'Halftone',
+      hint: 'Dots that grow with level.',
+      marks: ['mark.size', 'mark.across', 'mark.down', 'mark.density', 'mark.opacity'],
+    },
+    {
+      id: 'engraving',
+      name: 'Engraving',
+      hint: 'Parallel lines that swell with level.',
+      marks: ['mark.down', 'mark.density', 'mark.opacity'],
+    },
+    {
+      id: 'contour',
+      name: 'Contour',
+      hint: 'Lines of equal level, like a map.',
+      marks: ['mark.weight', 'mark.opacity'],
+    },
     { id: 'zebra', name: 'Zebra', hint: 'Alternate steps of level, filled solid.' },
-    { id: 'switch', name: 'Switch', hint: 'Each cell is on or off.' },
+    {
+      id: 'switch',
+      name: 'Switch',
+      hint: 'Each cell is on or off.',
+      marks: ['mark.size', 'mark.turn', 'mark.down', 'mark.density', 'mark.opacity'],
+    },
   ],
   params: [
     {
@@ -55,6 +75,7 @@ export const raster: Family = {
       hint: 'Size of the marks, or how much switches on.',
       vary: 0.07,
       forms: ['halftone', 'engraving', 'switch'],
+      live: true,
     },
     {
       id: 'strips',
@@ -84,6 +105,7 @@ export const raster: Family = {
       hint: 'Line weight.',
       vary: 0.05,
       forms: ['contour'],
+      live: ['contour'],
     },
   ],
   draw(input) {
@@ -110,24 +132,46 @@ function layStrips(box: Box, count: number, unit: number) {
   };
 }
 
-function drawScreen({ passage, box, form, params, inks, reading, unit }: ArtInput) {
+function drawScreen({
+  passage,
+  box,
+  form,
+  params,
+  inks,
+  ink: inkOf,
+  dial,
+  reading,
+  unit,
+}: ArtInput) {
   const get = reader(params);
   const strips = layStrips(box, Math.round(get('strips')), unit);
   const soften = get('soften') / 100;
   const grid = passage.grid(720, 96, reading, 0.0008 + soften * 0.012, 0.004 + soften * 0.05);
-  const sections = passage.sections();
   const step = box.width / get('pitch');
-  const gain = get('gain') / 100;
+  const gain = (time: number) => dial('gain', time) / 100;
   const dots = perInk(() => new Dots());
   const shapes = perInk(() => new Shapes());
 
   // In pitch mode each register is its own screen at its own angle, as in colour printing.
+  // Not on a gradient: its neighbouring colours would only look like one muddy screen.
   const screens: { ink: InkIndex | null; turn: number; share: (v: number) => number }[] =
-    inks === 'pitch'
+    inks.by === 'pitch' && inks.steps > 1 && !inks.ramp
       ? [
-          { ink: 2, turn: 30, share: (v) => ramp((v - 0.52) / 0.16) },
-          { ink: 1, turn: 60, share: (v) => ramp((v - 0.22) / 0.16) * ramp((0.8 - v) / 0.16) },
-          { ink: 0, turn: 0, share: (v) => ramp((0.5 - v) / 0.16) },
+          {
+            ink: inkOf({ time: 0, pitch: 5 / 6, level: 0 }),
+            turn: 30,
+            share: (v) => ramp((v - 0.52) / 0.16),
+          },
+          {
+            ink: inkOf({ time: 0, pitch: 1 / 2, level: 0 }),
+            turn: 60,
+            share: (v) => ramp((v - 0.22) / 0.16) * ramp((0.8 - v) / 0.16),
+          },
+          {
+            ink: inkOf({ time: 0, pitch: 1 / 6, level: 0 }),
+            turn: 0,
+            share: (v) => ramp((0.5 - v) / 0.16),
+          },
         ]
       : [{ ink: null, turn: 0, share: () => 1 }];
 
@@ -150,10 +194,10 @@ function drawScreen({ passage, box, form, params, inks, reading, unit }: ArtInpu
           const place = strips.find(x, y);
           if (!place) continue;
           const level = grid.at(place.u, place.v);
-          const radius = step * 0.62 * gain * Math.sqrt(level * share(place.v));
+          const radius = step * 0.62 * gain(place.u) * Math.sqrt(level * share(place.v));
           if (radius < 0.45 * unit) continue;
-          const mark = { pitch: place.v, level, section: passage.sectionAt(place.u, sections) };
-          dots.of(ink ?? inkFor(inks, mark)).add(place.u, x, y, radius);
+          const mark = { time: place.u, pitch: place.v, level };
+          dots.of(ink ?? inkOf(mark)).add(place.u, x, y, radius);
         }
         continue;
       }
@@ -172,13 +216,12 @@ function drawScreen({ passage, box, form, params, inks, reading, unit }: ArtInpu
         const y = my + along * sin + across * cos;
         const place = x >= box.x && x <= box.x + box.width ? strips.find(x, y) : null;
         const level = place ? grid.at(place.u, place.v) * share(place.v) : 0;
-        const width = step * 0.98 * gain * level;
+        const width = place ? step * 0.98 * gain(place.u) * level : 0;
         if (!place || width < 0.35 * unit) {
           flush();
           continue;
         }
-        const mark = { pitch: place.v, level, section: passage.sectionAt(place.u, sections) };
-        const next = ink ?? inkFor(inks, mark);
+        const next = ink ?? inkOf({ time: place.u, pitch: place.v, level });
         const [lastX, lastY] = [xy.at(-2), xy.at(-1)];
         if (xy.length > 48 || next !== current) {
           flush();
@@ -202,7 +245,7 @@ function drawScreen({ passage, box, form, params, inks, reading, unit }: ArtInpu
 const shore = (x: number, y: number) =>
   ease(Math.min(x, 1 - x) / 0.08) * ease(Math.min(y, 1 - y) / 0.12);
 
-function drawContours({ passage, box, form, params, inks, reading, unit }: ArtInput) {
+function drawContours({ passage, box, form, params, inks, dial, reading, unit }: ArtInput) {
   const get = reader(params);
   const count = Math.round(get('strips'));
   const strips = layStrips(box, count, unit);
@@ -246,18 +289,18 @@ function drawContours({ passage, box, form, params, inks, reading, unit }: ArtIn
       .thresholds(thresholds)(part)
       .forEach((contour, step) => {
         const level = thresholds[step] as number;
-        const ink = inkFor(inks === 'one' ? 'one' : 'level', { pitch: 0, level, section: 0 });
+        const ink = inks.only('level', { time: 0, pitch: 0, level });
         for (const ring of contour.coordinates.flat()) {
           if (ring.length < 8) continue;
           if (form === 'zebra') {
-            const inkOfStep = (inks === 'one' ? 0 : Math.floor(step / 2) % 3) as InkIndex;
+            const inkOfStep = inks.ramp ? ink : inks.turn(Math.floor(step / 2));
             const outline: number[] = [];
             for (const [x, y] of ring as [number, number][]) outline.push(px(x), py(y));
             zebra.of(inkOfStep).add((strip + 0.5) / count, outline);
             continue;
           }
           // Every fourth line is heavier, as on a survey map.
-          const weight = get('weight') * unit * (step % 4 === 0 ? 1.9 : 0.8);
+          const emphasis = step % 4 === 0 ? 1.9 : 0.8;
           const crowded = get('weight') * unit * 2.6;
           const onEdge = ([x, y]: number[]) =>
             (x as number) <= 0.01 ||
@@ -276,7 +319,8 @@ function drawContours({ passage, box, form, params, inks, reading, unit }: ArtIn
             const next = Math.floor(x / 12);
             if (!open || next !== block) {
               if (open) lines.of(ink).to(px(x), py(y));
-              lines.of(ink).begin(weight, (strip + x / columns) / count);
+              const time = (strip + x / columns) / count;
+              lines.of(ink).begin(dial('weight', time) * unit * emphasis, time);
               open = true;
               block = next;
             }
@@ -289,7 +333,7 @@ function drawContours({ passage, box, form, params, inks, reading, unit }: ArtIn
   return lines.layers({ smooth: true });
 }
 
-function drawSwitch({ passage, box, params, inks, reading, unit }: ArtInput) {
+function drawSwitch({ passage, box, params, ink: inkOf, dial, reading, unit }: ArtInput) {
   const get = reader(params);
   const count = Math.round(get('strips'));
   const strips = layStrips(box, count, unit);
@@ -298,8 +342,6 @@ function drawSwitch({ passage, box, params, inks, reading, unit }: ArtInput) {
   const rows = Math.max(4, Math.round(strips.height / (cell * 1.6)));
   const soften = get('soften') / 100;
   const grid = passage.grid(across * count, rows, reading, (soften * 0.02) / count, soften * 0.05);
-  const threshold = 0.82 - (get('gain') / 180) * 0.72;
-  const sections = passage.sections();
   const shapes = perInk(() => new Shapes());
   const height = strips.height / rows;
   strips.tops.forEach((top, strip) => {
@@ -323,12 +365,13 @@ function drawSwitch({ passage, box, params, inks, reading, unit }: ArtInput) {
       for (let c = 0; c < across; c++) {
         const level = grid.values[r * across * count + strip * across + c] as number;
         const t = (strip * across + c) / (across * count);
+        const threshold = 0.82 - (dial('gain', t) / 180) * 0.72;
         const on = level > threshold;
         const next = on
-          ? inkFor(inks, {
+          ? inkOf({
+              time: t,
               pitch: (r + 0.5) / rows,
               level: (level - threshold) / (1 - threshold),
-              section: passage.sectionAt(t, sections),
             })
           : null;
         if (next !== current) {

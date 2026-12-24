@@ -1,31 +1,68 @@
 import type { SoundMap } from '../audio/soundmap.ts';
-import type { FamilyId } from './families.ts';
-import { familyOf } from './families.ts';
+import { type FamilyId, familyOf } from './families.ts';
 import type { Box, Layer } from './geometry.ts';
+import { type InkPlan, inksOf } from './inks.ts';
+import { follow, type Mapping } from './mapping.ts';
+import { isMarkTarget, type MarkTarget, steerMarks } from './marks.ts';
 import { Passage, type Range, type Reading } from './passage.ts';
-import type { InkMode, Params } from './types.ts';
+import { isLive, type Params } from './types.ts';
 
 /** What the artwork depends on. Words and colours are not here, so changing them costs nothing. */
 export interface ArtRequest {
   family: FamilyId;
   form: string;
   params: Params;
-  inks: InkMode;
+  inks: InkPlan;
+  mappings?: readonly Mapping[] | undefined;
   reading: Reading;
   seed: number;
   range: Range;
   box: Box;
-  /** One thousandth of the shorter side of the sheet. */
   unit: number;
   offset?: { x: number; y: number } | undefined;
 }
 
 /** The same sound and request always give the same marks. */
 export function generate(map: SoundMap, request: ArtRequest): Layer[] {
-  const { family, range, seed, ...input } = request;
-  return familyOf(family).draw({
-    ...input,
-    passage: new Passage(map, range),
-    seed: (Math.imul(seed + 1, 0x9e3779b1) ^ map.seed) >>> 0,
+  const { box, params, form, reading, unit, offset } = request;
+  const family = familyOf(request.family);
+  const passage = new Passage(map, request.range);
+  const seed = (Math.imul(request.seed + 1, 0x9e3779b1) ^ map.seed) >>> 0;
+  const inks = inksOf(request.inks, passage);
+
+  const dials = new Map<string, (time: number) => number>();
+  const onMarks = new Map<MarkTarget, (time: number) => number>();
+  const allowed = family.forms.find(({ id }) => id === form)?.marks ?? [];
+  for (const mapping of request.mappings ?? []) {
+    if (mapping.off) continue;
+    if (isMarkTarget(mapping.to)) {
+      if (allowed.includes(mapping.to)) onMarks.set(mapping.to, follow(mapping, passage));
+      continue;
+    }
+    const spec = family.params.find(({ id }) => id === mapping.to);
+    if (!spec || !isLive(spec, form)) continue;
+    const share = follow(mapping, passage);
+    dials.set(spec.id, (time) => spec.min + share(time) * (spec.max - spec.min));
+  }
+  const dial = (id: string, time: number): number => {
+    const steered = dials.get(id);
+    if (steered) return steered(time);
+    const value = params[id];
+    if (value === undefined) throw new RangeError(`Missing parameter: ${id}`);
+    return value;
+  };
+  const layers = family.draw({
+    passage,
+    box,
+    form,
+    params,
+    inks,
+    ink: inks.of,
+    dial,
+    reading,
+    seed,
+    unit,
+    offset,
   });
+  return steerMarks(layers, onMarks, box, seed);
 }

@@ -4,13 +4,15 @@
  * The preview, PNG, SVG and PDF all draw from these same arrays.
  */
 
-/** 0 is the main ink. */
-export type InkIndex = 0 | 1 | 2;
+/** 0 to 15. 0 is the main ink, or the low end of a gradient. */
+export type InkIndex = number;
 
 interface LayerBase {
   ink: InkIndex;
   /** When each mark sounds, 0 to 1 through the passage. Used to follow playback. */
   times: Float32Array;
+  /** How opaque the whole layer prints. Left out, it is solid. */
+  alpha?: number;
 }
 
 /** Open or closed lines. Mark i runs from starts[i] to starts[i + 1]. */
@@ -199,13 +201,19 @@ export class Dots {
 
 /** One collector per ink. Empty inks are left out of the artwork. */
 export function perInk<T extends Lines | Shapes | Dots>(make: () => T) {
-  const inks = [make(), make(), make()] as const;
+  const inks: T[] = [];
   return {
-    of: (ink: InkIndex): T => inks[ink] as T,
+    of(ink: InkIndex): T {
+      inks[ink] ??= make();
+      return inks[ink];
+    },
     layers: (options?: { smooth?: boolean; closed?: boolean; compound?: boolean }): Layer[] =>
       // The main ink prints last, over the others.
-      ([2, 1, 0] as const)
-        .map((ink) => (inks[ink] as { layer(i: InkIndex, o?: object): Layer }).layer(ink, options))
+      Object.entries(inks)
+        .reverse()
+        .map(([ink, collector]) =>
+          (collector as { layer(i: InkIndex, o?: object): Layer }).layer(Number(ink), options),
+        )
         .filter((layer) => layer.times.length > 0),
   };
 }

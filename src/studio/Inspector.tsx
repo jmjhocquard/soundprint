@@ -3,7 +3,7 @@ import { LockSimpleIcon } from '@phosphor-icons/react/dist/csr/LockSimple';
 import { LockSimpleOpenIcon } from '@phosphor-icons/react/dist/csr/LockSimpleOpen';
 import { type ReactNode, useMemo, useState } from 'react';
 import { familyOf } from '../art/families.ts';
-import { INK_MODES, type InkMode } from '../art/types.ts';
+import { type ClassicInkMode, INK_MODES } from '../art/types.ts';
 import { contrast } from '../sheet/compose.ts';
 import { FACES, type SheetNode } from '../sheet/model.ts';
 import {
@@ -168,7 +168,7 @@ function ShapePanel({ settings, onChange }: PanelProps) {
   );
 }
 
-const INK_KEY: Record<InkMode, readonly [string, string, string]> = {
+const INK_KEY: Record<ClassicInkMode, readonly [string, string, string]> = {
   one: ['Everything', 'Not used', 'Not used'],
   pitch: ['Low', 'Middle', 'High'],
   level: ['Medium', 'Loud', 'Quiet'],
@@ -202,7 +202,7 @@ function ColourPanel({ settings, holds, onHolds, onChange }: PanelProps) {
         />
       </Group>
       <Group title="Inks follow">
-        <Choice<InkMode>
+        <Choice<ClassicInkMode>
           label="What decides the ink"
           value={settings.inks}
           options={INK_MODES.map(({ id, name, hint }) => ({

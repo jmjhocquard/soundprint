@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { FAMILIES, type FamilyId } from '../src/art/families.ts';
 import { generate } from '../src/art/generate.ts';
 import type { Layer } from '../src/art/geometry.ts';
+import { threeInks } from '../src/art/inks.ts';
 import { INK_MODES } from '../src/art/types.ts';
 import { PRESETS } from '../src/sheet/presets.ts';
 import { demoMap } from './support/sounds.ts';
@@ -55,7 +56,7 @@ it('draws exactly what 1.1.0 drew', async () => {
             family: family.id as FamilyId,
             form: form.id,
             params: look.params,
-            inks,
+            inks: threeInks(inks),
             reading: look.reading,
             seed,
             range,

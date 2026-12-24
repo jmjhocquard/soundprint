@@ -1,6 +1,6 @@
 import { similarity } from '../../audio/structure.ts';
-import { Dots, type InkIndex, Lines, perInk, Shapes } from '../geometry.ts';
-import { type ArtInput, clamp, type Family, inkFor, reader } from '../types.ts';
+import { Dots, Lines, perInk, Shapes } from '../geometry.ts';
+import { type ArtInput, clamp, type Family, reader } from '../types.ts';
 
 /** The structure of the music, drawn as a chart you could almost play from. */
 export const score: Family = {
@@ -8,9 +8,24 @@ export const score: Family = {
   name: 'Score',
   hint: 'What repeats, what changes and when: the music as a map.',
   forms: [
-    { id: 'arcs', name: 'Echoes', hint: 'Arcs join moments that sound alike.' },
-    { id: 'weave', name: 'Weave', hint: 'Every moment compared with every other.' },
-    { id: 'notation', name: 'Notation', hint: 'Pitch classes as bars, attacks as circles.' },
+    {
+      id: 'arcs',
+      name: 'Echoes',
+      hint: 'Arcs join moments that sound alike.',
+      marks: ['mark.weight', 'mark.down', 'mark.density', 'mark.opacity'],
+    },
+    {
+      id: 'weave',
+      name: 'Weave',
+      hint: 'Every moment compared with every other.',
+      marks: ['mark.size', 'mark.turn', 'mark.density', 'mark.opacity'],
+    },
+    {
+      id: 'notation',
+      name: 'Notation',
+      hint: 'Pitch classes as bars, attacks as circles.',
+      marks: ['mark.size', 'mark.down', 'mark.density', 'mark.opacity'],
+    },
   ],
   params: [
     {
@@ -40,6 +55,7 @@ export const score: Family = {
       unit: '%',
       hint: 'Size of the marks.',
       vary: 0.08,
+      live: true,
     },
     {
       id: 'strips',
@@ -90,7 +106,7 @@ function matches({ passage }: ArtInput, blocks: number): Float32Array {
 }
 
 function drawArcs(input: ArtInput) {
-  const { passage, box, params, inks, unit } = input;
+  const { passage, box, params, ink: inkOf, dial, unit } = input;
   const get = reader(params);
   const blocks = Math.round(get('detail'));
   const alike = matches(input, blocks);
@@ -146,12 +162,12 @@ function drawArcs(input: ArtInput) {
     const near =
       passage.sectionAt(i / blocks, sections) === passage.sectionAt(j / blocks, sections);
     const height = Math.min(reach * (near ? 1 : 1.35), near ? below : above) * (near ? -1 : 1);
-    const ink = inkFor(inks, {
+    const ink = inkOf({
+      time: i / blocks,
       pitch: ((centroid[i] as number) - 0.15) * 1.5,
       level: strength,
-      section: passage.sectionAt(i / blocks, sections),
     });
-    const heavy = pitch * (get('weight') / 100) * (0.1 + 0.9 * strength ** 1.5);
+    const heavy = pitch * (dial('weight', i / blocks) / 100) * (0.1 + 0.9 * strength ** 1.5);
     const line = arcs.of(ink).begin(Math.max(0.6 * unit, heavy), i / blocks);
     const steps = Math.max(14, Math.round((reach / box.width) * 120));
     for (let s = 0; s <= steps; s++) {
@@ -160,18 +176,14 @@ function drawArcs(input: ArtInput) {
     }
   }
   for (const event of events) {
-    const ink = inkFor(inks, {
-      pitch: event.pitch,
-      level: event.strength,
-      section: passage.sectionAt(event.time, sections),
-    });
+    const ink = inkOf({ time: event.time, pitch: event.pitch, level: event.strength });
     marks.of(ink).add(event.time, left + event.time * width, axis, radiusOf(event.strength));
   }
   return [...arcs.layers({ smooth: true }), ...marks.layers()];
 }
 
 function drawWeave(input: ArtInput) {
-  const { passage, box, params, inks, unit } = input;
+  const { passage, box, params, inks, ink: inkOf, dial, unit } = input;
   const get = reader(params);
   const across = Math.round(get('detail'));
   const alike = matches(input, across);
@@ -193,15 +205,16 @@ function drawWeave(input: ArtInput) {
       const quiet = Math.min(1, 0.25 + Math.min(loud[i] as number, loud[j] as number));
       const strength = clamp((value - cutoff) / (1 - cutoff)) * quiet;
       if (strength < 0.03) continue;
-      const share = Math.sqrt(strength) * (0.3 + (0.72 * get('weight')) / 100);
       const early = Math.min(i, j) / across;
       const late = Math.max(i, j) / across;
+      const share = Math.sqrt(strength) * (0.3 + (0.72 * dial('weight', late)) / 100);
       const [a, b] = [passage.sectionAt(early, sections), passage.sectionAt(late, sections)];
-      const ink = inkFor(inks, {
+      const ink = inkOf({
+        time: early,
         pitch: Math.abs(i - j) / across,
         level: strength,
         // Matches inside one section share its ink. Matches across sections use the last ink.
-        section: a === b ? a % 2 : 2,
+        section: a !== b ? inks.steps - 1 : inks.ramp ? a : a % Math.max(1, inks.steps - 1),
       });
       const cellWidth = w * share;
       const cellHeight = h * share;
@@ -234,7 +247,7 @@ function drawWeave(input: ArtInput) {
 /** Circle of fifths, so notes that sound together sit together. */
 const FIFTHS = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5] as const;
 
-function drawNotation({ passage, box, params, inks, unit }: ArtInput) {
+function drawNotation({ passage, box, params, inks, ink: inkOf, dial, unit }: ArtInput) {
   const get = reader(params);
   const strips = Math.round(get('strips'));
   const perStrip = Math.round(get('detail'));
@@ -269,12 +282,8 @@ function drawNotation({ passage, box, params, inks, unit }: ArtInput) {
       const line = notes[pitch] as Float32Array;
       const mark = (from: number, to: number, strength: number) => {
         const t = from / total;
-        const ink = inkFor(inks, {
-          pitch: (l + 0.5) / 12,
-          level: strength,
-          section: passage.sectionAt(t, sections),
-        });
-        const height = lane * weight * (0.18 + 0.78 * strength);
+        const ink = inkOf({ time: t, pitch: (l + 0.5) / 12, level: strength });
+        const height = lane * (dial('weight', t) / 100) * (0.18 + 0.78 * strength);
         const x = box.x + (from - strip * perStrip) * step;
         bars.of(ink).rect(t, x, y - height / 2, (to - from) * step - step * 0.18, height);
       };
@@ -323,7 +332,7 @@ function drawNotation({ passage, box, params, inks, unit }: ArtInput) {
       box.x + box.width - radius,
       Math.max(box.x + radius, box.x + (event.time * strips - strip) * box.width),
     );
-    const ink = (inks === 'one' ? 0 : 1) as InkIndex;
+    const ink = inks.turn(1);
     // Strong attacks are solid. Weaker ones, and swells in sustained music, are open rings.
     if (event.strength > 0.6 && !event.swell) dots.of(ink).add(event.time, x, y, radius);
     else {
