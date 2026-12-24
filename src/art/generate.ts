@@ -22,9 +22,23 @@ export interface ArtRequest {
   offset?: { x: number; y: number } | undefined;
 }
 
+/** Fewer line units than this across, and there is no room for a drawing. */
+const NARROWEST = 4;
+/** A frame longer than this shows a strip out of the middle of a wider drawing. */
+const LONGEST = 30;
+
+/** The frame a drawing is made in. The page cuts it to the frame that was asked for. */
+function roomFor({ x, y, width, height }: Box): Box {
+  const least = Math.max(width, height) / LONGEST;
+  const [wide, high] = [Math.max(width, least), Math.max(height, least)];
+  return { x: x - (wide - width) / 2, y: y - (high - height) / 2, width: wide, height: high };
+}
+
 /** The same sound and request always give the same marks. */
 export function generate(map: SoundMap, request: ArtRequest): Layer[] {
-  const { box, params, form, reading, unit, offset } = request;
+  const { params, form, reading, unit, offset } = request;
+  if (!(Math.min(request.box.width, request.box.height) >= NARROWEST * unit)) return [];
+  const box = roomFor(request.box);
   const family = familyOf(request.family);
   const passage = new Passage(map, request.range);
   const seed = (Math.imul(request.seed + 1, 0x9e3779b1) ^ map.seed) >>> 0;

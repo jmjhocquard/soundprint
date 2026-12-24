@@ -33,3 +33,45 @@ describe('no slider empties the sheet', () => {
     });
   }
 });
+
+/** Line units are 3, so these are slivers, specks and sheets far larger than anyone prints. */
+const FRAMES: readonly [number, number][] = [
+  ...([
+    [0, 0],
+    [3000, 1],
+    [12, 12],
+    [12, 3000],
+    [3000, 12],
+    [12, 75_000],
+    [75_000, 12],
+    [75_000, 3750],
+    [3750, 75_000],
+  ] as [number, number][]),
+];
+
+describe('every frame a handle can be dragged to is drawn, and soon', () => {
+  for (const family of ALL_FAMILIES) {
+    it(family.id, { timeout: 60_000 }, () => {
+      for (const { id: form, start } of family.forms) {
+        const params = Object.fromEntries(
+          family.params.map(({ id, min, max, step }) => [
+            id,
+            start?.params[id] ?? min + Math.round((max - min) / 2 / step) * step,
+          ]),
+        );
+        for (const [width, height] of FRAMES) {
+          const began = performance.now();
+          const layers = generate(map, {
+            ...{ family: family.id as FamilyId, form, params },
+            reading: start?.reading ?? { floor: 0.05, contrast: 1 },
+            ...{ inks: threeInks('pitch'), seed: 1, range: { from: 0, to: 1 }, unit: 3 },
+            box: { x: 0, y: 0, width, height },
+          });
+          // Usually far below a second. The limit only has to tell slow from endless.
+          expect(performance.now() - began, `${form} ${width} ${height}`).toBeLessThan(10_000);
+          if (Math.min(width, height) < 12) expect(layers).toEqual([]);
+        }
+      }
+    });
+  }
+});

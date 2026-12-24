@@ -424,7 +424,7 @@ function heapOf({ passage, params }: ArtInput, frame: Frame, ground: number, sid
         const x = lerp(low, high, i / steps);
         spots.push([x, height(x)]);
       }
-      let at = Math.round(((start - low) / Math.max(1e-6, high - low)) * steps);
+      let at = Math.round(clamp((start - low) / Math.max(1e-6, high - low)) * steps);
       for (let moved = 0; moved < steps; moved++) {
         const own = spots[at]?.[1] as number;
         const [left, right] = [spots[at - 1]?.[1] ?? -Infinity, spots[at + 1]?.[1] ?? -Infinity];

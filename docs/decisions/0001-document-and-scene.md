@@ -44,6 +44,17 @@ Artwork is generated in a worker, always at the origin of its own frame, and cac
 
 `e2e/output.spec.ts` draws twelve awkward scenes through every format and compares pixels: SVG and PNG with the canvas in Chromium, Firefox and WebKit, PDF with the canvas through Poppler. Ten faults planted on purpose, such as an ink out of register, a pattern in the wrong place or a group that shuts the paper out, each made it fail.
 
+## Documents from outside
+
+`readDoc` (`src/doc/read.ts`) is the only way in for files, links, the clipboard and saved work. It never throws. A field that is wrong is replaced and an object that cannot be read is left out, each with a note that says where, so one bad object does not cost a person the rest. Only something that is no document at all, or one from a newer version, is refused.
+
+- A document the app wrote comes back exactly as it was, without notes. That is tested for every preset and for one document that uses every field there is, and reading twice always gives the same as reading once.
+- Limits are on what costs time or memory: objects, depth, text, page size and proportions, and how fine the lines of an artwork may be for its size.
+- A picture is named, never addressed, so opening a document cannot fetch anything.
+- Four thousand documents damaged at random are read, saved, read again and, in part, drawn.
+
+An artwork frame can also be dragged to any size by hand, so the last guard is in `generate`: a frame under four line units across stays empty, and one longer than thirty times its width shows a strip out of the middle of a wider drawing. Before that, several forms never finished in a sliver.
+
 ## Changing the page
 
 Three strategies, chosen by the person:

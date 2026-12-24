@@ -34,7 +34,7 @@ export const MARK_TARGETS = {
 } as const;
 
 export type MarkTarget = keyof typeof MARK_TARGETS;
-export const isMarkTarget = (id: string): id is MarkTarget => id in MARK_TARGETS;
+export const isMarkTarget = (id: string): id is MarkTarget => Object.hasOwn(MARK_TARGETS, id);
 
 /** Opacity is cut into this many steps, so an artwork stays a short list of flat layers. */
 const ALPHAS = 12;
