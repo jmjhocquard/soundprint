@@ -1,6 +1,6 @@
 # 1. One document, one scene, four outputs
 
-Status: proposed for 2.0, until the engine study is in. Replaces the fixed templates of 1.x.
+Status: accepted for 2.0. Replaces the fixed templates of 1.x.
 
 ## Document
 
@@ -14,7 +14,7 @@ A document is plain JSON with a `version`. It holds the page, a palette, guides,
 ## Four kinds of coordinates
 
 1. Page: millimetres, origin at the top left of the trimmed sheet.
-2. Artwork: the frame of one `art` object in its own units, 3000 to the longest side of the page, as in 1.x. Families do not know where they are on the page.
+2. Artwork: the frame of one `art` object, with its corner at the origin. Each artwork object stores its line unit in millimetres, and one line unit is always 3 artwork units. Families do not know where they are on the page or how large it is.
 3. View: screen pixels, from zoom and pan. Never stored.
 4. Output: pixels or points, from the physical size and the resolution.
 
@@ -24,7 +24,7 @@ A document is plain JSON with a `version`. It holds the page, a palette, guides,
 
 An ink mixes with whatever is below it. Whether it would vanish is judged against the page's paper colour, as in 1.x, and an artwork object can switch overprint off. Guides, handles and selection are not in it, so they cannot be exported.
 
-Artwork is generated in a worker, always at the origin of its own frame, and cached by what it depends on: size, never position. Moving or turning an object changes its matrix and generates nothing.
+Artwork is generated in a worker, always at the origin of its own frame, and cached by what it depends on: the shape of the frame counted in line units, never position. Moving, turning or scaling an object together with its line unit changes its matrix and generates nothing. Changing the frame alone generates again at the same line weight.
 
 ## Changing the page
 
@@ -34,12 +34,18 @@ Three strategies, chosen by the person:
 - **Pin**: each object keeps its distance to the edges or centre lines it is pinned to.
 - **Reflow**: objects still under automatic layout are arranged again for the new page. Objects placed by hand, or opted out, are pinned instead.
 
-Scale and Pin can be undone by their own arithmetic. Reflow cannot, so the document keeps the placements it had on earlier page shapes. Going back restores them for every object not edited in between. Repeating a round trip any number of times gives the same document, and a test holds this.
+None of the three can be undone by arithmetic. Measured with 20,000 random placements and ten round trips each, floating point changed the last bits of 10% of scaled centres, 35% of scaled sizes and 37% of pinned positions, by at most 2e-13 mm. That is invisible, but the document would no longer be the same document.
+
+So the document remembers, for each page shape it has had, where every object was and where the change put it. Going back restores the earlier placement of every object that was not edited in between. Repeating a round trip any number of times gives the same document, and a property test with random placements and awkward ratios holds this.
 
 ## Automatic layout
 
-Layouts of 1.x become arrangers: given a page and the objects with a role (`art`, `title`, `credits`, `facts`), they return placements. An object leaves automatic layout as soon as its placement is edited by hand, and can be put back.
+Layouts of 1.x become arrangers: given a page and the objects with a role (`art`, `title`, `credits`, `facts`), they return placements.
+
+These placements are worked out when the document is evaluated and are not stored. The document only says which layout it uses and which objects follow it. A longer title, a font that arrives late or a new page therefore never leaves a stale position behind, and Reflow of an automatic object has nothing to drift. An object leaves automatic layout as soon as its placement is edited by hand: the placement it had at that moment is written into the document, and the edit applies to it. It can be put back.
 
 ## Old links
 
 A 1.x link is read by the 1.x reader and turned into a document with the same picture.
+
+"The same picture" is defined by `tests/fixtures/sheets-1.1.jsonl`: the artwork frame and the bounds of every word and rectangle, recorded from the 1.1.0 code for 759 sheets (23 presets, 11 page shapes, 3 sets of words). Bytes cannot be compared, because artwork is now generated at the origin and placed by a matrix. The converter is compared with these records while the 1.x typesetter still sets the words. The text engine changes after that, as a step of its own with its own comparison, so a difference always has one cause.
