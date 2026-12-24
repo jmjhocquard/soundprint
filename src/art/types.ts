@@ -37,6 +37,8 @@ export interface FormSpec {
   hint: string;
   /** What sound can change about its finished marks. */
   marks?: readonly MarkTarget[];
+  /** Settings that show the form well with most sounds. New artwork starts from them. */
+  start?: { params: Params; reading: Reading };
 }
 
 export interface ArtInput {
