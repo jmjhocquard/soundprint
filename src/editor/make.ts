@@ -1,0 +1,93 @@
+import { type FamilyId, familyOf } from '../art/families.ts';
+import type { Reading } from '../art/passage.ts';
+import type { Params } from '../art/types.ts';
+import type { Placement } from '../doc/page.ts';
+import type { ArtObject, Doc, ShapeKind, ShapeObject, TextObject } from '../doc/types.ts';
+import { PRESETS } from '../sheet/presets.ts';
+import { namer } from './tree.ts';
+
+/** New objects, with settings that already look like something. */
+
+const LOOK = { opacity: 1, blend: 'normal' } as const;
+
+const boxAt = (x: number, y: number, width: number, height: number): Placement => ({
+  ...{ x, y, width, height },
+  ...{ turn: 0, flipX: false, flipY: false },
+});
+
+const shortOf = ({ page }: Doc) => Math.min(page.width, page.height);
+
+/** Settings a form shows itself well with. The oldest forms keep theirs in the presets. */
+export function startOf(family: FamilyId, form: string): { params: Params; reading: Reading } {
+  const { forms, params } = familyOf(family);
+  const { start } = forms.find(({ id }) => id === form) ?? {};
+  const middle = Object.fromEntries(
+    params.map(({ id, min, max, step }) => [
+      id,
+      Math.round((min + (max - min) * 0.4) / step) * step,
+    ]),
+  );
+  if (start) return { params: { ...middle, ...start.params }, reading: start.reading };
+  const looks = PRESETS.map(({ look }) => look).filter((look) => look.family === family);
+  const look = looks.find((item) => item.form === form) ?? looks[0];
+  return {
+    params: { ...middle, ...look?.params },
+    reading: look?.reading ?? { floor: 0.1, contrast: 1.2 },
+  };
+}
+
+export function newText(
+  doc: Doc,
+  x: number,
+  y: number,
+  { text = 'Text', width }: { text?: string; width?: number | undefined } = {},
+): TextObject {
+  const size = shortOf(doc) * 0.045;
+  const like = doc.objects.find((object): object is TextObject => object.kind === 'text');
+  return {
+    ...LOOK,
+    kind: 'text',
+    id: namer(doc)('text'),
+    place: boxAt(width ? x + width / 2 : x, y + size * 0.35, width ?? size * 2, size * 0.7),
+    text,
+    style: {
+      font: like?.style.font ?? 'schibsted-grotesk',
+      axes: like?.style.axes ?? { wght: 900 },
+      ...{ italic: false, size, tracking: 0, leading: 1.15, paragraph: 0 },
+      ...{ case: 'typed', align: 'start', features: {} },
+    },
+    sizing: width ? { mode: 'width' } : { mode: 'natural' },
+    ...{ fill: 'ink1', stroke: 'none', strokeWidth: 0 },
+  };
+}
+
+export function newShape(doc: Doc, shape: ShapeKind, place: Placement): ShapeObject {
+  const line = shape === 'line' || shape === 'arc';
+  return {
+    ...LOOK,
+    ...{ kind: 'shape', id: namer(doc)(shape), shape, place },
+    fill: line ? 'none' : 'ink1',
+    stroke: line ? 'ink1' : 'none',
+    strokeWidth: line ? shortOf(doc) * 0.002 : 0,
+    ...(shape === 'polygon' && { points: 6 }),
+    ...(shape === 'star' && { points: 5, inner: 0.45 }),
+    ...(shape === 'arc' && { inner: 270 }),
+  };
+}
+
+export function newArt(doc: Doc, family: FamilyId, form: string, place: Placement): ArtObject {
+  const { params, reading } = startOf(family, form);
+  return {
+    ...LOOK,
+    ...{ kind: 'art', id: namer(doc)('artwork'), place, family, form, params, reading },
+    by: 'pitch',
+    colours: { kind: 'inks', colours: doc.palette.inks.slice(0, 3).map((_, i) => `ink${i + 1}`) },
+    ...{ mappings: [], seed: 0, line: shortOf(doc) / 1000, overprint: true },
+  };
+}
+
+/** A box in the middle of the sheet, as a share of its short side. */
+export function middleOf(doc: Doc, across: number, down = across): Placement {
+  const { width, height } = doc.page;
+  return boxAt(width / 2, height / 2, shortOf(doc) * across, shortOf(doc) * down);
+}

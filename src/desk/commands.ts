@@ -1,0 +1,189 @@
+import * as act from '../editor/actions.ts';
+import type { Editor } from '../editor/editor.ts';
+import type { Alignment } from '../editor/snap.ts';
+import * as tree from '../editor/tree.ts';
+
+/** Everything that can be done to a selection, for the keyboard, the menus and the panels alike. */
+
+export interface Command {
+  id: string;
+  name: string;
+  /** As a person reads it. Mod is Command on a Mac and Control elsewhere. */
+  keys?: string;
+  can?(editor: Editor): boolean;
+  run(editor: Editor): void;
+}
+
+const some = ({ view }: Editor) => view.selection.length > 0;
+const several = ({ view }: Editor) => view.selection.length > 1;
+const objects = ({ view: { doc, selection } }: Editor) =>
+  selection.flatMap((id) => tree.find(doc, id) ?? []);
+
+const order = (step: tree.Step, name: string, keys: string): Command => ({
+  ...{ id: step, name, keys, can: some },
+  run: (editor) => editor.edit(name, (doc) => tree.reorder(doc, editor.view.selection, step)),
+});
+
+const align = (how: Alignment, name: string): Command => ({
+  ...{ id: `align-${how}`, name, can: some },
+  run: (editor) =>
+    editor.edit('Align', (doc, shown) =>
+      act.align(doc, shown, editor.view.selection, how, several(editor) ? 'selection' : 'margins'),
+    ),
+});
+
+export const COMMANDS = {
+  undo: {
+    ...{ id: 'undo', name: 'Undo', keys: 'Mod+Z' },
+    can: ({ view }) => view.steps.undo !== null,
+    run: (editor) => editor.undo(),
+  },
+  redo: {
+    ...{ id: 'redo', name: 'Redo', keys: 'Mod+Shift+Z' },
+    can: ({ view }) => view.steps.redo !== null,
+    run: (editor) => editor.redo(),
+  },
+  selectAll: {
+    ...{ id: 'select-all', name: 'Select all', keys: 'Mod+A' },
+    run: (editor) => editor.select(act.all(editor.doc, editor.view.inside)),
+  },
+  duplicate: {
+    ...{ id: 'duplicate', name: 'Duplicate', keys: 'Mod+D', can: some },
+    run: (editor) =>
+      editor.put('Duplicate', act.duplicate(editor.doc, editor.shown, editor.view.selection)),
+  },
+  remove: {
+    ...{ id: 'delete', name: 'Delete', keys: 'Delete' },
+    can: (editor) => objects(editor).some(({ locked }) => !locked),
+    run: (editor) => {
+      const ids = objects(editor).flatMap(({ id, locked }) => (locked ? [] : [id]));
+      editor.edit('Delete', (doc) => tree.remove(doc, ids));
+    },
+  },
+  group: {
+    ...{ id: 'group', name: 'Group', keys: 'Mod+G', can: several },
+    run: (editor) => {
+      const { doc, id } = tree.group(editor.doc, editor.view.selection);
+      if (id !== null) editor.put('Group', { doc, ids: [id] });
+    },
+  },
+  mask: {
+    ...{ id: 'mask', name: 'Clip to the lowest one', keys: 'Mod+Alt+M', can: several },
+    run: (editor) => {
+      const { doc, id } = tree.group(editor.doc, editor.view.selection, true);
+      if (id !== null) editor.put('Clip', { doc, ids: [id] });
+    },
+  },
+  ungroup: {
+    ...{ id: 'ungroup', name: 'Ungroup', keys: 'Mod+Shift+G' },
+    can: (editor) => objects(editor).some(({ kind }) => kind === 'group'),
+    run: (editor) => {
+      const { selection } = editor.view;
+      const { doc, freed } = tree.ungroup(editor.doc, selection);
+      const kept = selection.filter((id) => tree.find(doc, id));
+      editor.put('Ungroup', { doc, ids: [...kept, ...freed] });
+    },
+  },
+  front: order('front', 'Bring to front', 'Shift+]'),
+  forward: order('forward', 'Bring forward', ']'),
+  backward: order('backward', 'Send backward', '['),
+  back: order('back', 'Send to back', 'Shift+['),
+  lock: {
+    ...{ id: 'lock', name: 'Lock', keys: 'Mod+L' },
+    can: (editor) => objects(editor).some(({ locked }) => !locked),
+    run: (editor) => editor.edit('Lock', (doc) => act.lock(doc, editor.view.selection, true)),
+  },
+  unlock: {
+    ...{ id: 'unlock', name: 'Unlock', keys: 'Mod+Shift+L' },
+    can: (editor) => objects(editor).some(({ locked }) => locked),
+    run: (editor) => editor.edit('Unlock', (doc) => act.lock(doc, editor.view.selection, false)),
+  },
+  hide: {
+    ...{ id: 'hide', name: 'Hide', keys: 'Mod+Shift+H', can: some },
+    run: (editor) => editor.edit('Hide', (doc) => act.show(doc, editor.view.selection, false)),
+  },
+  flipX: {
+    ...{ id: 'flip-x', name: 'Flip across', keys: 'Shift+H', can: some },
+    run: (editor) =>
+      editor.edit('Flip', (doc, shown) => act.flip(doc, shown, editor.view.selection, 'x')),
+  },
+  flipY: {
+    ...{ id: 'flip-y', name: 'Flip upside down', keys: 'Shift+V', can: some },
+    run: (editor) =>
+      editor.edit('Flip', (doc, shown) => act.flip(doc, shown, editor.view.selection, 'y')),
+  },
+  toLayout: {
+    ...{ id: 'to-layout', name: 'Put back in the layout' },
+    can: ({ view }) =>
+      view.doc.layout !== null &&
+      tree.leavesIn(view.doc, view.selection).some(({ role, auto }) => role && !auto),
+    run: (editor) => editor.edit('Put back', (doc) => act.toLayout(doc, editor.view.selection)),
+  },
+  alignLeft: align('left', 'Align left'),
+  alignCentre: align('centre', 'Align centres'),
+  alignRight: align('right', 'Align right'),
+  alignTop: align('top', 'Align top'),
+  alignMiddle: align('middle', 'Align middles'),
+  alignBottom: align('bottom', 'Align bottom'),
+  spreadAcross: {
+    ...{ id: 'spread-x', name: 'Space evenly across' },
+    can: ({ view }) => view.selection.length > 2,
+    run: (editor) =>
+      editor.edit('Distribute', (doc, shown) =>
+        act.distribute(doc, shown, editor.view.selection, 'x'),
+      ),
+  },
+  spreadDown: {
+    ...{ id: 'spread-y', name: 'Space evenly down' },
+    can: ({ view }) => view.selection.length > 2,
+    run: (editor) =>
+      editor.edit('Distribute', (doc, shown) =>
+        act.distribute(doc, shown, editor.view.selection, 'y'),
+      ),
+  },
+} satisfies Record<string, Command>;
+
+const LIST: readonly Command[] = Object.values(COMMANDS);
+
+export interface Press {
+  key: string;
+  code: string;
+  mod: boolean;
+  shift: boolean;
+  alt: boolean;
+}
+
+/** Whether a shortcut such as `Mod+Shift+G` was pressed. */
+export function isPressed(keys: string, press: Press): boolean {
+  const parts = keys.split('+');
+  const key = parts.at(-1) as string;
+  if (parts.includes('Mod') !== press.mod) return false;
+  if (parts.includes('Shift') !== press.shift || parts.includes('Alt') !== press.alt) return false;
+  if (key === 'Delete') return press.key === 'Delete' || press.key === 'Backspace';
+  // Brackets move with the keyboard's language, their place on it does not.
+  if (key === ']') return press.key === ']' || press.code === 'BracketRight';
+  if (key === '[') return press.key === '[' || press.code === 'BracketLeft';
+  return press.key.toLowerCase() === key.toLowerCase() || press.code === `Key${key}`;
+}
+
+/** Runs the command that belongs to a key. False when there is none, or nothing for it to do. */
+export function runKey(editor: Editor, press: Press): boolean {
+  const { undo, redo } = COMMANDS;
+  if (press.mod && !press.shift && !press.alt && press.key.toLowerCase() === 'y') {
+    if (redo.can(editor)) redo.run(editor);
+    return true;
+  }
+  const command = LIST.find(({ keys }) => keys !== undefined && isPressed(keys, press));
+  if (!command) return false;
+  if (command.can && !command.can(editor)) return command === undo || command === redo;
+  command.run(editor);
+  return true;
+}
+
+const mac = typeof navigator !== 'undefined' && /Mac|iP(hone|ad)/.test(navigator.platform);
+
+/** A shortcut in the signs of this computer. */
+export const written = (keys: string): string =>
+  mac
+    ? keys.replace('Mod+', '⌘').replace('Shift+', '⇧').replace('Alt+', '⌥').replace('Delete', '⌫')
+    : keys.replace('Mod', 'Ctrl');
