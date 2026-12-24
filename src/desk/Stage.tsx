@@ -1,0 +1,273 @@
+import {
+  type PointerEvent as ReactPointerEvent,
+  type Ref,
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import type { Editor, View } from '../editor/editor.ts';
+import type { Edges } from '../editor/geometry.ts';
+import type { SnapTo } from '../editor/snap.ts';
+import { drawScene } from '../output/canvas.ts';
+import type { Pictures } from '../output/rasters.ts';
+import { useSize } from '../studio/useSize.ts';
+import { ACTUAL_SIZE, type Camera, fitted, held, nextStop, panned, zoomed } from './camera.ts';
+import { type Drawable, Hand, type Marks, NO_MARKS, type Tool, type Touch } from './hand.ts';
+import { Overlay } from './Overlay.tsx';
+
+export interface StageHandle {
+  fit(): void;
+  zoomBy(way: 1 | -1): void;
+  zoomTo(share: number): void;
+  /** Shows a part of the page as large as it fits. */
+  look(box: Edges): void;
+  /** Calls off what the pointer is doing. False when it does nothing. */
+  cancel(): boolean;
+}
+
+export interface StageProps {
+  ref?: Ref<StageHandle>;
+  editor: Editor;
+  view: View;
+  pictures: Pictures;
+  tool: Tool;
+  snapTo: SnapTo | null;
+  /** Shows margins, grid and guides. */
+  aids: boolean;
+  /** Only the picture, without anything to work on it. */
+  clean: boolean;
+  length(millimetres: number): string;
+  onDraw(tool: Drawable, box: Edges | null, x: number, y: number): void;
+  onEnter(id: string): void;
+  /** Zoom as a share of actual size. */
+  onZoom(share: number): void;
+  onMenu(x: number, y: number): void;
+  children?: React.ReactNode;
+}
+
+const INSET = 32;
+
+/** The sheet, and everything that is done to it with a pointer. */
+export function Stage(props: StageProps) {
+  const { ref, editor, view, pictures, tool, aids, clean, length, onZoom, children } = props;
+  const { doc, shown } = view;
+  const { page } = doc;
+  const root = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const size = useSize(root);
+  /** Null fits the sheet to the stage, however either of them changes. */
+  const [chosen, setChosen] = useState<Camera | null>(null);
+  const [marks, setMarks] = useState<Marks>(NO_MARKS);
+  const [cursor, setCursor] = useState('default');
+  const whole = { x: 0, y: 0, width: page.width, height: page.height };
+  const inset = Math.min(INSET, Math.min(size.width, size.height) * 0.06);
+  const camera = chosen ?? fitted(size, whole, inset);
+  const ready = size.width > 0 && size.height > 0;
+  const { scale, x, y } = camera;
+
+  const place = (next: Camera) => setChosen(held(next, size, page));
+  const middle = () => [size.width / 2, size.height / 2] as const;
+  const now = useRef({ camera, props, place });
+  useLayoutEffect(() => {
+    now.current = { camera, props, place };
+  });
+
+  const [hand] = useState(
+    () =>
+      new Hand({
+        editor,
+        camera: () => now.current.camera,
+        setCamera: (next) => now.current.place(next),
+        tool: () => (now.current.props.clean ? 'pan' : now.current.props.tool),
+        draw: (...how) => now.current.props.onDraw(...how),
+        mark: setMarks,
+        snapTo: () => now.current.props.snapTo,
+        length: (value) => now.current.props.length(value),
+        cursor: setCursor,
+        enter: (id) => now.current.props.onEnter(id),
+      }),
+  );
+
+  useImperativeHandle(ref, () => ({
+    fit: () => setChosen(null),
+    zoomBy: (way) => place(zoomed(camera, nextStop(camera.scale, way), ...middle())),
+    zoomTo: (share) => place(zoomed(camera, share * ACTUAL_SIZE, ...middle())),
+    look: ({ left, top, right, bottom }) =>
+      place(
+        fitted(
+          size,
+          { x: left, y: top, width: Math.max(1, right - left), height: Math.max(1, bottom - top) },
+          INSET * 2,
+        ),
+      ),
+    cancel: () => {
+      const { busy } = hand;
+      if (busy) hand.cancel();
+      return busy;
+    },
+  }));
+
+  const zoom = camera.scale / ACTUAL_SIZE;
+  const tell = useEffectEvent(onZoom);
+  useEffect(() => {
+    if (ready) tell(zoom);
+  }, [zoom, ready]);
+
+  useLayoutEffect(() => {
+    const element = canvas.current;
+    if (!element || !ready) return;
+    let frame = requestAnimationFrame(() => {
+      frame = 0;
+      const density = Math.min(3, window.devicePixelRatio || 1);
+      const [width, height] = [size.width * density, size.height * density].map(Math.round) as [
+        number,
+        number,
+      ];
+      if (element.width !== width) element.width = width;
+      if (element.height !== height) element.height = height;
+      const context = element.getContext('2d');
+      if (!context) return;
+      const k = scale * density;
+      const bleed = clean ? 0 : shown.scene.bleed;
+      const { width: w, height: h } = shown.scene;
+      context.clearRect(0, 0, width, height);
+      context.save();
+      context.beginPath();
+      // The sheet ends on whole pixels, so that its edge is sharp.
+      const [left, top] = [(x - bleed * scale) * density, (y - bleed * scale) * density].map(
+        Math.round,
+      ) as [number, number];
+      const right = Math.round((x + (w + bleed) * scale) * density);
+      const bottom = Math.round((y + (h + bleed) * scale) * density);
+      context.rect(left, top, right - left, bottom - top);
+      context.clip();
+      const view = [k, 0, 0, k, x * density, y * density] as const;
+      drawScene(context, shown.scene, view, { ground: true, pictures });
+      context.restore();
+      element.dataset.drawn = 'true';
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [shown.scene, scale, x, y, size, ready, clean, pictures]);
+
+  const wheel = useEffectEvent((event: WheelEvent) => {
+    event.preventDefault();
+    const bounds = root.current?.getBoundingClientRect();
+    if (!bounds || hand.busy) return;
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? size.height : 1;
+    if (event.ctrlKey || event.metaKey) {
+      // A pinch on a trackpad sends small steps, a wheel large ones.
+      const by = Math.exp(-Math.max(-60, Math.min(60, event.deltaY * unit)) * 0.01);
+      const [px, py] = [event.clientX - bounds.left, event.clientY - bounds.top];
+      place(zoomed(camera, camera.scale * by, px, py));
+    } else {
+      const [dx, dy] =
+        event.shiftKey && !event.deltaX ? [event.deltaY, 0] : [event.deltaX, event.deltaY];
+      place(panned(camera, -dx * unit, -dy * unit));
+    }
+  });
+  useEffect(() => {
+    const element = root.current;
+    // React listens to wheels without being able to stop the page from zooming.
+    const listener = (event: WheelEvent) => wheel(event);
+    element?.addEventListener('wheel', listener, { passive: false });
+    return () => element?.removeEventListener('wheel', listener);
+  }, []);
+
+  const touch = (event: ReactPointerEvent): Touch => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    return {
+      ...{ id: event.pointerId, kind: event.pointerType, button: event.button },
+      ...{ x: event.clientX - bounds.left, y: event.clientY - bounds.top },
+      ...{ shift: event.shiftKey, alt: event.altKey, command: event.ctrlKey || event.metaKey },
+    };
+  };
+
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls
+    <div
+      ref={root}
+      className="desk-stage"
+      role="group"
+      aria-label="Sheet"
+      aria-describedby="stage-help"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys move what is selected
+      tabIndex={0}
+      data-busy={marks.busy || undefined}
+      style={{ cursor }}
+      onPointerDown={(event) => {
+        if (event.target instanceof Element && event.target.closest('[data-over]')) return;
+        event.currentTarget.focus({ preventScroll: true });
+        // The middle button would start the browser's own scrolling.
+        if (event.button === 1) event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        hand.down(touch(event), event.timeStamp);
+      }}
+      onPointerMove={(event) => hand.move(touch(event))}
+      onPointerUp={(event) => hand.up(touch(event))}
+      onPointerCancel={(event) => hand.cancel(event.pointerId)}
+      onPointerLeave={() => hand.leave()}
+      onContextMenu={(event) => {
+        if (event.target instanceof Element && event.target.closest('[data-over]')) return;
+        event.preventDefault();
+        const bounds = event.currentTarget.getBoundingClientRect();
+        props.onMenu(event.clientX - bounds.left, event.clientY - bounds.top);
+      }}
+    >
+      <p id="stage-help" className="unseen">
+        Arrow keys move what is selected. Enter edits it, Escape lets go of it. All objects are
+        listed under Layers.
+      </p>
+      {ready && (
+        <div
+          className="desk-sheet"
+          style={{
+            transform: `translate(${camera.x}px, ${camera.y}px)`,
+            width: page.width * camera.scale,
+            height: page.height * camera.scale,
+          }}
+        />
+      )}
+      <canvas
+        ref={canvas}
+        className="desk-canvas"
+        role="img"
+        aria-label={describe(view)}
+        style={{ width: size.width, height: size.height }}
+      />
+      {ready && !clean && (
+        <Overlay
+          view={view}
+          camera={camera}
+          size={size}
+          marks={marks}
+          aids={aids}
+          editing={tool !== 'pan'}
+          editor={editor}
+          length={length}
+        />
+      )}
+      {children}
+    </div>
+  );
+}
+
+/** What is on the sheet, for people who cannot see it. */
+function describe({ doc, shown }: View): string {
+  const words = [...shown.blocks.values()]
+    .map(({ lines }) =>
+      lines
+        .map(({ text }) => text)
+        .join(' ')
+        .trim(),
+    )
+    .filter(Boolean);
+  const art = [...shown.objects.values()].filter(({ kind, hidden }) => kind === 'art' && !hidden);
+  const parts = [
+    art.length === 1 ? 'an artwork' : art.length ? `${art.length} artworks` : null,
+    words.length ? `the words ${words.slice(0, 6).join(', ')}` : null,
+  ].filter(Boolean);
+  return `${doc.name || 'Untitled sheet'}${parts.length ? `: ${parts.join(' and ')}` : ''}.`;
+}

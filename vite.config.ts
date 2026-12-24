@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
@@ -5,6 +6,11 @@ export default defineConfig({
   // GitHub Pages serves the project from /soundprint/. Dev and preview match it.
   base: '/soundprint/',
   plugins: [react()],
+  // The 2.0 studio grows on a page of its own until it takes the place of the first.
+  input: {
+    main: resolve(import.meta.dirname, 'index.html'),
+    studio: resolve(import.meta.dirname, 'studio.html'),
+  },
   build: {
     rolldownOptions: {
       output: {

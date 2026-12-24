@@ -1,0 +1,101 @@
+/* ------------------------------------------------------------- The sheet */
+
+.desk-stage {
+  --mark: #0a6cff;
+  --mark-snap: #ff2d55;
+  position: relative;
+  overflow: clip;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bench);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.desk-stage:focus-visible {
+  outline-offset: -3px;
+}
+.desk-sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-shadow:
+    0 1px 2px rgb(18 20 19 / 25%),
+    0 10px 30px rgb(18 20 19 / 18%);
+}
+.desk-canvas,
+.desk-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.desk-overlay {
+  overflow: visible;
+  fill: none;
+}
+.mark-hover,
+.mark-selected,
+.mark-around {
+  stroke: var(--mark);
+}
+.mark-hover {
+  stroke-width: 2;
+}
+.mark-inside {
+  stroke: var(--mark);
+  stroke-dasharray: 4 4;
+}
+.mark-selected[data-several] {
+  stroke-opacity: 0.6;
+}
+.grips {
+  fill: #fff;
+  stroke: var(--mark);
+}
+.mark-snap,
+.mark-gap line {
+  stroke: var(--mark-snap);
+}
+.mark-gap text {
+  fill: var(--mark-snap);
+  font-size: 11px;
+  font-weight: 600;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 3;
+}
+.mark-area {
+  fill: rgb(10 108 255 / 10%);
+  stroke: var(--mark);
+}
+.mark-note {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--strip);
+}
+.aids {
+  stroke: #00a3c7;
+  stroke-width: 1;
+}
+.aid-trim {
+  stroke: #ff2d55;
+}
+.aid-safe {
+  stroke-dasharray: 6 4;
+}
+.aid-margin {
+  stroke-opacity: 0.7;
+}
+.aid-track {
+  fill: rgb(0 163 199 / 8%);
+  stroke-opacity: 0.45;
+}
+.aid-baseline {
+  stroke-opacity: 0.35;
+}
