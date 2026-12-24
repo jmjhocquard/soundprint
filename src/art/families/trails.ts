@@ -1,14 +1,17 @@
 import { createRandom } from '../../audio/random.ts';
-import { figuresOf } from '../figures.ts';
+import { apart, meanOf } from '../cuts.ts';
+import { between, FEATURES } from '../features.ts';
 import { perInk, Shapes } from '../geometry.ts';
+import { loudParts, threeRegisters } from '../levels.ts';
 import { type Frame, frameOf, spreadPitch, toPage } from '../local.ts';
-import { type ArtInput, clamp, ease, type Family, lerp, reader } from '../types.ts';
+import { smooth } from '../passage.ts';
+import { type ArtInput, clamp, type Family, lerp, reader } from '../types.ts';
 
 /** What is let go at an attack, and the way it drifts through the rest of the sound. */
 export const trails: Family = {
   id: 'trails',
   name: 'Trails',
-  hint: 'Attacks let something go. It drifts on through time and swerves where the music is loud.',
+  hint: 'Fine lines that leave their moment and are turned aside by what sounds around them.',
   forms: [
     {
       id: 'comets',
@@ -23,22 +26,22 @@ export const trails: Family = {
     {
       id: 'plumes',
       name: 'Plumes',
-      hint: 'Each strong attack bursts into fine hairs that the music then blows aside.',
+      hint: 'A feather from the first sound to the last. Its barbs are long on one side where lows are loud, on the other where highs are, and part at every strong attack.',
       marks: ['mark.density', 'mark.opacity'],
       start: {
-        params: { bursts: 8, trails: 130, length: 88, weight: 4.2, swerve: 60, taper: 85 },
+        params: { feathers: 1, trails: 150, length: 125, weight: 4.4, swerve: 60, taper: 70 },
         reading: { floor: 0.1, contrast: 1 },
       },
     },
   ],
   params: [
     {
-      id: 'bursts',
-      label: 'Bursts',
+      id: 'feathers',
+      label: 'Feathers',
       min: 1,
-      max: 40,
+      max: 12,
       step: 1,
-      hint: 'How many of the strongest attacks burst.',
+      hint: 'Equal parts of the music, one feather each.',
       forms: ['plumes'],
     },
     {
@@ -47,16 +50,16 @@ export const trails: Family = {
       min: 5,
       max: 400,
       step: 1,
-      hint: 'How many are let go, in all or by the strongest burst.',
+      hint: 'How many are let go in all, or barbs on each side of a feather.',
     },
     {
       id: 'length',
       label: 'Length',
-      min: 5,
+      min: 25,
       max: 150,
       step: 1,
       unit: '%',
-      hint: 'How far they get, against the short side of the frame.',
+      hint: 'How far they get, or how broad a feather is.',
       live: true,
     },
     {
@@ -76,7 +79,7 @@ export const trails: Family = {
       max: 100,
       step: 1,
       unit: '%',
-      hint: 'How far loud places turn them out of their way, and to which side.',
+      hint: 'How far the sound turns them out of their way, and to which side.',
       vary: 0.2,
       live: true,
     },
@@ -147,19 +150,22 @@ function drawComets(input: ArtInput, frame: Frame, shapes: Sink): void {
   const step = 5;
 
   // Which trail has been where, in small cells, so that a new one can see it coming.
-  const cell = 10;
+  const cell = 24;
   const [columns, rows] = [Math.ceil(frame.width / cell) + 1, Math.ceil(frame.height / cell) + 1];
   const taken: number[][] = Array.from({ length: columns * rows }, () => []);
+  let widest = 0;
   const free = (x: number, y: number, room: number) => {
-    const reach = room + 42;
+    const reach = room + widest;
     const [c0, c1] = [Math.max(0, Math.floor((x - reach) / cell)), Math.floor((x + reach) / cell)];
     const [r0, r1] = [Math.max(0, Math.floor((y - reach) / cell)), Math.floor((y + reach) / cell)];
     for (let r = r0; r <= Math.min(rows - 1, r1); r++) {
       for (let c = c0; c <= Math.min(columns - 1, c1); c++) {
         const near = taken[r * columns + c] as number[];
         for (let i = 0; i < near.length; i += 3) {
-          const [dx, dy] = [(near[i] as number) - x, (near[i + 1] as number) - y];
-          if (Math.hypot(dx, dy) < room + (near[i + 2] as number)) return false;
+          const dx = (near[i] as number) - x;
+          const dy = (near[i + 1] as number) - y;
+          const limit = room + (near[i + 2] as number);
+          if (dx * dx + dy * dy < limit * limit) return false;
         }
       }
     }
@@ -199,6 +205,7 @@ function drawComets(input: ArtInput, frame: Frame, shapes: Sink): void {
     const widths = Array.from({ length: count }, (_, k) =>
       Math.max(0.3, width * swell(k / (count - 1), taper, own, width)),
     );
+    widest = Math.max(widest, width / 2);
     for (let k = 0; k < count; k++) {
       const [px, py] = [xy[k * 2] as number, xy[k * 2 + 1] as number];
       taken[Math.floor(py / cell) * columns + Math.floor(px / cell)]?.push(
@@ -212,56 +219,159 @@ function drawComets(input: ArtInput, frame: Frame, shapes: Sink): void {
   }
 }
 
+/**
+ * A feather. The quill is the music from its first sound to the tip, bent by
+ * how bright it is. On one side the barbs are as long as the lows are loud, on
+ * the other as the highs are. Every strong attack parts them.
+ */
 function drawPlumes(input: ArtInput, frame: Frame, shapes: Sink): void {
-  const { passage, dial, ink: inkOf } = input;
+  const { passage, dial, ink: inkOf, reading } = input;
   const get = reader(input.params);
   const random = createRandom(input.seed ^ 0x92e1);
-  const aim = drift(input, frame);
-  const bursts = figuresOf(passage, frame, get('bursts'), 1);
-  const largest = Math.max(...bursts.map(({ radius }) => radius));
-  const hairsOf = (size: number) => Math.max(6, Math.round(get('trails') * lerp(0.35, 1, size)));
-  const reachOf = (radius: number, time: number) => (dial('length', time) / 100) * radius * 2.6;
-  // Very many long hairs take longer steps, which keeps the drawing light enough to edit.
-  const all = bursts.reduce(
-    (sum, { radius, time }) => sum + hairsOf(radius / largest) * reachOf(radius, time),
-    0,
-  );
-  const step = Math.max(6, frame.short / 90, all / 110_000);
-  for (const { x: cx, y: cy, radius, time, pitch } of bursts) {
-    const size = radius / largest;
-    const count = hairsOf(size);
-    const reach = reachOf(radius, time);
-    const width = dial('weight', time) * lerp(0.7, 1, size);
-    const taper = dial('taper', time) / 100;
-    for (let i = 0; i < count; i++) {
-      const out = ((i + random() * 0.6) / count) * Math.PI * 2;
-      const long = reach * lerp(0.35, 1, random() ** 0.7);
-      const steps = Math.max(4, Math.round(long / step));
-      const hold = lerp(0.25, 0.6, random());
-      const hole = reach * 0.035;
-      let [x, y] = [cx + Math.cos(out) * hole, cy + Math.sin(out) * hole];
-      const xy: number[] = [];
-      for (let k = 0; k <= steps; k++) {
-        if (!inside(frame, x, y, 0)) break;
-        xy.push(x, y);
-        // It leaves straight, and the drift takes over on the way.
-        const wind = aim(x, y, time);
-        const mix = ease(k / steps / (hold + 0.4)) * 0.92;
-        const [dx, dy] = [
-          lerp(Math.cos(out), Math.cos(wind), mix),
-          lerp(Math.sin(out), Math.sin(wind), mix),
-        ];
-        const speed = Math.max(0.35, Math.hypot(dx, dy)) / Math.hypot(dx, dy || 1e-6);
-        x += dx * speed * step;
-        y += dy * speed * step;
+  const count = Math.round(get('feathers'));
+  // Side by side, in as many rows as leave each the most room. A feather is about a third as wide as long.
+  let [across, best] = [1, 0];
+  for (let c = 1; c <= count; c++) {
+    const size = Math.min((frame.short / c) * 2.6, frame.long / Math.ceil(count / c));
+    if (size > best) [across, best] = [c, size];
+  }
+  const rows = Math.ceil(count / across);
+  const [slot, long] = [frame.short / across, frame.long / rows];
+  const [lows, , highs] = threeRegisters(passage, 512, reading).map((track) =>
+    between(smooth(track, 512, 1, 3)),
+  ) as [(time: number) => number, unknown, (time: number) => number];
+  const bright = FEATURES.brightness.read(passage);
+  const loud = between(loudParts(passage, 512, reading));
+  const attacks = apart(passage, 26 + count * 6)
+    .map(({ time }) => time)
+    .sort((a, b) => a - b);
+
+  for (let n = 0; n < count; n++) {
+    const [from, to] = [n / count, (n + 1) / count];
+    const timeAt = (v: number) => lerp(from, to, clamp(v));
+    const steps = 90;
+    // The quill in its own space: up from 0 to 1, aside in the same measure.
+    const spine: [number, number][] = [];
+    let [x, y, lean] = [0, 0, 0];
+    for (let i = 0; i <= steps; i++) {
+      spine.push([x, y]);
+      const time = timeAt(i / steps);
+      const around = meanOf(bright, Math.max(0, time - 0.09), Math.min(1, time + 0.09)) - 0.5;
+      // Bends slowly, as something stiff does, and droops a little to the tip.
+      const pull = (dial('swerve', time) / 100) * (around * 1.5 + 0.9 * (i / steps - 0.35));
+      lean += (pull - lean) * 0.08;
+      x += Math.sin(lean) / steps;
+      y += Math.cos(lean) / steps;
+    }
+    const spot = (v: number): [number, number, number] => {
+      const at = clamp(v) * steps;
+      const i = Math.min(steps - 1, Math.floor(at));
+      const [[ax, ay], [bx, by]] = [spine[i], spine[i + 1]] as [[number, number], [number, number]];
+      return [lerp(ax, bx, at - i), lerp(ay, by, at - i), Math.atan2(bx - ax, by - ay)];
+    };
+
+    interface Hair {
+      xy: number[];
+      weight: number;
+      time: number;
+      pitch: number;
+      level: number;
+    }
+    const hairs: Hair[] = [];
+    const own = attacks
+      .filter((time) => time >= from && time < to)
+      .map((time) => (time - from) * count);
+    const barbs = Math.max(8, Math.round((get('trails') * 2) / count ** 0.5));
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < barbs; i++) {
+        const v = lerp(0.13, 0.995, (i + 0.5) / barbs);
+        const time = timeAt(v);
+        const level = (side < 0 ? lows : highs)(time);
+        // Broad below the middle, narrow at the tip, and short down at the quill.
+        const vane = Math.sin(Math.PI * clamp((v - 0.06) / 0.94) ** 0.72) ** 0.7 * 0.94 + 0.06;
+        // Barbs between two attacks hold together and lie towards the middle of their group.
+        const next = own.findIndex((cut) => cut > v);
+        const low = next === 0 ? 0.1 : (own.at(next < 0 ? -1 : next - 1) ?? 0.1);
+        const high = next < 0 ? 1 : (own[next] as number);
+        const place = clamp((v - low) / Math.max(1e-3, high - low));
+        const zip = (0.5 - place) * Math.min(0.5, (high - low) * 5);
+        const length =
+          (dial('length', time) / 100) *
+          0.42 *
+          vane *
+          lerp(0.24, 1, level) *
+          (1 - 0.2 * Math.abs(place - 0.5)) *
+          lerp(0.93, 1, random());
+        let [px, py, angle] = spot(v);
+        const start = angle + side * (lerp(1.02, 0.42, v ** 1.6) - zip * 0.4);
+        const bends = Math.max(8, Math.min(22, Math.round((length * long) / 14)));
+        const xy = [px, py];
+        for (let k = 0; k < bends; k++) {
+          const share = (k + 0.5) / bends;
+          // Off the quill at an angle, then up along it.
+          angle = start - side * (0.62 + zip * 0.9) * share ** 1.4;
+          px += (Math.sin(angle) * length) / bends;
+          py += (Math.cos(angle) * length) / bends;
+          xy.push(px, py);
+        }
+        hairs.push({
+          ...{ xy, time, weight: dial('weight', time) * lerp(0.4, 1, loud(time)) },
+          ...{ pitch: side < 0 ? 0.18 : 0.84, level },
+        });
       }
-      const total = xy.length / 2;
-      if (total < 3) continue;
-      const heavy = width * lerp(0.35, 1, random());
+    }
+
+    // As large as its place allows, whatever way it bends.
+    let [left, right, low, high] = [Infinity, -Infinity, Infinity, -Infinity];
+    const see = (px: number, py: number) => {
+      [left, right] = [Math.min(left, px), Math.max(right, px)];
+      [low, high] = [Math.min(low, py), Math.max(high, py)];
+    };
+    for (const [px, py] of spine) see(px, py);
+    for (const { xy } of hairs)
+      for (let k = 0; k < xy.length; k += 2) see(xy[k] as number, xy[k + 1] as number);
+    const margin = Math.min(slot * 0.06, 14) + 4;
+    const scale = Math.min(
+      (slot - margin * 2) / (right - left),
+      (long - margin * 2) / (high - low),
+    );
+    const page = (px: number, py: number): [number, number] => {
+      // Read like a page: along each row, then on to the next.
+      const [column, row] = frame.tall
+        ? [n % across, rows - 1 - Math.floor(n / across)]
+        : [Math.floor(n / rows), n % rows];
+      const off = (column + 0.5) * slot + (px - (left + right) / 2) * scale;
+      const up = (row + 0.5) * long + (py - (low + high) / 2) * scale;
+      return frame.tall ? [off, frame.height - up] : [up, off];
+    };
+    const thin = Math.min(1, scale / 700);
+    // Barbs may close up to a solid vane, but not run over each other's neighbours.
+    const most = Math.max(1.5, (scale / barbs) * 2.4);
+    for (const { xy, weight, time, pitch, level } of hairs) {
+      const points: number[] = [];
+      for (let k = 0; k < xy.length; k += 2)
+        points.push(...page(xy[k] as number, xy[k + 1] as number));
+      const total = points.length / 2;
+      const taper = dial('taper', time) / 100;
       const widths = Array.from({ length: total }, (_, k) =>
-        Math.max(0.25, heavy * swell(k / (total - 1), taper, long, heavy)),
+        Math.max(
+          0.3,
+          Math.min(most, weight * thin) *
+            (taper <= 0 ? 1 : Math.min(1, (1 - k / (total - 1)) / taper)) ** 0.7,
+        ),
       );
-      shapes.of(inkOf({ time, pitch, level: size })).ribbon(time, xy, widths);
+      shapes.of(inkOf({ time, pitch, level })).ribbon(time, points, widths);
+    }
+    // The quill itself, in pieces, so that it lights up as it sounds.
+    const quill = spine.flatMap(([px, py]) => page(px, py));
+    const widths = spine.map((_, i) => {
+      const heavy = Math.min(8, dial('weight', timeAt(i / steps)) * thin);
+      return Math.max(0.6, (2 + heavy * 2.4) * (1 - i / steps) ** 0.6);
+    });
+    for (let i = 0; i < steps; i += 10) {
+      const time = timeAt((i + 5) / steps);
+      const ink = inkOf({ time, pitch: 0.5, level: loud(time) });
+      shapes.of(ink).ribbon(time, quill, widths, i, Math.min(steps, i + 10));
     }
   }
 }

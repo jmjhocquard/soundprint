@@ -1,45 +1,46 @@
-import { between } from '../features.ts';
-import { figuresOf } from '../figures.ts';
+import { cutsOf, meanOf } from '../cuts.ts';
+import { between, FEATURES } from '../features.ts';
 import { perInk, Shapes } from '../geometry.ts';
-import { type Frame, frameOf, squares, toPage } from '../local.ts';
+import { loudParts } from '../levels.ts';
+import { type Frame, frameOf, spreadPitch, toPage } from '../local.ts';
+import type { Landmark, Passage } from '../passage.ts';
+import { clipToBox, cutAway, type Outline } from '../polygon.ts';
 import { type ArtInput, clamp, type Family, lerp, reader } from '../types.ts';
 
-const RIGHT = Math.PI / 2;
-
-/** Hard-edged patterns that seem to move, bent where the music is loud. */
+/** Hard edges only, and one simple figure per sheet that the sound disturbs. */
 export const optic: Family = {
   id: 'optic',
   name: 'Optic',
-  hint: 'A strict pattern, bent and broken where the strongest moments are.',
+  hint: 'One strict figure in ink and paper, disturbed by the sound.',
   forms: [
     {
-      id: 'bulge',
-      name: 'Bulge',
-      hint: 'A chequered sheet with a dome at each strong moment, as wide as it is strong.',
-      marks: ['mark.size', 'mark.turn', 'mark.density', 'mark.opacity'],
+      id: 'beat',
+      name: 'Interference',
+      hint: 'Rings spread from the lowest and the highest strong moment of each section, wide for low notes and narrow for high ones. Where rings meet they cancel out.',
+      marks: ['mark.opacity'],
       start: {
-        params: { across: 22, figures: 7, size: 100, depth: 92, weight: 100 },
+        params: { across: 11, sources: 2, contrast: 60, weight: 52 },
         reading: { floor: 0.1, contrast: 1 },
       },
     },
     {
       id: 'nest',
-      name: 'Nest',
-      hint: 'Squares in squares that sink to where it gets louder, deeper and more twisted with level.',
-      marks: ['mark.opacity'],
+      name: 'Tunnel',
+      hint: 'The whole piece from the edge inwards. Each frame is a moment, heavy when it is loud, and leans to its strongest note as on a clock.',
+      marks: ['mark.opacity', 'mark.density'],
       start: {
-        params: { across: 4, rings: 9, depth: 62, twist: 34, weight: 50 },
-        reading: { floor: 0.08, contrast: 1 },
+        params: { across: 16, depth: 100, twist: 0, contrast: 62, weight: 78 },
+        reading: { floor: 0.05, contrast: 1.2 },
       },
     },
     {
       id: 'shift',
       name: 'Shift',
-      hint: 'Stripes as heavy as each moment is loud. Strong moments are discs where they jump.',
+      hint: 'One figure cut where strong moments are. Bright parts slide one way and dull ones the other, and quiet parts are lined.',
       marks: ['mark.density', 'mark.opacity'],
       start: {
-        params: { across: 46, figures: 5, size: 100, turn: 90, weight: 62 },
-        reading: { floor: 0.1, contrast: 1 },
+        params: { across: 13, corners: 9, slide: 70, lined: 45, contrast: 60, weight: 58 },
+        reading: { floor: 0.05, contrast: 1 },
       },
     },
   ],
@@ -47,50 +48,30 @@ export const optic: Family = {
     {
       id: 'across',
       label: 'Density',
-      min: 2,
+      min: 3,
       max: 80,
       step: 1,
-      hint: 'Squares or stripes on the short side of the frame.',
+      hint: 'Rings on the short side of the sheet, or how many moments the piece is told in.',
     },
     {
-      id: 'rings',
-      label: 'Rings',
-      min: 2,
-      max: 20,
-      step: 1,
-      hint: 'Squares inside each other in the loudest places.',
-      forms: ['nest'],
-      live: true,
-    },
-    {
-      id: 'figures',
-      label: 'Figures',
+      id: 'sources',
+      label: 'Sources',
       min: 1,
-      max: 24,
+      max: 5,
       step: 1,
-      hint: 'How many of the strongest moments bend the pattern.',
-      forms: ['bulge', 'shift'],
-      vary: 0.1,
-    },
-    {
-      id: 'size',
-      label: 'Size',
-      min: 20,
-      max: 100,
-      step: 1,
-      unit: '%',
-      hint: 'Width of the figures, as a share of the room between them.',
-      forms: ['bulge', 'shift'],
+      hint: 'How many moments of each section send out rings.',
+      forms: ['beat'],
+      vary: 0,
     },
     {
       id: 'depth',
-      label: 'Depth',
+      label: 'Lean',
       min: 0,
       max: 100,
       step: 1,
       unit: '%',
-      hint: 'How far the pattern is bent.',
-      forms: ['bulge', 'nest'],
+      hint: 'How far the frames move aside.',
+      forms: ['nest'],
       live: true,
     },
     {
@@ -100,20 +81,50 @@ export const optic: Family = {
       max: 90,
       step: 1,
       unit: '°',
-      hint: 'Turns the squares on their way in, most where it is loud.',
+      hint: 'Turns the frames on their way in, most where it is loud.',
       forms: ['nest'],
       live: true,
     },
     {
-      id: 'turn',
-      label: 'Turn',
-      min: 0,
-      max: 90,
+      id: 'corners',
+      label: 'Corners',
+      min: 3,
+      max: 9,
       step: 1,
-      unit: '°',
-      hint: 'Turns the stripes in the discs. At 0 they only jump by half a step.',
+      hint: 'Corners of the figure. The most is a circle.',
       forms: ['shift'],
-      vary: 0.2,
+      vary: 0.3,
+    },
+    {
+      id: 'slide',
+      label: 'Slide',
+      min: 0,
+      max: 100,
+      step: 1,
+      unit: '%',
+      hint: 'How far the parts leave their place.',
+      forms: ['shift'],
+      live: true,
+    },
+    {
+      id: 'lined',
+      label: 'Lined',
+      min: 0,
+      max: 100,
+      step: 1,
+      unit: '%',
+      hint: 'Share of the parts that are lined instead of solid, quietest first.',
+      forms: ['shift'],
+    },
+    {
+      id: 'contrast',
+      label: 'Range',
+      min: 0,
+      max: 100,
+      step: 1,
+      unit: '%',
+      hint: 'How much thinner lines are where it is quiet.',
+      live: true,
     },
     {
       id: 'weight',
@@ -130,193 +141,250 @@ export const optic: Family = {
   draw(input) {
     if (input.passage.silent) return [];
     const frame = frameOf(input.box, input.unit);
-    const draw = { bulge: drawBulge, nest: drawNest, shift: drawShift }[input.form] ?? drawBulge;
+    const draw = { beat: drawRings, nest: drawTunnel, shift: drawSlices }[input.form] ?? drawRings;
     return toPage(draw(input, frame), input.box, input.unit, frame);
   },
 };
 
-function drawBulge(input: ArtInput, frame: Frame) {
-  const { passage, dial, ink: inkOf, reading } = input;
-  const get = reader(input.params);
-  const { columns, rows, width, height } = squares(frame, Math.round(get('across')));
-  const figures = figuresOf(input.passage, frame, get('figures'), get('size') / 100);
-  const grid = passage.grid(128, 32, reading, 0.01, 0.03);
-  const shapes = perInk(() => new Shapes());
-  /** The front of a ball, seen from above: wide in the middle, crowded at the rim. */
-  const bend = (x: number, y: number): [number, number] => {
-    for (const figure of figures) {
-      const [dx, dy] = [x - figure.x, y - figure.y];
-      const far = Math.hypot(dx, dy) / figure.radius;
-      if (far >= 1 || far === 0) continue;
-      const depth = (dial('depth', figure.time) / 100) * lerp(0.75, 1, figure.strength);
-      const scale = lerp(1, Math.sin(far * RIGHT) / far, depth);
-      return [figure.x + dx * scale, figure.y + dy * scale];
-    }
-    return [x, y];
-  };
-  const near = (x: number, y: number) =>
-    figures.some((f) => Math.hypot(x - f.x, y - f.y) < f.radius + width + height);
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < columns; c++) {
-      if ((r + c) % 2) continue;
-      const [mx, my] = [(c + 0.5) * width, (r + 0.5) * height];
-      const [time, pitch] = [frame.time(mx, my), frame.pitch(mx, my)];
-      const level = grid.at(time, pitch);
-      const share = dial('weight', time) / 100;
-      const half = share * 0.5;
-      const steps = near(mx, my) ? 6 : 1;
-      const outline: number[] = [];
-      for (const [ax, ay, bx, by] of [
-        [-1, -1, 1, -1],
-        [1, -1, 1, 1],
-        [1, 1, -1, 1],
-        [-1, 1, -1, -1],
-      ] as const) {
-        for (let s = 0; s < steps; s++) {
-          const px = mx + lerp(ax, bx, s / steps) * half * width;
-          const py = my + lerp(ay, by, s / steps) * half * height;
-          outline.push(...bend(px, py));
-        }
-      }
-      shapes.of(inkOf({ time, pitch, level })).add(time, outline);
-    }
+/** How much of its room a line takes at a moment. */
+const filled = ({ dial }: ArtInput, time: number, level: number) =>
+  (dial('weight', time) / 100) * lerp(1 - dial('contrast', time) / 100, 1, level);
+
+function circle(cx: number, cy: number, radius: number): Outline {
+  // A straight piece misses the curve by an eighth of a unit at most.
+  const steps = Math.max(12, Math.ceil(Math.PI / Math.acos(1 - 0.125 / Math.max(0.5, radius))));
+  const out: Outline = [];
+  for (let i = 0; i < steps; i++) {
+    const angle = (i / steps) * Math.PI * 2;
+    out.push(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
   }
-  return shapes.layers();
+  return out;
 }
 
-function drawNest(input: ArtInput, frame: Frame) {
-  const { passage, dial, ink: inkOf, reading } = input;
+/** The strong moments of a part that lie furthest apart in pitch, lowest first and highest next. */
+function sourcesOf(moments: readonly Landmark[], count: number): Landmark[] {
+  const strong = [...moments].sort((a, b) => b.strength - a.strength).slice(0, count * 4);
+  strong.sort((a, b) => a.pitch - b.pitch || a.time - b.time);
+  const found: Landmark[] = [];
+  while (found.length < count && strong.length) {
+    found.push((found.length % 2 ? strong.pop() : strong.shift()) as Landmark);
+  }
+  return found;
+}
+
+/**
+ * Every ring is the hole of the next, and rings of all sources of a section
+ * share one path. The even-odd rule then leaves paper where two of them meet.
+ */
+function drawRings(input: ArtInput, frame: Frame) {
+  const { passage, ink: inkOf, reading } = input;
   const get = reader(input.params);
-  const { columns, rows, width, height } = squares(frame, Math.round(get('across')));
-  const side = Math.min(width, height);
-  const grid = passage.grid(128, 32, reading, 0.02, 0.05);
-  const heard = (x: number, y: number) =>
-    grid.at(clamp(frame.time(x, y)), clamp(frame.pitch(x, y)));
-  // The rings are the holes of the squares around them, so every ink is one path.
+  const sections = passage.sections();
+  const loud = between(loudParts(passage, 256, reading));
+  const all = passage.landmarks(160);
+  const spread = spreadPitch(all);
+  // A section takes its ink from how bright it is next to the others.
+  const bright = FEATURES.brightness.read(passage);
+  const means = sections.slice(1).map((to, i) => meanOf(bright, sections[i] as number, to));
+  const [dull, clear] = [Math.min(...means), Math.max(...means)];
+  const tones = means.map((mean) => (clear - dull > 0.05 ? (mean - dull) / (clear - dull) : mean));
+  const base = frame.short / Math.min(get('across'), frame.short / 9);
   const shapes = perInk(() => new Shapes());
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < columns; c++) {
-      const [mx, my] = [(c + 0.5) * width, (r + 0.5) * height];
-      const [time, pitch, level] = [frame.time(mx, my), frame.pitch(mx, my), heard(mx, my)];
-      const dx = heard(mx + width * 0.6, my) - heard(mx - width * 0.6, my);
-      const dy = heard(mx, my + height * 0.6) - heard(mx, my - height * 0.6);
-      const steep = Math.max(Math.abs(dx), Math.abs(dy), 0.12);
-      const count = Math.max(
-        1,
-        Math.min(Math.floor(side / 5), Math.round(dial('rings', time) * lerp(0.3, 1, level))),
+  for (let s = 1; s < sections.length; s++) {
+    const [from, to] = [sections[s - 1] as number, sections[s] as number];
+    const time = (from + to) / 2;
+    const [start, end] = [from * frame.long, to * frame.long];
+    const strip = frame.tall
+      ? { x: 0, y: start, width: frame.width, height: end - start }
+      : { x: start, y: 0, width: end - start, height: frame.height };
+    const inside = all.filter((moment) => moment.time >= from && moment.time <= to);
+    const sources = sourcesOf(inside.length ? inside : all, Math.round(get('sources')));
+    const level = meanOf(loud, from, to);
+    const pitch = tones[s - 1] as number;
+    const collector = shapes.of(inkOf({ time, pitch, level }));
+    for (const source of sources) {
+      const tone = spread(source.pitch);
+      const [x, y] = frame.place(source.time, lerp(0.08, 0.92, tone));
+      // A low note has a long wave.
+      const step = base * lerp(1.3, 0.72, tone);
+      const reach = Math.hypot(
+        Math.max(x - strip.x, strip.x + strip.width - x),
+        Math.max(y - strip.y, strip.y + strip.height - y),
       );
-      const depth = (dial('depth', time) / 100) * 0.8;
-      const twist = ((dial('twist', time) * Math.PI) / 180) * level;
-      const weight = dial('weight', time) / 100;
-      const collector = shapes.of(inkOf({ time, pitch, level }));
-      let [reach, last, lastTurn] = [1, 0, 0];
-      for (let i = 0; i < count * 2; i++) {
-        const t = (Math.floor(i / 2) + (i % 2 ? weight : 0)) / count;
-        const turn = twist * t;
-        const step = Math.abs(turn - lastTurn);
-        // A turned square is wider, so it must shrink a little more to stay inside the last one.
-        const room = (reach - (t - last) * depth) / (Math.cos(step) + Math.sin(step));
-        reach = Math.min(1 - t, room);
-        [last, lastTurn] = [t, turn];
-        if (reach <= 0.012) break;
-        const cx = mx + ((dx / steep) * depth * t * width) / 2;
-        const cy = my + ((dy / steep) * depth * t * height) / 2;
-        const [cos, sin] = [(Math.cos(turn) * reach) / 2, (Math.sin(turn) * reach) / 2];
-        const [a, b] = [cos - sin, sin + cos];
-        collector.add(time, [
-          ...[cx - a * width, cy - b * height, cx + b * width, cy - a * height],
-          ...[cx + a * width, cy + b * height, cx - b * width, cy + a * height],
-        ]);
+      for (let i = 0; i * step < reach; i++) {
+        // The rings tell the section from its start, on their way out.
+        const at = lerp(from, to, Math.min(1, (i * step) / reach));
+        const thick = step * clamp(filled(input, at, loud(at)), 0.04, 0.96);
+        const outer = clipToBox(circle(x, y, (i + 0.5) * step + thick / 2), strip);
+        const inner = clipToBox(circle(x, y, (i + 0.5) * step - thick / 2), strip);
+        if (outer.length < 6) continue;
+        collector.add(at, outer);
+        collector.add(at, inner);
       }
     }
   }
   return shapes.layers({ compound: true });
 }
 
-/** Points across a stripe where its ends are measured, so that they follow the disc. */
-const ENDS = 5;
+/** The strongest note around each of `count` moments, as a direction on a clock with C at the top. */
+function notesOf(passage: Passage, cuts: readonly number[]): [number, number][] {
+  const { chroma } = passage.map;
+  const parts = 256;
+  const notes = Array.from({ length: 12 }, (_, k) =>
+    between(
+      passage.track(
+        Float32Array.from({ length: chroma.length / 12 }, (_, i) => chroma[i * 12 + k] as number),
+        parts,
+      ),
+    ),
+  );
+  return cuts.slice(1).map((to, i) => {
+    let [best, most] = [0, 0];
+    notes.forEach((note, k) => {
+      const value = meanOf(note, cuts[i] as number, to);
+      if (value > most * 1.0001) [best, most] = [k, value];
+    });
+    const angle = (best / 12) * Math.PI * 2;
+    return most > 0 ? [Math.sin(angle), -Math.cos(angle)] : [0, 0];
+  });
+}
 
-function drawShift(input: ArtInput, frame: Frame) {
+function drawTunnel(input: ArtInput, frame: Frame) {
   const { passage, dial, ink: inkOf, reading } = input;
   const get = reader(input.params);
-  const stripes = Math.round(Math.min(get('across'), frame.short / 4) * (frame.long / frame.short));
-  const step = frame.long / stripes;
-  const figures = figuresOf(input.passage, frame, get('figures'), get('size') / 100).map(
-    (figure) => ({
-      ...figure,
-      radius: Math.max(step * 1.5, figure.radius - step * 0.5),
-    }),
-  );
-  const loud = between(passage.loudness(512, 0.004));
-  const grid = passage.grid(256, 32, reading, 0.004, 0.02);
+  const { width, height } = frame;
+  const cuts = cutsOf(passage, Math.round(Math.min(get('across'), frame.short / 7)));
+  const loud = between(loudParts(passage, 256, reading));
+  const notes = notesOf(passage, cuts);
+  const bright = FEATURES.brightness.read(passage);
   const shapes = perInk(() => new Shapes());
-  const thick = (time: number) =>
-    step * (dial('weight', time) / 100) * lerp(0.16, 1, loud(time) ** 1.5);
-  // Along is where a stripe runs, off is where the stripes follow each other.
-  const page = (along: number, off: number): [number, number] =>
-    frame.tall ? [along, off] : [off, along];
+  // The last frame leaves an opening, so that the way in never quite ends.
+  const last = 0.06;
+  let [cx, cy, turn] = [width / 2, height / 2, 0];
+  let size = 1;
 
-  const stripe = (off: number, width: number, end: (at: number) => [number, number]) => {
-    const front: number[] = [];
-    const back: number[] = [];
-    let longest = 0;
-    for (let i = 0; i < ENDS; i++) {
-      const at = off + (i / (ENDS - 1) - 0.5) * width;
-      const [from, to] = end(at);
-      longest = Math.max(longest, to - from);
-      front.push(...page(to, at));
-      back.unshift(...page(from, at));
-    }
-    return longest > step * 0.2 ? [...front, ...back] : [];
+  /** A frame in the proportions of the sheet. */
+  const outline = (scale: number, angle: number): Outline => {
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const [w, h] = [(width * scale) / 2, (height * scale) / 2];
+    return [
+      ...[cx - w * cos + h * sin, cy - w * sin - h * cos],
+      ...[cx + w * cos + h * sin, cy + w * sin - h * cos],
+      ...[cx + w * cos - h * sin, cy + w * sin + h * cos],
+      ...[cx - w * cos - h * sin, cy - w * sin + h * cos],
+    ];
+  };
+  // A turned frame must be a little smaller to stay inside the one around it.
+  const shrink = (angle: number) => {
+    const [cos, sin] = [Math.cos(angle), Math.abs(Math.sin(angle))];
+    return Math.min(width / (width * cos + height * sin), height / (width * sin + height * cos));
   };
 
-  for (let i = 0; i < stripes; i++) {
-    const off = (i + 0.5) * step;
-    const time = off / frame.long;
-    const width = thick(time);
-    const crossing = figures
-      .map((f) => ({ ...f, along: frame.tall ? f.x : f.y, off: frame.tall ? f.y : f.x }))
-      .filter((f) => Math.abs(f.off - off) - width / 2 < f.radius)
-      .sort((a, b) => a.along - b.along);
-    const half = (f: (typeof crossing)[number], at: number) =>
-      Math.sqrt(Math.max(0, f.radius ** 2 - (at - f.off) ** 2));
-    for (let gap = 0; gap <= crossing.length; gap++) {
-      const [before, after] = [crossing[gap - 1], crossing[gap]];
-      const outline = stripe(off, width, (at) => {
-        const from = before ? Math.max(0, before.along + half(before, at)) : 0;
-        const to = after ? Math.min(frame.short, after.along - half(after, at)) : frame.short;
-        return [from, Math.max(from, to)];
-      });
-      if (!outline.length) continue;
-      // The stripes are the ground, so they take the ink of the lows.
-      shapes.of(inkOf({ time, pitch: 0, level: loud(time) })).add(time, outline);
+  for (let i = 1; i < cuts.length; i++) {
+    const [from, to] = [cuts[i - 1] as number, cuts[i] as number];
+    const time = (from + to) / 2;
+    const level = meanOf(loud, from, to);
+    // Long moments make broad frames.
+    const next = size - (1 - last) * (to - from);
+    const inner = size - (size - next) * clamp(filled(input, time, level), 0.02, 0.98);
+    const collector = shapes.of(inkOf({ time, pitch: meanOf(bright, from, to), level }));
+    collector.add(time, outline(size, turn));
+    const [nx, ny] = notes[i - 1] as [number, number];
+    const lean = dial('depth', time) / 100;
+    // The opening leans inside its frame, so one side of the frame is heavier than the other.
+    const slack = ((size - inner) / 2) * lean * 0.86;
+    cx += nx * slack * width;
+    cy += ny * slack * height;
+    collector.add(time, outline(inner, turn));
+    // The paper between two frames is the room for turning.
+    const swing = ((dial('twist', time) * Math.PI) / 180) * (to - from) * 2 * level;
+    size = Math.min(next, inner * 0.998 * shrink(swing));
+    const room = ((inner * shrink(swing) - size) / 2) * lean * 0.86;
+    cx += nx * Math.max(0, room) * width;
+    cy += ny * Math.max(0, room) * height;
+    turn += swing;
+    if (size < 0.004) break;
+  }
+  return shapes.layers({ compound: true });
+}
+
+function drawSlices(input: ArtInput, frame: Frame) {
+  const { passage, dial, ink: inkOf, reading } = input;
+  const get = reader(input.params);
+  const count = Math.round(Math.min(get('across'), frame.short / 8));
+  const corners = Math.round(get('corners'));
+  const loud = between(loudParts(passage, 256, reading));
+  const bright = FEATURES.brightness.read(passage);
+  // The figure stands with a corner to the start. x is where the parts slide, y the way of the music.
+  const shape: Outline = [];
+  if (corners >= 9) shape.push(...circle(0, 0, frame.short / 2));
+  else {
+    for (let i = 0; i < corners; i++) {
+      const angle = -Math.PI / 2 + (i / corners) * Math.PI * 2;
+      shape.push(Math.cos(angle), Math.sin(angle));
     }
   }
+  let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (let i = 0; i < shape.length; i += 2) {
+    const [x, y] = [shape[i] as number, shape[i + 1] as number];
+    [left, right] = [Math.min(left, x), Math.max(right, x)];
+    [top, bottom] = [Math.min(top, y), Math.max(bottom, y)];
+  }
+  const long = Math.min(frame.long, frame.short * 1.18);
+  const grow = Math.min((frame.short * 0.77) / (right - left), long / (bottom - top));
+  const tall = (bottom - top) * grow;
+  const figure = shape.map((value, i) =>
+    i % 2 ? (value - top) * grow : (value - (left + right) / 2) * grow,
+  );
+  // On a very long sheet the figure is drawn out along the music.
+  const stretch = Math.max(1, (0.62 * frame.long) / tall);
 
-  for (const figure of figures) {
-    const angle = ((get('turn') * Math.PI) / 180) * (figure.pitch > 0.5 ? -1 : 1);
-    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-    const own = frame.tall ? figure.y : figure.x;
-    // Half a step off the stripes outside, so that even without a turn they do not line up.
-    const phase = get('turn') < 0.5 ? (((own / step) % 1) + 1) % 1 : 0.5;
-    const count = Math.ceil(figure.radius / step) + 1;
-    const time = figure.time;
-    const width = thick(time);
-    const ink = inkOf({ time, pitch: figure.pitch, level: grid.at(time, figure.pitch) });
-    for (let i = -count; i <= count; i++) {
-      const off = (i + 1 - phase) * step;
-      if (Math.abs(off) + width / 2 >= figure.radius) continue;
-      const outline: number[] = [];
-      for (const side of [1, -1]) {
-        for (let k = 0; k < ENDS; k++) {
-          const at = off + side * (k / (ENDS - 1) - 0.5) * width;
-          const reach = side * Math.sqrt(figure.radius ** 2 - at ** 2);
-          const [along, across] = [reach * cos - at * sin, reach * sin + at * cos];
-          const [x, y] = page(along, across);
-          outline.push(figure.x + x, figure.y + y);
-        }
+  const cuts = cutsOf(passage, count);
+  const parts = cuts.slice(1).map((to, i) => {
+    const from = cuts[i] as number;
+    return { from, to, level: meanOf(loud, from, to), tone: meanOf(bright, from, to) };
+  });
+  const middle = [...parts].sort((a, b) => a.tone - b.tone)[parts.length >> 1]?.tone ?? 0.5;
+  const reach = Math.max(0.15, ...parts.map(({ tone }) => Math.abs(tone - middle)));
+  const ranks = parts.map(({ level }) => level).sort((a, b) => a - b);
+  const start = (frame.long - tall * stretch) / 2;
+  const shapes = perInk(() => new Shapes());
+  for (const { from, to, level, tone } of parts) {
+    const time = (from + to) / 2;
+    let piece = cutAway(figure, 0, -1, -from * tall);
+    piece = cutAway(piece, 0, 1, to * tall);
+    if (piece.length < 6) continue;
+    let half = 0;
+    for (let i = 0; i < piece.length; i += 2) half = Math.max(half, Math.abs(piece[i] as number));
+    const free = frame.short / 2 - half;
+    const slide = clamp(
+      ((tone - middle) / reach) * (dial('slide', time) / 100) * frame.short * 0.42,
+      -free,
+      free,
+    );
+    const place = (outline: Outline): Outline => {
+      const out: Outline = [];
+      for (let i = 0; i < outline.length; i += 2) {
+        const off = frame.short / 2 + (outline[i] as number) + slide;
+        const along = start + (outline[i + 1] as number) * stretch;
+        out.push(...(frame.tall ? [off, along] : [along, frame.height - off]));
       }
-      shapes.of(ink).add(time, outline);
+      return out;
+    };
+    const collector = shapes.of(inkOf({ time, pitch: tone, level }));
+    const rank = ranks.findIndex((other) => other >= level) / ranks.length;
+    if (rank >= get('lined') / 100) {
+      collector.add(time, place(piece));
+      continue;
+    }
+    // Lines along the slide, as many as fit, so that a part ends in ink on both sides.
+    const lines = Math.max(2, Math.round(((to - from) * tall * stretch) / 15));
+    const step = ((to - from) * tall) / (lines - 0.5);
+    for (let i = 0; i < lines; i++) {
+      const thick = step * clamp(filled(input, time, level), 0.06, 0.92);
+      const at = from * tall + i * step;
+      const line = cutAway(cutAway(piece, 0, -1, -at), 0, 1, Math.min(at + thick, to * tall));
+      if (line.length >= 6) collector.add(time, place(line));
     }
   }
   return shapes.layers();

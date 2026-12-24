@@ -35,17 +35,26 @@ export function frameOf(box: Box, unit: number): Frame {
   };
 }
 
+/** Outlines may lean over the edge by this much, for seams and round corners, before it counts. */
+const HAIR = 1;
+
 /**
- * Moves finished layers from their frame to the page. With `edge`, outlines
- * that lean over the edge by a hair are flattened against it.
+ * Moves finished layers from their frame to the page. With `edge`, what leans
+ * over the edge by a hair is flattened against it. More than that is a mistake
+ * in the family, and stays in sight: a picture that is meant to run off the
+ * sheet has to be cut by `clipToBox`.
  */
 export function toPage(layers: Layer[], box: Box, unit: number, edge?: Frame): Layer[] {
+  const flat = (at: number, most: number) => {
+    const inside = Math.max(0, Math.min(most, at));
+    return Math.abs(at - inside) <= HAIR ? inside : at;
+  };
   for (const layer of layers) {
     const { points } = layer;
     if (edge) {
       for (let i = 0; i < points.length; i += 2) {
-        points[i] = Math.max(0, Math.min(edge.width, points[i] as number));
-        points[i + 1] = Math.max(0, Math.min(edge.height, points[i + 1] as number));
+        points[i] = flat(points[i] as number, edge.width);
+        points[i + 1] = flat(points[i + 1] as number, edge.height);
       }
     }
     for (let i = 0; i < points.length; i += 2) {

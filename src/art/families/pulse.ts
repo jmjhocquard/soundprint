@@ -68,7 +68,7 @@ export const pulse: Family = {
       hint: 'Quarter discs that turn from one module to the next, so neighbours complete each other.',
       marks: ['mark.density', 'mark.opacity'],
       start: {
-        params: { merge: 1, group: 2, size: 100, gap: 0, turn: 1, least: 10 },
+        params: { merge: 2, group: 2, size: 100, gap: 0, turn: 1, least: 10 },
         reading: { floor: 0, contrast: 1 },
       },
     },
@@ -97,7 +97,7 @@ export const pulse: Family = {
       id: 'group',
       label: 'Modules in a group',
       min: 2,
-      max: 16,
+      max: 12,
       step: 1,
       hint: 'Each row holds whole groups.',
       vary: 0,
@@ -105,7 +105,7 @@ export const pulse: Family = {
     {
       id: 'size',
       label: 'Size',
-      min: 20,
+      min: 40,
       max: 100,
       step: 1,
       unit: '%',
@@ -173,7 +173,9 @@ export const pulse: Family = {
       const spare = room - total * cell;
       if (form === 'moons') return index * cell + (spare * (index + 0.5)) / total;
       const gutters = Math.ceil(total / 2) - 1;
-      return index * cell + (gutters > 0 ? Math.floor(index / 2) * (spare / gutters) : spare / 2);
+      // No gutter is wider than a module, or a few of them would fall apart.
+      const gutter = gutters > 0 ? Math.min(cell, spare / gutters) : 0;
+      return index * cell + Math.floor(index / 2) * gutter + (spare - gutters * gutter) / 2;
     };
     const side = cell * (1 - get('gap') / 100);
 

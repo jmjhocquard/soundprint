@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { apart, cutsOf } from '../src/art/cuts.ts';
 import { ALL_FAMILIES, type FamilyId } from '../src/art/families.ts';
 import { type ArtRequest, generate } from '../src/art/generate.ts';
 import { type Box, type Layer, pointCount } from '../src/art/geometry.ts';
 import { threeInks } from '../src/art/inks.ts';
+import { frameOf, toPage } from '../src/art/local.ts';
 import { newMapping } from '../src/art/mapping.ts';
+import { Passage } from '../src/art/passage.ts';
 import { type Family, type FormSpec, INK_MODES, isLive } from '../src/art/types.ts';
 import { extract } from '../src/audio/extract.ts';
 import { DEMO_IDS, demoMap, silentMap } from './support/sounds.ts';
@@ -272,5 +275,51 @@ describe.each(FORMS)('$name', ({ family, form }) => {
         });
       }
     }
+  });
+});
+
+describe('the edge of the sheet', () => {
+  const box = { x: 10, y: 20, width: 300, height: 600 };
+  const dot = (x: number, y: number): Layer[] => [
+    { kind: 'dots', ink: 0, points: [x, y], radii: [1], times: [0] } as unknown as Layer,
+  ];
+  const placed = (x: number, y: number) =>
+    toPage(dot(x, y), box, 3, frameOf(box, 3)).flatMap(({ points }) => [...points]);
+
+  it('flattens what leans over by a hair', () => {
+    expect(placed(-0.6, 200.9)).toEqual([10, 620]);
+  });
+
+  it('leaves a real overflow in sight, so that a family cannot hide one', () => {
+    expect(placed(-5, 210)).toEqual([-5, 650]);
+  });
+});
+
+describe('parts of the music', () => {
+  const passage = new Passage(demoMap('ballast'), whole);
+
+  it('cuts the whole length into as many parts as asked for, none a sliver', () => {
+    for (const count of [1, 2, 5, 12, 40]) {
+      const cuts = cutsOf(passage, count);
+      expect(cuts).toHaveLength(count + 1);
+      expect([cuts[0], cuts[count]]).toEqual([0, 1]);
+      const parts = cuts.slice(1).map((cut, i) => cut - (cuts[i] as number));
+      expect(Math.min(...parts), `${count} parts`).toBeGreaterThan(0.2 / count);
+    }
+  });
+
+  it('picks strong moments from all over the piece, each once and the strongest first', () => {
+    const moments = apart(passage, 8);
+    expect(new Set(moments.map(({ time }) => time)).size).toBe(8);
+    const strengths = moments.map(({ strength }) => strength);
+    expect(strengths).toEqual([...strengths].sort((a, b) => b - a));
+    const times = moments.map(({ time }) => time);
+    expect(Math.max(...times) - Math.min(...times)).toBeGreaterThan(0.5);
+  });
+
+  it('has nothing to pick from in silence, and still cuts it', () => {
+    const silence = new Passage(silentMap(), whole);
+    expect(apart(silence, 8)).toEqual([]);
+    expect(cutsOf(silence, 4)).toEqual([0, 0.25, 0.5, 0.75, 1]);
   });
 });

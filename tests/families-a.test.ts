@@ -6,8 +6,11 @@ import { type InkMode, type InkPlan, threeInks } from '../src/art/inks.ts';
 import { newMapping } from '../src/art/mapping.ts';
 import type { FormSpec } from '../src/art/types.ts';
 import { isLive } from '../src/art/types.ts';
+import { DEMO_RATE } from '../src/audio/demos.ts';
+import { extract } from '../src/audio/extract.ts';
 import type { Onset, SoundMap } from '../src/audio/soundmap.ts';
 import { DEMO_IDS, demoMap, silentMap } from './support/sounds.ts';
+import { renderStudy } from './support/studies.ts';
 
 const IDS = ['wave', 'polar', 'coil', 'ribbon', 'pulse', 'blocks', 'chord', 'diagram'];
 const FAMILIES = ALL_FAMILIES.filter(({ id }) => IDS.includes(id));
@@ -107,6 +110,33 @@ const same = (a: readonly Layer[], b: readonly Layer[]): boolean => {
 
 it('has all families of group A', () => {
   expect(FAMILIES.map(({ id }) => id).sort()).toEqual([...IDS].sort());
+});
+
+it('fills a sheet with two seconds, with very soft notes and with one voice', () => {
+  for (const id of ['blip', 'faint', 'voice'] as const) {
+    const map = extract(renderStudy(id), DEMO_RATE);
+    for (const family of FAMILIES) {
+      for (const form of family.forms) {
+        for (const [shape, box] of Object.entries(BOXES)) {
+          const layers = generate(map, request(family.id, form, { box }));
+          const at = `${form.id} ${id} ${shape}`;
+          expect(faults(layers, box), at).toEqual([]);
+          // From one side of the sheet to the other, nearly.
+          const [x, y] = [0, 1].map((axis) => {
+            let [low, high] = [Infinity, -Infinity];
+            for (const { points } of layers) {
+              for (let p = axis; p < points.length; p += 2) {
+                low = Math.min(low, points[p] as number);
+                high = Math.max(high, points[p] as number);
+              }
+            }
+            return (high - low) / (axis ? box.height : box.width);
+          }) as [number, number];
+          expect(Math.max(x, y), at).toBeGreaterThan(0.7);
+        }
+      }
+    }
+  }
 });
 
 for (const family of FAMILIES) {

@@ -1,6 +1,8 @@
 import { createRandom } from '../../audio/random.ts';
+import { Lines, perInk, Shapes } from '../geometry.ts';
+import { frameOf, toPage } from '../local.ts';
 import {
-  area,
+  areaOf,
   cells,
   centre,
   chord,
@@ -10,10 +12,7 @@ import {
   rectangle,
   roundCorners,
   scaleAbout,
-  triangles,
-} from '../convex.ts';
-import { Lines, perInk, Shapes } from '../geometry.ts';
-import { frameOf, toPage } from '../local.ts';
+} from '../polygon.ts';
 import { clamp, type Family, lerp, reader } from '../types.ts';
 
 interface Piece {
@@ -48,16 +47,6 @@ export const mosaic: Family = {
       marks: ['mark.size', 'mark.turn', 'mark.across', 'mark.down', 'mark.density', 'mark.opacity'],
       start: {
         params: { pieces: 360, variety: 92, gap: 4, round: 48, fade: 34, clear: 5 },
-        reading: { floor: 0.1, contrast: 1.2 },
-      },
-    },
-    {
-      id: 'facets',
-      name: 'Facets',
-      hint: 'A cut crystal. Lines along the edge of each facet close up where it is loud.',
-      marks: ['mark.weight', 'mark.opacity', 'mark.density'],
-      start: {
-        params: { pieces: 90, variety: 60, gap: 5, shade: 78, lines: 6, clear: 18 },
         reading: { floor: 0.1, contrast: 1.2 },
       },
     },
@@ -123,7 +112,7 @@ export const mosaic: Family = {
       step: 1,
       unit: '%',
       hint: 'Share of the pieces that are lined instead of solid, quietest first.',
-      forms: ['shards', 'facets'],
+      forms: ['shards'],
       live: true,
     },
     {
@@ -133,7 +122,7 @@ export const mosaic: Family = {
       max: 24,
       step: 0.5,
       hint: 'Distance between the lines in a lined piece.',
-      forms: ['shards', 'facets'],
+      forms: ['shards'],
       live: true,
     },
     {
@@ -181,7 +170,7 @@ export const mosaic: Family = {
         let best = 0;
         let most = -1;
         pieces.forEach((piece, i) => {
-          const weight = area(piece.outline) * lerp(1, 0.04 + piece.level ** 2, variety);
+          const weight = areaOf(piece.outline) * lerp(1, 0.04 + piece.level ** 2, variety);
           if (weight > most) [best, most] = [i, weight];
         });
         const piece = pieces[best] as Piece;
@@ -216,14 +205,14 @@ export const mosaic: Family = {
     };
 
     /** Points that crowd where it is loud, then settle a little apart (Lloyd, 1982). */
-    const scatter = (total: number, passes: number): [number, number][] => {
+    const scatter = (total: number): [number, number][] => {
       let points: [number, number][] = [];
       for (let tries = 0; points.length < total && tries < total * 60; tries++) {
         const [x, y] = [random() * width, random() * height];
         if (random() > lerp(1, 0.004 + heard(x, y) ** 3, variety)) continue;
         points.push([x, y]);
       }
-      for (let pass = 0; pass < passes; pass++) {
+      for (let pass = 0; pass < 2; pass++) {
         points = cells(points, sheet).map((cell, i) =>
           cell.length ? centre(cell) : (points[i] as [number, number]),
         );
@@ -231,35 +220,23 @@ export const mosaic: Family = {
       return points;
     };
 
-    let pieces: Piece[];
-    if (form === 'shards') pieces = cut();
-    else if (form === 'stones') {
-      pieces = cells(scatter(count, 2), sheet)
-        .filter(({ length }) => length)
-        .map(measure);
-    } else {
-      const inner = scatter(count, 1);
-      const rim: [number, number][] = [];
-      const step = Math.sqrt((width * height) / count) * 1.6;
-      const [across, down] = [Math.ceil(width / step), Math.ceil(height / step)];
-      for (let i = 0; i < across; i++) {
-        rim.push([(i / across) * width, 0], [((i + 1) / across) * width, height]);
-      }
-      for (let i = 0; i < down; i++) {
-        rim.push([0, ((i + 1) / down) * height], [width, (i / down) * height]);
-      }
-      const points = [...rim, ...inner];
-      pieces = triangles(points).map((ids) => measure(ids.flatMap((id) => points[id] ?? [])));
-    }
+    const pieces =
+      form === 'shards'
+        ? cut()
+        : cells(scatter(count), sheet)
+            .filter(({ length }) => length)
+            .map(measure);
 
     const ranks = pieces.map(({ level }) => level).sort((a, b) => a - b);
+    // Pieces are quiet or loud against each other, so some always stay.
+    const loudest = ranks.at(-1) ?? 0;
     const solid = perInk(() => new Shapes());
     const lined = perInk(() => new Lines());
     for (const piece of pieces) {
       const { time, pitch, level, x, y } = piece;
-      if (level <= 0 || level < dial('clear', time) / 100) continue;
+      if (level <= 0 || level < loudest * (dial('clear', time) / 100)) continue;
       let outline = inset(piece.outline, dial('gap', time) / 2);
-      if (!outline.length || area(outline) < 3) continue;
+      if (!outline.length || areaOf(outline) < 3) continue;
       const ink = inkOf({ time, pitch, level });
       if (form === 'stones') {
         const scale = 1 - (dial('fade', time) / 100) * (1 - level) ** 1.3;

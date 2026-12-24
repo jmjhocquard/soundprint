@@ -1,4 +1,6 @@
+import { cutsOf } from '../cuts.ts';
 import { type InkIndex, perInk, Shapes } from '../geometry.ts';
+import { loudParts } from '../levels.ts';
 import { type Frame, frameOf, squares, toPage } from '../local.ts';
 import { type ArtInput, clamp, type Family, lerp, reader } from '../types.ts';
 
@@ -11,20 +13,20 @@ export const loom: Family = {
     {
       id: 'cloth',
       name: 'Cloth',
-      hint: 'A woven pattern: loud places show the threads of time, quiet ones the threads of pitch.',
+      hint: 'A wall hanging in fields, cut where the music changes. Each field has its own weave, from bare threads where it is quiet to solid cloth where it is loud.',
       marks: ['mark.opacity', 'mark.density'],
       start: {
-        params: { threads: 13, weight: 88, gap: 7, taper: 75, fringe: 70 },
+        params: { threads: 48, fields: 5, weight: 100, gap: 1.6, taper: 12, fringe: 60 },
         reading: { floor: 0.06, contrast: 1 },
       },
     },
     {
       id: 'knot',
       name: 'Knot',
-      hint: 'One band, knotted where it is loud. Where it is quiet it turns back instead of crossing.',
+      hint: 'A band knotted where there is sound. It turns back where it gets quiet, and closes round the paper that silence leaves.',
       marks: ['mark.opacity'],
       start: {
-        params: { threads: 6, weight: 56, gap: 3.5, taper: 45, open: 42 },
+        params: { threads: 7, weight: 60, gap: 3.5, taper: 45, open: 30, clear: 34 },
         reading: { floor: 0.06, contrast: 1 },
       },
     },
@@ -37,6 +39,15 @@ export const loom: Family = {
       max: 80,
       step: 1,
       hint: 'Threads or knots on the short side of the frame.',
+    },
+    {
+      id: 'fields',
+      label: 'Fields',
+      min: 1,
+      max: 12,
+      step: 1,
+      hint: 'Fields side by side, each with a weave of its own.',
+      forms: ['cloth'],
     },
     {
       id: 'weight',
@@ -90,6 +101,17 @@ export const loom: Family = {
       forms: ['knot'],
       live: true,
     },
+    {
+      id: 'clear',
+      label: 'Clearing',
+      min: 0,
+      max: 85,
+      step: 1,
+      unit: '%',
+      hint: 'Leaves the paper bare where it is quieter than this, measured from the loudest place.',
+      forms: ['knot'],
+      live: true,
+    },
   ],
   draw(input) {
     if (input.passage.silent) return [];
@@ -103,8 +125,33 @@ export const loom: Family = {
 
 type Sink = ReturnType<typeof perInk<Shapes>>;
 
-/** The order in which crossings change sides as it gets louder: a satin, so no two neighbours follow. */
-const SATIN = [0, 2, 4, 1, 3].map((shift) => [0, 1, 2, 3, 4].map((i) => (i * 2 + shift) % 5));
+/**
+ * The weaves of a wall hanging, from quiet to loud. In a double cloth a thread
+ * can also pass to the back, where it is not seen at all. Widths are shares of
+ * the room a thread has, 0 for one that is at the back.
+ */
+interface Weave {
+  /** Width of the threads of time. */
+  moment: (t: number) => number;
+  /** Width of the threads of pitch. */
+  pitch: (p: number) => number;
+  /** Whether the thread of time lies on top where both are seen. */
+  over: (t: number, p: number) => boolean;
+  /** Where the thread of time dips for a moment and leaves a hole. */
+  holes?: (t: number, p: number) => boolean;
+}
+const WEAVES: readonly Weave[] = [
+  { moment: () => 0, pitch: () => 0.2, over: () => false },
+  {
+    moment: (t) => (t % 4 === 0 ? 0.42 : 0),
+    pitch: () => 0.34,
+    over: (t, p) => (t / 4 + p) % 2 < 1,
+  },
+  { moment: () => 0.62, pitch: () => 0.62, over: (t, p) => (t + p) % 2 === 0 },
+  { moment: () => 0.52, pitch: () => 0, over: () => true },
+  { moment: () => 1, pitch: () => 0, over: () => true, holes: (t, p) => (t * 3 + p) % 8 === 0 },
+  { moment: () => 1, pitch: () => 0, over: () => true },
+];
 
 function weave(input: ArtInput, frame: Frame, shapes: Sink): void {
   const { passage, dial, ink: inkOf, reading } = input;
@@ -119,7 +166,7 @@ function weave(input: ArtInput, frame: Frame, shapes: Sink): void {
   const stepT = (frame.tall ? height : width) / moments;
   const stepP = (frame.tall ? width : height) / pitches;
   const grid = passage.grid(moments, pitches, reading, 0, 0.012);
-  const loud = passage.loudness(moments);
+  const loud = loudParts(passage, moments, reading);
   const at = (t: number, p: number) => grid.values[p * moments + t] as number;
   const bands = Array.from({ length: pitches }, (_, p) => {
     let sum = 0;
@@ -127,14 +174,58 @@ function weave(input: ArtInput, frame: Frame, shapes: Sink): void {
     return sum / moments;
   });
   const most = Math.max(...bands, 1e-6);
-  const thick = (share: number, time: number, step: number) =>
-    step * (dial('weight', time) / 100) * lerp(1 - (dial('taper', time) / 100) * 0.9, 1, share);
   const time = (t: number) => (t + 0.5) / moments;
-  const wideT = Array.from({ length: moments }, (_, t) => thick(loud[t] as number, time(t), stepT));
-  // Threads of pitch are fine and those of time broad, so the weave itself makes light and dark.
-  const wideP = bands.map((level) => thick(level / most, 0.5, stepP) * 0.36);
-  const momentOver = (t: number, p: number) =>
-    at(t, p) * 0.95 > ((SATIN[p % 5]?.[t % 5] as number) + 0.6) / 5;
+
+  // The cloth is laid out in fields: cut in time where the music changes, and in
+  // pitch so that every column holds as much sound as the next. No two are alike.
+  const fields = Math.round(Math.min(get('fields'), pitches / 2, moments / 2));
+  const cuts = cutsOf(passage, Math.max(1, Math.round((fields * moments) / pitches)));
+  const total = bands.reduce((sum, level) => sum + level + most * 0.12, 0);
+  const columnOf = bands.map((_, p) => {
+    let sum = 0;
+    for (let k = 0; k <= p; k++) sum += (bands[k] as number) + most * 0.12;
+    return Math.min(fields - 1, Math.floor((sum / total) * fields - 1e-6));
+  });
+  // The middle of each column, for its ink.
+  const middleOf = Array.from({ length: fields }, (_, field) => {
+    const [first, last] = [columnOf.indexOf(field), columnOf.lastIndexOf(field)];
+    return clamp((first + last + 1) / 2 / pitches);
+  });
+  const rowOf = Array.from({ length: moments }, (_, t) => {
+    const next = cuts.findIndex((cut) => cut > (t + 0.5) / moments);
+    return Math.max(0, (next < 0 ? cuts.length : next) - 1);
+  });
+  const sums = new Map<number, { sum: number; count: number }>();
+  const fieldOf = (t: number, p: number) => (rowOf[t] as number) * fields + (columnOf[p] as number);
+  for (let t = 0; t < moments; t++) {
+    for (let p = 0; p < pitches; p++) {
+      const own = sums.get(fieldOf(t, p)) ?? { sum: 0, count: 0 };
+      sums.set(fieldOf(t, p), { sum: own.sum + at(t, p), count: own.count + 1 });
+    }
+  }
+  const levels = [...sums].map(([field, { sum, count }]) => ({ field, level: sum / count }));
+  // Every sheet uses all weaves: they follow the order of the fields, not their loudness alone.
+  levels.sort((a, b) => a.level - b.level || a.field - b.field);
+  const highest = Math.max(1e-6, levels.at(-1)?.level ?? 0);
+  const weaveOf = new Map<number, Weave>();
+  const levelOf = new Map<number, number>();
+  levels.forEach(({ field, level }, i) => {
+    levelOf.set(field, level / highest);
+    const share = 0.6 * ((i + 0.5) / levels.length) + 0.4 * (level / highest);
+    const own = Math.min(WEAVES.length - 1, Math.floor(share * WEAVES.length));
+    weaveOf.set(field, WEAVES[own] as Weave);
+  });
+  const heard = (t: number, p: number) => levelOf.get(fieldOf(t, p)) as number;
+  const wideAt = (ofMoment: boolean, t: number, p: number) => {
+    const own = weaveOf.get(fieldOf(t, p)) as Weave;
+    const share = ofMoment ? own.moment(t) : own.pitch(p);
+    const range = (dial('taper', time(t)) / 100) * 0.9;
+    const level = ofMoment ? (loud[t] as number) : (bands[p] as number) / most;
+    // A solid field keeps a hair between its threads.
+    const step = ofMoment ? stepT : stepP;
+    const full = share * (dial('weight', time(t)) / 100) * lerp(1 - range, 1, level);
+    return Math.min(step * full, step - 0.7);
+  };
 
   /** A piece of thread. Along runs with the thread, across is its middle. */
   const piece = (ofMoment: boolean, from: number, to: number, across: number, wide: number) => {
@@ -149,45 +240,50 @@ function weave(input: ArtInput, frame: Frame, shapes: Sink): void {
 
   const run = (ofMoment: boolean, own: number) => {
     const crossings = ofMoment ? pitches : moments;
+    const step = ofMoment ? stepP : stepT;
     const across = ofMoment ? (own + 0.5) * stepT : placeP(own);
-    const wide = (ofMoment ? wideT[own] : wideP[own]) as number;
     const level = ofMoment ? (loud[own] as number) : (bands[own] as number) / most;
     const loose = fringe * lerp(0.25, 1, level) * (own % 3 === 1 ? 0.8 : 1);
-    let start = -loose;
-    let ink: InkIndex | null = null;
-    let startTime = ofMoment ? time(own) : 0;
+    /** The piece that is on the face of the cloth now. */
+    let start: number | null = null;
+    let [ink, wide, when]: [InkIndex, number, number] = [0, 0, 0];
     const add = (end: number) => {
-      const rect = piece(ofMoment, start, end, across, wide);
-      if (rect && ink !== null) shapes.of(ink).rect(startTime, ...rect);
+      const rect = start === null || wide < 0.3 ? null : piece(ofMoment, start, end, across, wide);
+      if (rect) shapes.of(ink).rect(when, ...rect);
+      start = null;
     };
     for (let k = 0; k < crossings; k++) {
       // Pitch counts from the bottom of a wide frame, so go through crossings as they lie.
       const other = ofMoment && !frame.tall ? pitches - 1 - k : k;
       const [t, p] = ofMoment ? [own, other] : [other, own];
-      const middle = ofMoment ? placeP(p) : (t + 0.5) * stepT;
-      const next = inkOf({ time: time(t), pitch: (p + 0.5) / pitches, level: at(t, p) });
-      const over = momentOver(t, p) === ofMoment;
-      ink ??= next;
-      if (over) {
-        // Pieces end where they dive, so an ink or a moment changes only in between.
-        if (next !== ink && k > 0) {
-          const edge = middle - (ofMoment ? stepP : stepT) / 2;
-          if (edge > start) {
-            add(edge);
-            start = edge;
-          }
-          ink = next;
-          startTime = time(t);
-        }
+      const [from, to] = [k * step, (k + 1) * step];
+      const nextWide = wideAt(ofMoment, t, p);
+      const next = inkOf({
+        time: time(t),
+        pitch: middleOf[columnOf[p] as number] as number,
+        level: heard(t, p),
+      });
+      if (nextWide <= 0) {
+        add(from);
         continue;
       }
-      const cut = ((ofMoment ? wideP[p] : wideT[t]) as number) / 2 + dial('gap', time(t));
-      add(middle - cut);
-      start = middle + cut;
-      ink = next;
-      startTime = time(t);
+      const cross = wideAt(!ofMoment, t, p);
+      const weave = weaveOf.get(fieldOf(t, p)) as Weave;
+      const hole = ofMoment && (weave.holes?.(t, p) ?? false);
+      const over = !hole && (cross <= 0 || weave.over(t, p) === ofMoment);
+      if (start !== null && (next !== ink || nextWide !== wide)) add(from);
+      // The threads of pitch hang out of the cloth at both ends.
+      if (start === null) {
+        start = k === 0 && !ofMoment ? -loose : from;
+        [ink, wide, when] = [next, nextWide, time(t)];
+      }
+      if (over) continue;
+      const cut = (hole ? step * 0.12 : cross / 2) + dial('gap', time(t));
+      add((from + to) / 2 - cut);
+      start = (from + to) / 2 + cut;
+      [ink, wide, when] = [next, nextWide, time(t)];
     }
-    add((ofMoment ? pitches * stepP : moments * stepT) + loose);
+    add(crossings * step + (ofMoment ? 0 : loose));
   };
   for (let p = 0; p < pitches; p++) run(false, p);
   for (let t = 0; t < moments; t++) run(true, t);
@@ -196,7 +292,8 @@ function weave(input: ArtInput, frame: Frame, shapes: Sink): void {
 /**
  * A plait on a lattice. A band runs along the diagonals and crosses another
  * wherever row and column add up to an odd number, over and under in turn. Where
- * a crossing is opened, both bands turn away from each other instead.
+ * a crossing is opened, both bands turn away from each other instead. Quiet
+ * fields of the lattice stay empty, and the band turns back along their edge.
  */
 function tieKnot(input: ArtInput, frame: Frame, shapes: Sink): void {
   const { passage, dial, ink: inkOf, reading } = input;
@@ -217,20 +314,46 @@ function tieKnot(input: ArtInput, frame: Frame, shapes: Sink): void {
     return Math.min(w, h) * 1.25 * (dial('weight', time) / 100) * lerp(1 - range, 1, heard(x, y));
   };
 
-  const inside: { i: number; j: number; level: number }[] = [];
+  // How loud each field is as a whole: its middle and the middles of its sides.
+  const fields = Array.from({ length: cells.columns * cells.rows }, (_, n) => {
+    const [i, j] = [(n % cells.columns) * 2 + 1, Math.floor(n / cells.columns) * 2 + 1];
+    const around = [
+      place(i, j),
+      place(i - 1, j),
+      place(i + 1, j),
+      place(i, j - 1),
+      place(i, j + 1),
+    ];
+    return around.reduce((sum, [x, y]) => sum + heard(x, y), 0) / around.length;
+  });
+  const loudest = Math.max(...fields);
+  /** Whether the band runs through a field. There is none outside the lattice. */
+  const filled = (column: number, row: number): boolean => {
+    if (column < 0 || row < 0 || column >= cells.columns || row >= cells.rows) return false;
+    const time = clamp(frame.time(...place(column * 2 + 1, row * 2 + 1)));
+    const least = loudest * (dial('clear', time) / 100);
+    return (fields[row * cells.columns + column] as number) >= least;
+  };
+
+  const inside: { i: number; j: number; level: number; before: boolean; after: boolean }[] = [];
   for (let j = 0; j <= rows; j++) {
     for (let i = 0; i <= columns; i++) {
-      if ((i + j) % 2) inside.push({ i, j, level: heard(...place(i, j)) });
+      if ((i + j) % 2 === 0) continue;
+      // Every crossing lies between two fields, one above the other or side by side.
+      const [column, row] = [Math.floor(i / 2), Math.floor(j / 2)];
+      const before = i % 2 ? filled(column, row - 1) : filled(column - 1, row);
+      const after = filled(column, row);
+      if (before || after) inside.push({ i, j, level: heard(...place(i, j)), before, after });
     }
   }
   const levels = inside
-    .filter(({ i, j }) => i > 0 && j > 0 && i < columns && j < rows)
+    .filter(({ before, after }) => before && after)
     .map(({ level }) => level)
     .sort((a, b) => a - b);
 
   // Small loops need fewer corners to look round.
   const bends = Math.max(5, Math.min(13, Math.round(Math.max(w, h) / 4)));
-  for (const { i, j, level } of inside) {
+  for (const { i, j, level, before, after } of inside) {
     const [x, y] = place(i, j);
     const time = clamp(frame.time(x, y));
     const ink = inkOf({ time, pitch: clamp(frame.pitch(x, y)), level });
@@ -250,22 +373,17 @@ function tieKnot(input: ArtInput, frame: Frame, shapes: Sink): void {
       }
       collector.ribbon(time, xy, widths);
     };
-    const flat = j === 0 || j === rows;
-    const upright = i === 0 || i === columns;
+    const edge = !before || !after;
     const rank = levels.indexOf(level) / Math.max(1, levels.length);
-    if (flat || upright || rank < dial('open', time) / 100) {
+    if (edge || rank < dial('open', time) / 100) {
       // Turns lie along the direction in which the sound stays the same.
       const across = Math.abs(heard(x + w, y) - heard(x - w, y));
       const down = Math.abs(heard(x, y + h) - heard(x, y - h));
-      const lying = flat || (!upright && across <= down);
+      const lying = edge ? i % 2 === 1 : across <= down;
       for (const side of [-1, 1]) {
-        if (lying) {
-          if ((j === 0 && side < 0) || (j === rows && side > 0)) continue;
-          curve(port(-1, side), port(1, side), [x, y + side * h * 0.08]);
-        } else {
-          if ((i === 0 && side < 0) || (i === columns && side > 0)) continue;
-          curve(port(side, -1), port(side, 1), [x + side * w * 0.08, y]);
-        }
+        if (edge && !(side < 0 ? before : after)) continue;
+        if (lying) curve(port(-1, side), port(1, side), [x, y + side * h * 0.08]);
+        else curve(port(side, -1), port(side, 1), [x + side * w * 0.08, y]);
       }
       continue;
     }

@@ -48,7 +48,7 @@ export const script: Family = {
       hint: 'The sheet cut into a few equal moments, one huge sign for each.',
       marks: ['mark.across', 'mark.down', 'mark.opacity'],
       start: {
-        params: { signs: 4, lines: 140, weight: 24, nib: 38, contrast: 90, slant: 0, split: 26 },
+        params: { signs: 6, lines: 150, weight: 32, nib: 38, contrast: 90, slant: 0, split: 16 },
         reading: { floor: 0.1, contrast: 1 },
       },
     },
@@ -485,7 +485,7 @@ function writePage(input: ArtInput, frame: Frame, shapes: Sink): void {
       const size = sizeAt(one.time);
       if (!one.silent) {
         const { left, right, top, bottom } = boundsOf(sign, slantOf(dial, one.time));
-        const pen = (dial('weight', one.time) / 100) * 0.68 + 0.04;
+        const pen = (dial('weight', one.time) / 100) * 0.72 + 0.045;
         const drop = one.first ? 0.35 : 0;
         // The first sign of a part is large, as far as the edges of the sheet allow.
         const above = (y / size + drop) / (pen - top);
@@ -519,7 +519,7 @@ function writeLarge(input: ArtInput, frame: Frame, shapes: Sink): void {
     const parts = one.parts.map((part, k) => (k === strongest ? 2 : part)) as Heard['parts'];
     const sign = build({ ...one, parts });
     const { left, right, top, bottom } = boundsOf(sign, slantOf(input.dial, one.time));
-    const pen = (input.dial('weight', one.time) / 100) * 0.68 + 0.04;
+    const pen = (input.dial('weight', one.time) / 100) * 0.72 + 0.045;
     // Every sign fills its own field, as a stamp or a seal does.
     const size =
       Math.min(w / (right - left + pen * 2), h / (bottom - top + pen * 2)) *

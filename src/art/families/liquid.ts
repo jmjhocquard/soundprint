@@ -1,8 +1,9 @@
 import { contours } from 'd3-contour';
 import { createRandom } from '../../audio/random.ts';
 import { type InkIndex, Lines, perInk, Shapes } from '../geometry.ts';
+import { isolines } from '../isolines.ts';
 import { type Frame, frameOf, spreadPitch, toPage } from '../local.ts';
-import { type ArtInput, type Family, lerp, reader } from '../types.ts';
+import { type ArtInput, clamp, type Family, lerp, reader } from '../types.ts';
 
 /** A drop, or the end of a run that comes down from the top edge. */
 interface Drop {
@@ -161,12 +162,20 @@ function dropsOf(input: ArtInput, frame: Frame): Drop[] {
       base * lerp(1.45, 0.2, (rank / Math.max(8, order.length)) ** 0.42) * lerp(0.7, 1, strength);
     const [x, y] = frame.place(lerp(0.07, 0.93, time), lerp(0.1, 0.9, spread(pitch)));
     const lean = (random() - 0.5) * frame.short * 0.1;
+    const own = radius * (input.dial('size', time) / 100);
+    // Ripples cover the sheet and may be cut by it. Drops stay whole, with room for their outlines.
+    const echoes = input.form === 'drops' ? Math.round(get('echoes')) * get('gap') : 0;
+    const room = input.form === 'drops' ? own + Math.min(echoes * 1.15, frame.short * 0.12) : 0;
+    const within = (at: number, most: number) =>
+      room * 2 < most ? clamp(at, room, most - room) : most / 2;
     drops.push({
-      ...{ x: frame.tall ? x + lean : x, y: frame.tall ? y : y + lean, time },
+      x: within(frame.tall ? x + lean : x, frame.width),
+      y: within(frame.tall ? y : y + lean, frame.height),
+      time,
       // Strong attacks are often equally strong. Their order still tells large from small.
       strength: 1 - rank / order.length,
       pitch: spread(pitch),
-      radius: radius * (input.dial('size', time) / 100),
+      radius: own,
       hollow: false,
     });
   });
@@ -222,18 +231,23 @@ function runsOf(input: ArtInput, frame: Frame): Drop[] {
   const [least, most] = [Math.min(...loud), Math.max(...loud)];
   const moments = passage.landmarks(count * 4);
   const spread = spreadPitch(moments);
+  // The strongest attack in a moment decides how much ink comes down there.
+  const heavy = Array.from({ length: count }, (_, i) => {
+    let hit = 0;
+    for (const { time, strength } of moments) {
+      if (Math.abs(time - (i + 0.5) / count) * count <= 0.5) hit = Math.max(hit, strength);
+    }
+    return 0.4 * (low.values[i] as number) + 0.6 * hit;
+  });
+  // Where everything is loud, the runs would fill the sheet as one slab. They share its width.
+  const even = Math.min(1, 0.68 / Math.max(1e-6, heavy.reduce((a, b) => a + b, 0) / count));
   const drops: Drop[] = [];
   for (let i = 0; i < count; i++) {
     const time = (i + 0.5) / count;
     const own = loud[i] as number;
     if (own <= 0) continue;
     const share = own * lerp(1, 0.25, (most - own) / Math.max(0.1, most - least));
-    // The strongest attack in this moment decides how much ink comes down here.
-    let hit = 0;
-    for (const { time: at, strength } of moments) {
-      if (Math.abs(at - time) * count <= 0.5) hit = Math.max(hit, strength);
-    }
-    const weight = 0.4 * (low.values[i] as number) + 0.6 * hit;
+    const weight = (heavy[i] as number) * even;
     const radius = step * lerp(0.16, 0.6, weight ** 1.5) * (dial('size', time) / 100);
     const deep = frame.height * (dial('length', time) / 100) * share * lerp(0.5, 1, weight);
     drops.push({
@@ -260,48 +274,216 @@ function runsOf(input: ArtInput, frame: Frame): Drop[] {
   return hollowed(drops, get('hollow') / 100);
 }
 
+/** How far beyond the nearest drop, in steps of `soft`, another one still counts: e^-14 is under a millionth. */
+const REACH = 14;
+/** Cells along the side of a tile that shares one list of drops. */
+const TILE = 8;
+
+/**
+ * Depth below the surface, about in units, and which drop is nearest.
+ * Distances to all drops are joined by a smooth minimum (Quilez, 2013), so the
+ * necks between them are round and lines of equal depth lie at even distances.
+ * No distance changes faster than the place does, so one look from the middle
+ * of a tile tells which drops can count anywhere in it.
+ */
+function sampleField(
+  drops: readonly Drop[],
+  { width, height }: Frame,
+  columns: number,
+  rows: number,
+  soft: number,
+  pool: boolean,
+) {
+  const depths = new Float64Array(columns * rows);
+  /** The same for the holes in the drops, which are cut out at the end. */
+  const hollows = new Float64Array(columns * rows).fill(Infinity);
+  const nearest = new Uint16Array(columns * rows);
+  const count = drops.length;
+  const xs = Float64Array.from(drops, ({ x }) => x);
+  const ys = Float64Array.from(drops, ({ y }) => y);
+  const radii = Float64Array.from(drops, ({ radius }) => radius);
+  const stems = Float64Array.from(drops, ({ stem }) => stem ?? 0);
+  const holes = Int32Array.from(drops.flatMap(({ hollow }, i) => (hollow ? [i] : [])));
+  const [across, down] = [width / columns, height / rows];
+  const half = (TILE / 2) * Math.hypot(across, down);
+  const away = new Float64Array(count);
+  const kept = new Int32Array(count);
+  const open = new Int32Array(count);
+  const distanceTo = (i: number, x: number, y: number) => {
+    const dx = x - (xs[i] as number);
+    const dy = y - (ys[i] as number);
+    const far = Math.sqrt(dx * dx + dy * dy);
+    const distance = far - (radii[i] as number);
+    const stem = stems[i] as number;
+    return stem > 0 ? Math.min(distance, (dy < 0 ? Math.abs(dx) : far) - stem) : distance;
+  };
+  const soften = soft * 0.5;
+  const sharp = -1 / soft;
+
+  for (let top = 0; top < rows; top += TILE) {
+    for (let left = 0; left < columns; left += TILE) {
+      const [mx, my] = [(left + TILE / 2) * across, (top + TILE / 2) * down];
+      let least = Infinity;
+      for (let i = 0; i < count; i++) {
+        away[i] = distanceTo(i, mx, my);
+        if ((away[i] as number) < least) least = away[i] as number;
+      }
+      let near = 0;
+      for (let i = 0; i < count; i++) {
+        if ((away[i] as number) <= least + 2 * half + REACH * soft) kept[near++] = i;
+      }
+      least = Infinity;
+      for (const i of holes) {
+        const [dx, dy] = [mx - (xs[i] as number), my - (ys[i] as number)];
+        away[i] = Math.sqrt(dx * dx + dy * dy) - (radii[i] as number) * 0.52;
+        if ((away[i] as number) < least) least = away[i] as number;
+      }
+      let rings = 0;
+      for (const i of holes) {
+        if ((away[i] as number) <= least + 2 * half + REACH * soften) open[rings++] = i;
+      }
+
+      for (let r = top; r < Math.min(rows, top + TILE); r++) {
+        const y = (r + 0.5) * down;
+        // Runs come out of a pool along the top edge.
+        const base = pool ? Math.exp((soft - y) / soft) : 0;
+        for (let c = left; c < Math.min(columns, left + TILE); c++) {
+          const x = (c + 0.5) * across;
+          let sum = base;
+          let closest = Infinity;
+          let which = 0;
+          for (let n = 0; n < near; n++) {
+            const i = kept[n] as number;
+            const distance = distanceTo(i, x, y);
+            if (distance < closest) {
+              closest = distance;
+              which = i;
+            }
+            sum += Math.exp(distance * sharp);
+          }
+          let hollow = 0;
+          for (let n = 0; n < rings; n++) {
+            const i = open[n] as number;
+            const dx = x - (xs[i] as number);
+            const dy = y - (ys[i] as number);
+            const inside = Math.sqrt(dx * dx + dy * dy) - (radii[i] as number) * 0.52;
+            hollow += Math.exp(-inside / soften);
+          }
+          depths[r * columns + c] = sum > 0 ? soft * Math.log(sum) : -closest;
+          if (rings) hollows[r * columns + c] = hollow > 0 ? -soften * Math.log(hollow) : 1e6;
+          nearest[r * columns + c] = which;
+        }
+      }
+    }
+  }
+  return { depths, hollows, nearest };
+}
+
+/** Reads a grid at twice as many places both ways, along cubic curves (Catmull and Rom, 1974). */
+function twiceAsFine(values: Float64Array, columns: number, rows: number): Float64Array {
+  const stretch = (from: Float64Array, count: number, lines: number) => {
+    // Turns the grid on its side as it goes, so two rounds do both ways.
+    const to = new Float64Array(count * 2 * lines);
+    for (let line = 0; line < lines; line++) {
+      const base = line * count;
+      const read = (i: number): number => {
+        if (i < 0) return 2 * (from[base] as number) - (from[base + 1] as number);
+        if (i < count) return from[base + i] as number;
+        return 2 * (from[base + count - 1] as number) - (from[base + count - 2] as number);
+      };
+      for (let i = 0; i < count; i++) {
+        const [a, b, c] = [read(i - 1), read(i), read(i + 1)];
+        // Weights of the curve a quarter of a step before and after place i.
+        const before = i ? read(i - 2) : 2 * a - b;
+        const after = i < count - 1 ? read(i + 2) : 2 * c - b;
+        to[i * 2 * lines + line] = (-3 * before + 29 * a + 111 * b - 9 * c) / 128;
+        to[(i * 2 + 1) * lines + line] = (-9 * a + 111 * b + 29 * c - 3 * after) / 128;
+      }
+    }
+    return to;
+  };
+  return stretch(stretch(values, columns, rows), rows, columns * 2);
+}
+
+/** The field for drawing. Where everything runs together widely it is smooth, and a coarser look will do. */
+function fieldOf(
+  drops: readonly Drop[],
+  frame: Frame,
+  columns: number,
+  rows: number,
+  soft: number,
+  pool: boolean,
+) {
+  const smooth = soft > (16 * frame.width) / columns && columns % 2 === 0 && rows % 2 === 0;
+  const [wide, high] = smooth ? [columns / 2, rows / 2] : [columns, rows];
+  const field = sampleField(drops, frame, wide, high, soft, pool);
+  const holes = drops.some(({ hollow }) => hollow);
+  const depths = smooth ? twiceAsFine(field.depths, wide, high) : field.depths;
+  if (holes) {
+    const hollows = smooth ? twiceAsFine(field.hollows, wide, high) : field.hollows;
+    for (let i = 0; i < depths.length; i++) {
+      depths[i] = Math.min(depths[i] as number, hollows[i] as number);
+    }
+  }
+  if (!smooth) return { depths, nearest: field.nearest };
+  const nearest = new Uint16Array(columns * rows);
+  for (let i = 0; i < nearest.length; i++) {
+    const [c, r] = [i % columns, Math.floor(i / columns)];
+    nearest[i] = field.nearest[(r >> 1) * wide + (c >> 1)] as number;
+  }
+  return { depths, nearest };
+}
+
+/**
+ * Closed outlines at even depths, `count` of them from `top` downwards, all in
+ * one pass. Their points are grid places, with 0 and `columns` at the edges.
+ */
+function outlinesAt(
+  depths: Float64Array,
+  columns: number,
+  rows: number,
+  top: number,
+  gap: number,
+  count: number,
+): [number, number][][][] {
+  // The outer cells are repeated on the edge itself. Around that lies a border
+  // far below everything, which closes what runs off the sheet.
+  const wide = columns + 4;
+  const high = rows + 4;
+  const padded = new Float64Array(wide * high).fill(-1e9);
+  for (let r = 1; r < high - 1; r++) {
+    const from = Math.max(0, Math.min(rows - 1, r - 2)) * columns;
+    padded.set(depths.subarray(from, from + columns), r * wide + 2);
+    padded[r * wide + 1] = depths[from] as number;
+    padded[(r + 1) * wide - 2] = depths[from + columns - 1] as number;
+  }
+  const place = (at: number, most: number) => {
+    if (at <= 2) return Math.max(0, at - 1) / 2;
+    return at < most + 1 ? at - 1.5 : Math.min(most, most - 0.5 + (at - most - 1) / 2);
+  };
+  const low = top - (count - 0.5) * gap;
+  const levels: [number, number][][][] = Array.from({ length: count }, () => []);
+  for (const { level, xy } of isolines(padded, wide, high, low, low + count * gap, count)) {
+    const ring: [number, number][] = [];
+    for (let i = 0; i < xy.length; i += 2) {
+      ring.push([place(xy[i] as number, columns), place(xy[i + 1] as number, rows)]);
+    }
+    (levels[count - 1 - level] as [number, number][][]).push(ring);
+  }
+  return levels;
+}
+
 function drawSurface(input: ArtInput, frame: Frame, drops: readonly Drop[]) {
   const { dial, form, ink: inkOf } = input;
   const get = reader(input.params);
   const cell = Math.sqrt((frame.width * frame.height) / 40_000);
-  const columns = Math.max(4, Math.ceil(frame.width / cell));
-  const rows = Math.max(4, Math.ceil(frame.height / cell));
+  // Even numbers, so that every second place is a grid as well.
+  const columns = 2 * Math.max(2, Math.ceil(frame.width / cell / 2));
+  const rows = 2 * Math.max(2, Math.ceil(frame.height / cell / 2));
   const reach = Math.sqrt(drops.reduce((sum, { radius }) => sum + radius ** 2, 0) / drops.length);
   const soft = Math.max(1, reach * (get('merge') / 100) * 0.9);
 
-  /**
-   * Depth below the surface, about in units. Distances to all drops are joined
-   * by a smooth minimum (Quilez, 2013), so the necks between them are round and
-   * lines of equal depth lie at even distances.
-   */
-  const depths = new Float64Array(columns * rows);
-  const nearest = new Uint16Array(columns * rows);
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < columns; c++) {
-      const [x, y] = [((c + 0.5) / columns) * frame.width, ((r + 0.5) / rows) * frame.height];
-      let sum = 0;
-      let holes = 0;
-      let closest = Infinity;
-      let which = 0;
-      // Runs come out of a pool along the top edge.
-      if (form === 'pour') sum = Math.exp((soft - y) / soft);
-      drops.forEach((drop, i) => {
-        const far = Math.hypot(x - drop.x, y - drop.y);
-        let distance = far - drop.radius;
-        if (drop.stem) {
-          const above = y < drop.y ? Math.abs(x - drop.x) : far;
-          distance = Math.min(distance, above - drop.stem);
-        }
-        if (distance < closest) [closest, which] = [distance, i];
-        sum += Math.exp(-distance / soft);
-        if (drop.hollow) holes += Math.exp(-(far - drop.radius * 0.52) / (soft * 0.5));
-      });
-      const depth = sum > 0 ? soft * Math.log(sum) : -closest;
-      const hole = holes > 0 ? soft * 0.5 * Math.log(holes) : -Infinity;
-      depths[r * columns + c] = Math.min(depth, -hole);
-      nearest[r * columns + c] = which;
-    }
-  }
+  const { depths, nearest } = fieldOf(drops, frame, columns, rows, soft, form === 'pour');
   const near = (x: number, y: number) => {
     const c = Math.max(0, Math.min(columns - 1, Math.floor(x)));
     const r = Math.max(0, Math.min(rows - 1, Math.floor(y)));
@@ -368,23 +550,29 @@ function drawSurface(input: ArtInput, frame: Frame, drops: readonly Drop[]) {
     const count = Math.min(80, Math.ceil(-least / gap) + 1);
     const thick = Math.min(gap * 0.85, get('weight'));
     // Bands are what lies between two depths, so each is one path with its own hole.
-    for (let i = 0; i < count; i++) {
-      const outer = trace.contour(values, -i * gap).coordinates.flat();
-      const inner = i ? trace.contour(values, thick - i * gap).coordinates.flat() : [];
-      if (!outer.length) continue;
-      const drop = near(...((outer[0] as [number, number][])[0] as [number, number]));
+    const outers = outlinesAt(depths, columns, rows, 0, gap, count);
+    const inners = outlinesAt(depths, columns, rows, thick, gap, count);
+    outers.forEach((outer, i) => {
+      if (!outer[0]) return;
+      const drop = near(...(outer[0][0] as [number, number]));
       const collector = solid.of(input.inks.turn(i));
-      for (const ring of [...outer, ...inner]) {
-        collector.add(drop.time, (ring as number[][]).slice(0, -1).flatMap(place));
+      for (const ring of i ? [...outer, ...(inners[i] ?? [])] : outer) {
+        const outline: number[] = [];
+        for (let k = 0; k + 1 < ring.length; k++) {
+          outline.push(...place(ring[k] as [number, number]));
+        }
+        collector.add(drop.time, outline);
       }
-    }
+    });
     return solid.layers({ compound: true });
   }
 
   fill(0);
   const lines = perInk(() => new Lines());
-  for (let i = 1; i <= Math.round(get('echoes')); i++) {
-    for (const ring of trace.contour(values, -i * gap).coordinates.flat() as [number, number][][]) {
+  const echoes = outlinesAt(depths, columns, rows, -gap, gap, Math.round(get('echoes')));
+  for (const [index, rings] of echoes.entries()) {
+    const i = index + 1;
+    for (const ring of rings) {
       let current: Drop | null = null;
       let collector: Lines | null = null;
       ring.forEach(([x, y], k) => {

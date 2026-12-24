@@ -1,4 +1,7 @@
+import { cutsOf, meanOf } from '../cuts.ts';
+import { FEATURES } from '../features.ts';
 import { perInk, Shapes } from '../geometry.ts';
+import { loudParts } from '../levels.ts';
 import { type Frame, frameOf, squares, toPage } from '../local.ts';
 import type { Grid } from '../passage.ts';
 import { type ArtInput, clamp, type Family, lerp, reader } from '../types.ts';
@@ -80,13 +83,13 @@ export const modules: Family = {
       },
     },
     {
-      id: 'towers',
-      name: 'Towers',
-      hint: 'One tower for each part of the music, as tall as that part is loud.',
-      marks: ['mark.size', 'mark.turn', 'mark.across', 'mark.down', 'mark.density', 'mark.opacity'],
+      id: 'stack',
+      name: 'Stack',
+      hint: 'The music piled up from the ground. Blocks end where strong moments are, are wide where it is loud and lean to the louder side.',
+      marks: ['mark.opacity', 'mark.density'],
       start: {
-        params: { across: 5, street: 14, gap: 3, height: 100 },
-        reading: { floor: 0.1, contrast: 1.2 },
+        params: { across: 11, stacks: 1, waist: 78, lean: 60, gap: 5, order: 50 },
+        reading: { floor: 0.05, contrast: 1.2 },
       },
     },
   ],
@@ -97,7 +100,7 @@ export const modules: Family = {
       min: 2,
       max: 24,
       step: 1,
-      hint: 'Grid squares or towers on the short side of the frame.',
+      hint: 'Grid squares on the short side of the frame, or blocks in a stack.',
     },
     {
       id: 'largest',
@@ -146,36 +149,45 @@ export const modules: Family = {
       step: 1,
       unit: '%',
       hint: 'Light blocks or heavy ones.',
-      forms: ['construct'],
       live: true,
     },
     {
-      id: 'height',
-      label: 'Height',
-      min: 10,
+      id: 'stacks',
+      label: 'Stacks',
+      min: 1,
+      max: 10,
+      step: 1,
+      hint: 'Stacks on an upright sheet. A wide one gets more of them.',
+      forms: ['stack'],
+    },
+    {
+      id: 'waist',
+      label: 'Waist',
+      min: 0,
+      max: 95,
+      step: 1,
+      unit: '%',
+      hint: 'How much narrower the quiet blocks are.',
+      forms: ['stack'],
+      live: true,
+    },
+    {
+      id: 'lean',
+      label: 'Lean',
+      min: 0,
       max: 100,
       step: 1,
       unit: '%',
-      hint: 'How high the loudest tower gets.',
-      forms: ['towers'],
+      hint: 'How far blocks slide to the side of the louder channel. Mono stands straight.',
+      forms: ['stack'],
       live: true,
-    },
-    {
-      id: 'street',
-      label: 'Street',
-      min: 0,
-      max: 80,
-      step: 1,
-      unit: '%',
-      hint: 'Open space between the towers.',
-      forms: ['towers'],
     },
   ],
   draw(input) {
     if (input.passage.silent) return [];
     const frame = frameOf(input.box, input.unit);
     const shapes = perInk(() => new Shapes());
-    if (input.form === 'towers') buildTowers(input, frame, shapes);
+    if (input.form === 'stack') pile(input, frame, shapes);
     else construct(input, frame, shapes);
     return toPage(shapes.layers(), input.box, input.unit);
   },
@@ -231,12 +243,15 @@ function construct(input: ArtInput, frame: Frame, shapes: Sink): void {
   const taken = new Uint8Array(columns * rows);
   const cells = columns * rows;
 
-  const put = (c: number, r: number, size: number) => {
+  let count = 0;
+
+  const put = (c: number, r: number, size: number, always = size > 1) => {
     const [x, y] = [c * width, r * height];
     const [mx, my] = [x + (size * width) / 2, y + (size * height) / 2];
     const [time, pitch] = [frame.time(mx, my), frame.pitch(mx, my)];
     const level = grid.at(time, pitch);
-    if (size === 1 && (level <= 0 || level < dial('clear', time) / 100)) return;
+    if (!always && (level <= 0 || level < dial('clear', time) / 100)) return;
+    count++;
     const blocks = SETS[register(pitch)] as readonly Block[];
     const heavy = clamp(level + dial('order', time) / 100 - 0.5);
     const block = blocks[Math.min(blocks.length - 1, Math.floor(heavy * blocks.length))] as Block;
@@ -267,90 +282,168 @@ function construct(input: ArtInput, frame: Frame, shapes: Sink): void {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < columns; c++) if (!taken[r * columns + c]) put(c, r, 1);
   }
+  const [first] = strongest;
+  if (count || !first) return;
+  // Few modules can all miss a short sound. The one where it is strongest stays.
+  const [x, y] = frame.place(first.time, first.pitch);
+  put(
+    Math.min(columns - 1, Math.floor(x / width)),
+    Math.min(rows - 1, Math.floor(y / height)),
+    1,
+    true,
+  );
 }
 
-/** Blocks for a tower. The number is their height in widths, so that none is squashed. */
-const LOW: Block = [arc(0.5, 1, 0.5, -QUARTER * 2, 0).map(([x, y]) => [x, y * 2 - 1] as Point)];
-const BRIDGE: Block = [
-  [
-    [1, 0],
-    [1, 1],
-    ...arc(0.5, 1, 0.36, 0, -QUARTER * 2).map(([x, y]) => [x, y * 2 - 1] as Point),
-    [0, 1],
-    [0, 0],
-  ],
+/** A block for a stack, in a space `w` wide and `h` high. `top` is how wide the next one is. */
+type Solid = (w: number, h: number, top: number) => Point[][];
+
+const box = (x: number, y: number, w: number, h: number): Point[] => [
+  [x, y],
+  [x + w, y],
+  [x + w, y + h],
+  [x, y + h],
 ];
-const ROOF: Block = [
-  [
-    [0.5, 0],
-    [1, 1],
-    [0, 1],
-  ],
-];
-const post = (from: number, to: number): Point[] => [
-  [from, 0],
-  [to, 0],
-  [to, 1],
-  [from, 1],
-];
-const PILLARS: Block = [post(0, 0.22), post(0.39, 0.61), post(0.78, 1)];
-const MAST: Block = [post(0.42, 0.58)];
-const TOWER: readonly (readonly [number, Block][])[] = [
-  [
-    [0.25, SQUARE],
-    [0.5, BRIDGE],
-    [0.5, SQUARE],
-    [1, ARCH],
-    [1, SQUARE],
-  ],
-  [
-    [0.5, PILLARS],
-    [0.5, LOW],
-    [1, PIE],
-    [1, LEAF],
-    [1, DISC],
-  ],
-  [
-    [0.5, MAST],
-    [0.5, bars(3)],
-    [0.5, ROOF],
-    [1, bars(4)],
-    [1, TRIANGLE],
-  ],
+const slab: Solid = (w, h) => [box(0, 0, w, h)];
+const arch: Solid = (w, h) => {
+  const r = Math.min(w * 0.3, h * 0.72);
+  return [[[w, h], ...arc(w / 2, h, r, 0, -QUARTER * 2), [0, h], [0, 0], [w, 0]]];
+};
+const dome: Solid = (w, h) => {
+  const r = Math.min(w / 2, h);
+  return [
+    [...arc(r, r, r, QUARTER * 2, QUARTER * 3), ...arc(w - r, r, r, -QUARTER, 0), [w, h], [0, h]],
+  ];
+};
+const flip = (solid: Solid): Solid => {
+  return (w, h, top) => solid(w, h, top).map((ring) => ring.map(([x, y]) => [x, h - y] as Point));
+};
+/** As many balls as fit side by side, or on top of each other in a narrow block. */
+const balls: Solid = (w, h) => {
+  const [long, size] = [Math.max(w, h), Math.min(w, h)];
+  const count = Math.max(1, Math.floor(long / size + 0.02));
+  const step = count > 1 ? (long - size) / (count - 1) : 0;
+  return Array.from({ length: count }, (_, i) => {
+    const at = count > 1 ? size / 2 + i * step : long / 2;
+    const [x, y] = w >= h ? [at, h / 2] : [w / 2, at];
+    return arc(x, y, size / 2, 0, QUARTER * 4).slice(0, -1);
+  });
+};
+/** Drawn in at the sides by two half circles. */
+const spool: Solid = (w, h) => {
+  const r = Math.min(h / 2, w * 0.42);
+  const lip = h / 2 - r;
+  return [
+    [
+      ...([
+        [0, 0],
+        [w, 0],
+      ] as Point[]),
+      ...arc(w, lip + r, r, -QUARTER, -QUARTER * 3),
+      ...([
+        [w, h],
+        [0, h],
+      ] as Point[]),
+      ...arc(0, lip + r, r, QUARTER, -QUARTER),
+    ],
+  ];
+};
+const taper: Solid = (w, h, top) => {
+  const t = Math.min(w, top) * 0.5;
+  return [
+    [
+      [w / 2 - t, 0],
+      [w / 2 + t, 0],
+      [w, h],
+      [0, h],
+    ],
+  ];
+};
+const plates: Solid = (w, h) => {
+  const count = Math.max(2, Math.round(h / 13));
+  const thick = h / (count * 2 - 1);
+  return Array.from({ length: count }, (_, i) => box(0, i * 2 * thick, w, thick));
+};
+const flutes: Solid = (w, h) => {
+  const count = Math.max(2, Math.round(w / 17));
+  const thick = w / (count * 2 - 1);
+  return Array.from({ length: count }, (_, i) => box(i * 2 * thick, 0, thick, h));
+};
+const steps: Solid = (w, h) =>
+  [0.34, 0.67, 1].map((share, i) => box((w * (1 - share)) / 2, (i * h) / 3, w * share, h / 3));
+
+/** From light to heavy, for each register, as with the blocks on the grid. */
+const SOLIDS: readonly (readonly Solid[])[] = [
+  [spool, flip(dome), dome, arch, slab],
+  [balls, spool, flip(dome), balls, dome],
+  [plates, flutes, taper, plates, steps],
 ];
 
-function buildTowers(input: ArtInput, frame: Frame, shapes: Sink): void {
+function pile(input: ArtInput, frame: Frame, shapes: Sink): void {
   const { passage, dial, ink: inkOf, reading } = input;
   const get = reader(input.params);
-  const columns = squares(frame, Math.round(get('across'))).columns;
-  const pitchOf = frame.width / columns;
-  const width = pitchOf * (1 - get('street') / 100);
-  const grid = passage.grid(columns, 24, reading, 0, 0.02);
-  const loud = passage.loudness(columns);
-  const [least, most] = [Math.min(...loud), Math.max(...loud)];
-  const upright = (turn: number, height: number) => (height === 1 ? turn : 0);
-  for (let c = 0; c < columns; c++) {
-    const time = (c + 0.5) / columns;
-    const own = loud[c] as number;
-    // Steady music still gets a skyline, though a lower one than music that rises and falls.
-    const share = own * lerp(1, 0.4, (most - own) / Math.max(0.12, most - least));
-    const top = share * (dial('height', time) / 100) * frame.height;
-    const x = (c + 0.5) * pitchOf - width / 2;
-    let y = 0;
-    for (let index = 0; index < 400; index++) {
-      const pitch = clamp((y + width / 4) / Math.max(1, top));
-      const level = grid.at(time, pitch);
-      const blocks = TOWER[register(pitch)] as readonly [number, Block][];
-      const [tall, block] = blocks[
-        Math.min(blocks.length - 1, Math.floor(level * blocks.length))
-      ] as [number, Block];
-      const height = tall * width;
-      if (y + height > top) break;
-      set(shapes.of(inkOf({ time, pitch, level })), time, block, {
-        ...{ x, y: frame.height - y - height, width, height },
-        ...{ gap: dial('gap', time), turn: upright((index + c) % 4, tall) },
-      });
-      y += height;
-    }
+  const stacks = Math.max(1, Math.round((get('stacks') * frame.width) / frame.height / 0.75));
+  const count = Math.round(get('across')) * stacks;
+  const cuts = cutsOf(passage, count);
+  const parts = 512;
+  const loud = loudParts(passage, parts, reading);
+  const bright = FEATURES.brightness.read(passage);
+  const balance = passage.track(passage.map.balance, parts, 0.01);
+  const widest = balance.reduce((most, value) => Math.max(most, Math.abs(value)), 0.2);
+  const at = (track: Float32Array) => (time: number) =>
+    track[Math.min(parts - 1, Math.floor(time * parts))] as number;
+
+  const blocks = cuts.slice(1).map((to, i) => {
+    const from = cuts[i] as number;
+    const time = (from + to) / 2;
+    return {
+      time,
+      // Long parts are tall, though not so tall that nothing else has room.
+      tall: (to - from) ** 0.8,
+      level: meanOf(at(loud), from, to),
+      pitch: meanOf(bright, from, to),
+      side: meanOf(at(balance), from, to) / widest,
+    };
+  });
+  const slot = frame.width / stacks;
+  const room = slot * (stacks > 1 ? 0.84 : 0.8);
+  const per = Math.ceil(blocks.length / stacks);
+  for (let s = 0; s < stacks; s++) {
+    const own = blocks.slice(s * per, (s + 1) * per);
+    const total = own.reduce((sum, { tall }) => sum + tall, 0);
+    const levels = own.reduce((sum, { level }) => sum + level, 0) / Math.max(1, own.length);
+    // Side by side, the louder stack is the taller one.
+    const high = frame.height * (stacks > 1 ? lerp(0.62, 1, levels) : 1);
+    const wide = own.map(
+      ({ level, time }) => room * lerp(1 - dial('waist', time) / 100, 1, level) * 0.98,
+    );
+    let floor = frame.height;
+    let last: Solid | null = null;
+    let middle = (s + 0.5) * slot;
+    own.forEach(({ time, pitch, level, tall, side }, i) => {
+      const [w, h] = [wide[i] as number, (tall / total) * high];
+      const [gap, top] = [dial('gap', time), wide[i + 1] ?? (wide[i] as number) * 0.4];
+      // It may slide, but never so far that it would fall off the one below.
+      const below = wide[i - 1] ?? w;
+      const shift = side * (dial('lean', time) / 100) * Math.max(w, below) * 0.42;
+      const free = (slot - w) / 2;
+      middle = (s + 0.5) * slot + clamp(shift, -free, free);
+      const set = SOLIDS[register(pitch)] as readonly Solid[];
+      const heavy = clamp(level + dial('order', time) / 100 - 0.5);
+      let pick = Math.min(set.length - 1, Math.floor(heavy * set.length));
+      if (set[pick] === last) pick = (pick + 1) % set.length;
+      const solid = set[pick] as Solid;
+      last = solid;
+      const [left, up] = [middle - w / 2, floor - h];
+      floor = up;
+      const inner = h - gap;
+      if (inner < 1.5 || w < 1.5) return;
+      const collector = shapes.of(inkOf({ time, pitch, level }));
+      for (const ring of solid(w, inner, top)) {
+        collector.add(
+          time,
+          ring.flatMap(([x, y]) => [left + x, up + y + gap]),
+        );
+      }
+    });
   }
 }

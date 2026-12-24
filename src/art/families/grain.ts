@@ -1,78 +1,40 @@
 import { createRandom } from '../../audio/random.ts';
-import { figuresOf } from '../figures.ts';
+import { apart, meanOf } from '../cuts.ts';
+import { between, FEATURES } from '../features.ts';
 import { Dots, perInk } from '../geometry.ts';
-import { type Frame, frameOf, toPage } from '../local.ts';
-import { Passage } from '../passage.ts';
+import { loudParts } from '../levels.ts';
+import { type Frame, frameOf, spreadPitch, toPage } from '../local.ts';
+import { smooth } from '../passage.ts';
 import { type ArtInput, clamp, ease, type Family, lerp, reader } from '../types.ts';
 
 /** Thousands of single grains. No line, no edge, only how close they lie. */
 export const grain: Family = {
   id: 'grain',
   name: 'Grain',
-  hint: 'Loose grains that gather into figures: thrown by attacks, or shaken into place by notes.',
+  hint: 'Loose grains that gather into figures: thrown by attacks, or lying in the shade of a planet.',
   forms: [
-    {
-      id: 'plate',
-      name: 'Plate',
-      hint: 'Sand on a plate that rings with the strongest notes of each part. It rests where the plate is still.',
-      marks: ['mark.size', 'mark.density', 'mark.opacity'],
-      start: {
-        params: { pieces: 1, notes: 2, fineness: 60, spacing: 3.8, size: 140, spread: 44 },
-        reading: { floor: 0.1, contrast: 1 },
-      },
-    },
     {
       id: 'planets',
       name: 'Planets',
-      hint: 'Every strong moment is a ball of dust, as large as it is strong, in light from one side.',
+      hint: 'A planet larger than the sheet, with the music as its bands from pole to pole. The strongest moments are its moons.',
       marks: ['mark.size', 'mark.density', 'mark.opacity'],
       start: {
-        params: { figures: 4, spacing: 4, size: 165, spread: 40, light: 48 },
+        params: { figures: 7, spacing: 4, size: 160, spread: 30, light: 48 },
         reading: { floor: 0.1, contrast: 1 },
       },
     },
     {
       id: 'spray',
       name: 'Spray',
-      hint: 'Each attack throws a handful of grains, further and thicker the stronger it is.',
+      hint: 'Each attack flicks a handful of grains across the sheet, further the stronger it is. High ones fly on in time, low ones back.',
       marks: ['mark.size', 'mark.density', 'mark.opacity'],
       start: {
-        params: { figures: 12, spacing: 5, size: 120, spread: 24, throw: 85 },
+        params: { figures: 16, spacing: 5, size: 120, spread: 16, throw: 88 },
         reading: { floor: 0.1, contrast: 1 },
       },
     },
   ],
   params: [
-    {
-      id: 'pieces',
-      label: 'Plates',
-      min: 1,
-      max: 30,
-      step: 1,
-      hint: 'Equal parts of the music, one plate each.',
-      forms: ['plate'],
-      vary: 0,
-    },
-    {
-      id: 'notes',
-      label: 'Notes',
-      min: 1,
-      max: 6,
-      step: 1,
-      hint: 'How many of the strongest notes ring together.',
-      forms: ['plate'],
-    },
-    {
-      id: 'fineness',
-      label: 'Fineness',
-      min: 0,
-      max: 100,
-      step: 1,
-      unit: '%',
-      hint: 'Large simple figures or small intricate ones, like a higher or lower octave.',
-      forms: ['plate'],
-      vary: 0.2,
-    },
     {
       id: 'figures',
       label: 'Figures',
@@ -80,7 +42,6 @@ export const grain: Family = {
       max: 80,
       step: 1,
       hint: 'How many of the strongest moments become one.',
-      forms: ['planets', 'spray'],
     },
     {
       id: 'spacing',
@@ -94,7 +55,7 @@ export const grain: Family = {
     {
       id: 'size',
       label: 'Size',
-      min: 30,
+      min: 60,
       max: 220,
       step: 1,
       unit: '%',
@@ -139,7 +100,7 @@ export const grain: Family = {
     if (input.passage.silent) return [];
     const frame = frameOf(input.box, input.unit);
     const dots = perInk(() => new Dots());
-    const draw = { plate: drawPlates, planets: drawPlanets, spray: drawSpray }[input.form];
+    const draw = { planets: drawPlanets, spray: drawSpray }[input.form];
     draw?.(input, frame, dots);
     return toPage(dots.layers(), input.box, input.unit);
   },
@@ -167,236 +128,204 @@ function sow(
   const rows = Math.ceil(area.height / spacing) + 1;
   // The last grain in each cell, and for each grain the one before it in its cell.
   const last = new Int32Array(columns * rows).fill(-1);
-  const before: number[] = [];
-  const xs: number[] = [];
-  const ys: number[] = [];
   const tries = Math.round(((area.width * area.height) / spacing ** 2) * 4);
-  for (let i = 0; i < tries; i++) {
-    const [x, y] = [random() * area.width, random() * area.height];
-    const dark = tone(area.x + x, area.y + y);
-    // Light tones need few throws, because hardly any would find room.
-    if (dark < 0.004 || random() > dark * 3) continue;
-    const room = Math.min(spacing * 9, spacing / Math.sqrt(dark));
-    const [c, r] = [Math.floor(x / spacing), Math.floor(y / spacing)];
-    const reach = Math.ceil(room / spacing);
-    let free = true;
-    for (let gy = Math.max(0, r - reach); gy <= Math.min(rows - 1, r + reach) && free; gy++) {
-      for (let gx = Math.max(0, c - reach); gx <= Math.min(columns - 1, c + reach) && free; gx++) {
-        let k = last[gy * columns + gx] as number;
-        while (k >= 0) {
-          const [dx, dy] = [(xs[k] as number) - x, (ys[k] as number) - y];
-          if (dx * dx + dy * dy < room * room) free = false;
-          k = before[k] as number;
+  const before = new Int32Array(tries);
+  const xs = new Float64Array(tries);
+  const ys = new Float64Array(tries);
+  let count = 0;
+  const hasRoom = (x: number, y: number, room: number): boolean => {
+    const [c0, c1] = [Math.floor((x - room) / spacing), Math.floor((x + room) / spacing)];
+    const [r0, r1] = [Math.floor((y - room) / spacing), Math.floor((y + room) / spacing)];
+    const [left, right] = [Math.max(0, c0), Math.min(columns - 1, c1)];
+    const limit = room * room;
+    for (let r = Math.max(0, r0); r <= Math.min(rows - 1, r1); r++) {
+      for (let k = r * columns + left; k <= r * columns + right; k++) {
+        for (let i = last[k] as number; i >= 0; i = before[i] as number) {
+          const dx = (xs[i] as number) - x;
+          const dy = (ys[i] as number) - y;
+          if (dx * dx + dy * dy < limit) return false;
         }
       }
     }
-    if (!free) continue;
-    before.push(last[r * columns + c] as number);
-    last[r * columns + c] = xs.length;
-    xs.push(x);
-    ys.push(y);
+    return true;
+  };
+  for (let i = 0; i < tries; i++) {
+    const x = random() * area.width;
+    const y = random() * area.height;
+    const dark = tone(area.x + x, area.y + y);
+    // Light tones need few throws, because hardly any would find room.
+    if (dark < 0.004 || random() > dark * 3) continue;
+    if (!hasRoom(x, y, Math.min(spacing * 9, spacing / Math.sqrt(dark)))) continue;
+    const cell = Math.floor(y / spacing) * columns + Math.floor(x / spacing);
+    before[count] = last[cell] as number;
+    last[cell] = count;
+    xs[count] = x;
+    ys[count] = y;
+    count++;
     keep(area.x + x, area.y + y, dark);
   }
 }
 
-/** Ways a plate can ring, lowest first. The pitch of each goes with n x n + m x m (Chladni, 1787). */
-const MODES = Array.from({ length: 9 }, (_, n) =>
-  Array.from({ length: n + 1 }, (_, m) => [n + 1, m]),
-)
-  .flat()
-  .filter(([n, m]) => n !== m && (n as number) + (m as number) > 1)
-  .sort(([a = 0, b = 0], [c = 0, d = 0]) => a * a + b * b - c * c - d * d || a - c) as [
-  number,
-  number,
-][];
-
-function drawPlates(input: ArtInput, frame: Frame, dots: Sink): void {
-  const { passage, dial, ink: inkOf } = input;
-  const get = reader(input.params);
-  const random = createRandom(input.seed ^ 0x5a9d);
-  const count = Math.round(get('pieces'));
-  let columns = 1;
-  let best = 0;
-  for (let c = 1; c <= count; c++) {
-    const size = Math.min(frame.width / c, frame.height / Math.ceil(count / c));
-    if (size > best) [best, columns] = [size, c];
-  }
-  const rows = Math.ceil(count / columns);
-  const gutter = count > 1 ? Math.min(frame.short * 0.045, best * 0.14) : 0;
-  const width = (frame.width - gutter * (columns - 1)) / columns;
-  const height = (frame.height - gutter * (rows - 1)) / rows;
-  const spacing = closest(frame, get('spacing'));
-  const { from, to } = passage.range;
-
-  for (let n = 0; n < count; n++) {
-    const part = new Passage(passage.map, {
-      from: from + ((to - from) * n) / count,
-      to: from + ((to - from) * (n + 1)) / count,
-    });
-    const time = (n + 0.5) / count;
-    const chroma = new Float32Array(12);
-    const own = new Float32Array(passage.map.rmsEnvelope.length);
-    for (let k = 0; k < 12; k++) {
-      own.forEach((_, i) => {
-        own[i] = passage.map.chroma[i * 12 + k] as number;
-      });
-      chroma[k] = part.track(own, 1)[0] as number;
-    }
-    const notes = [...chroma.keys()]
-      .sort((a, b) => (chroma[b] as number) - (chroma[a] as number) || a - b)
-      .slice(0, Math.round(get('notes')))
-      .filter((k) => (chroma[k] as number) > 0);
-    if (!notes.length) continue;
-    const loudest = chroma[notes[0] as number] as number;
-    // Bright sounds ring in a higher octave than dull ones, so equal notes still differ.
-    const bright = ((part.track(passage.map.centroid, 1)[0] as number) - 0.5) * 0.8;
-    const octave = Math.round(clamp(get('fineness') / 100 + bright) * (MODES.length - 12));
-    const waves = notes.map((k) => {
-      const [a, b] = MODES[octave + k] as [number, number];
-      // More waves along the long side, so that the figure is not stretched.
-      const [wide, tall] = [width / Math.min(width, height), height / Math.min(width, height)];
-      return {
-        a: [Math.round(a * wide), Math.round(b * tall)] as const,
-        b: [Math.round(b * wide), Math.round(a * tall)] as const,
-        // Which of the two still figures of a pair shows up depends on the note.
-        sign: k % 2 ? 1 : -1,
-        // The strongest note draws the figure and the others bend it.
-        share: ((chroma[k] as number) / loudest) ** 3,
-      };
-    });
-    const total = waves.reduce((sum, { share }) => sum + share, 0);
-    const area = {
-      x: (n % columns) * (width + gutter),
-      y: Math.floor(n / columns) * (height + gutter),
-      ...{ width, height },
-    };
-    // Measured once on a fine grid, because every throw asks for it.
-    const [across, down] = [Math.ceil(width / 3) + 1, Math.ceil(height / 3) + 1];
-    const still = new Float32Array(across * down);
-    for (const { a, b, sign, share } of waves) {
-      const wave = (count: number, turns: number) =>
-        Float64Array.from({ length: count }, (_, i) =>
-          Math.cos((turns * Math.PI * i) / (count - 1)),
-        );
-      const [ax, ay] = [wave(across, a[0]), wave(down, a[1])];
-      const [bx, by] = [wave(across, b[0]), wave(down, b[1])];
-      for (let r = 0; r < down; r++) {
-        for (let c = 0; c < across; c++) {
-          (still[r * across + c] as number) +=
-            (share / total) *
-            ((ax[c] as number) * (ay[r] as number) + sign * (bx[c] as number) * (by[r] as number));
-        }
-      }
-    }
-    const move = (x: number, y: number) => {
-      const [u, v] = [((x - area.x) / width) * (across - 1), ((y - area.y) / height) * (down - 1)];
-      const [c, r] = [Math.min(across - 2, Math.floor(u)), Math.min(down - 2, Math.floor(v))];
-      const at = (dc: number, dr: number) => still[(r + dr) * across + c + dc] as number;
-      return Math.abs(
-        lerp(lerp(at(0, 0), at(1, 0), u - c), lerp(at(0, 1), at(1, 1), u - c), v - r),
-      );
-    };
-    const stray = 0.02 + (dial('spread', time) / 100) ** 1.5 * 0.55;
-    const size = spacing * 0.36 * (dial('size', time) / 100);
-    const level = clamp(
-      (part.loudness(1)[0] as number) * (chroma[notes[0] as number] as number) * 6,
-    );
-    const register = notes.map((k) => k / 11);
-    sow(
-      random,
-      area,
-      spacing,
-      (x, y) => Math.exp(-((move(x, y) / stray) ** 2)),
-      (x, y, dark) => {
-        const radius = Math.min(
-          spacing * 0.75,
-          size * lerp(0.55, 1.05, dark) * lerp(0.75, 1.25, random()),
-        );
-        const which = Math.floor(random() * register.length);
-        const pitch = register[which] as number;
-        dots
-          .of(inkOf({ time: timeIn(n, count, (y - area.y) / height), pitch, level: level * dark }))
-          .add(
-            timeIn(n, count, (y - area.y) / height),
-            clamp(x, radius, frame.width - radius),
-            clamp(y, radius, frame.height - radius),
-            radius,
-          );
-      },
-    );
-  }
-}
-
-const timeIn = (piece: number, count: number, share: number) => clamp((piece + share) / count);
-
+/**
+ * One planet far too large for the sheet, cut off by it on two sides, and its
+ * moons in the space that is left. Its bands are the music from pole to pole.
+ */
 function drawPlanets(input: ArtInput, frame: Frame, dots: Sink): void {
-  const { passage, dial, ink: inkOf } = input;
+  const { passage, dial, ink: inkOf, reading } = input;
   const get = reader(input.params);
   const random = createRandom(input.seed ^ 0x2b8f);
   const spacing = closest(frame, get('spacing'));
+  // Smoothed a little, for bands that can be told apart from far away.
+  const loud = between(smooth(loudParts(passage, 256, reading), 256, 1, 2));
+  const bright = FEATURES.brightness.read(passage);
+  const half = (from: number, read: (time: number) => number) => meanOf(read, from, from + 0.5);
+  // It lies where the music is louder: in the first half of the sheet or the second.
+  const late = half(0.5, loud) >= half(0, loud);
+  const high = half(0.5, bright) >= half(0, bright);
   const light = (get('light') * Math.PI) / 180;
-  const sun = [-Math.sin(light) * 0.95, -Math.cos(light) * 0.95, 0.31] as const;
-  const balls = figuresOf(passage, frame, get('figures'), 0.96);
-  for (const ball of balls) {
-    const { time, pitch, strength, radius } = ball;
-    const stray = (dial('spread', time) / 100) * 0.5;
-    const size = spacing * 0.34 * (dial('size', time) / 100);
-    const reach = radius * (1 + stray);
+  const radius = Math.min(frame.short * 0.74, frame.long * 0.52);
+  const along = late ? 0.76 : 0.24;
+  const aside = high ? 0.8 : 0.2;
+  const [cx, cy] = frame.tall
+    ? [aside * frame.width, along * frame.height]
+    : [along * frame.width, (high ? 0.86 : 0.14) * frame.height];
+  // From the lower right corner only the lit side would show, so there the light comes from below.
+  const below = cx > frame.width / 2 && cy > frame.height / 2;
+  const sun = [-Math.sin(light) * 0.93, Math.cos(light) * (below ? 0.93 : -0.93), 0.36] as const;
+  // The poles lean with the light, so that the bands never lie level.
+  const tilt = 0.42 * (high ? 1 : -1);
+  const axis = [Math.sin(tilt) * 0.96, -Math.cos(tilt) * 0.96, 0.28] as const;
+
+  interface Body {
+    x: number;
+    y: number;
+    radius: number;
+    time?: number;
+    pitch: number;
+    strength: number;
+  }
+  const bodies: Body[] = [{ x: cx, y: cy, radius, pitch: 0.5, strength: 1 }];
+  // Moons lie on one orbit, in the order in which they sound.
+  const moments = apart(passage, Math.round(get('figures')));
+  const spread = spreadPitch(moments);
+  const spots: [number, number, number][] = [];
+  for (let i = 0; i < 720; i++) {
+    const angle = (i / 720) * Math.PI * 2;
+    for (const orbit of [1.22, 1.36, 1.52]) {
+      const [x, y] = [cx + Math.cos(angle) * radius * orbit, cy + Math.sin(angle) * radius * orbit];
+      const room = Math.min(x, y, frame.width - x, frame.height - y);
+      if (room > frame.short * 0.03) spots.push([x, y, orbit]);
+    }
+  }
+  for (const { time, pitch, strength } of moments) {
+    const rank = bodies.length - 1;
+    const size = frame.short * lerp(0.115, 0.014, (rank / Math.max(4, moments.length)) ** 0.5);
+    const own = size * lerp(0.7, 1, strength);
+    // The free place nearest to where the moment sounds.
+    let best: [number, number] | undefined;
+    let least = Infinity;
+    for (const [x, y] of spots) {
+      const room = Math.min(x, y, frame.width - x, frame.height - y);
+      if (room < own * 1.15) continue;
+      const far =
+        Math.abs(frame.time(x, y) - time) + 0.6 * Math.abs(frame.pitch(x, y) - spread(pitch));
+      if (far >= least) continue;
+      const clear = bodies.every(
+        (body) => Math.hypot(body.x - x, body.y - y) > body.radius + own * 1.7,
+      );
+      if (clear) [best, least] = [[x, y], far];
+    }
+    if (!best) continue;
+    bodies.push({ x: best[0], y: best[1], radius: own, time, pitch: spread(pitch), strength });
+  }
+
+  for (const body of bodies) {
+    const { strength } = body;
+    const planet = body.time === undefined;
+    /** Where a place on the planet lies between its poles, which is a moment of the music. */
+    const momentAt = (dx: number, dy: number, dz: number) =>
+      body.time ??
+      clamp(Math.acos(clamp(dx * axis[0] + dy * axis[1] + dz * axis[2], -1, 1)) / Math.PI);
+    const middle = body.time ?? 0.5;
+    const stray = (dial('spread', middle) / 100) * (planet ? 0.22 : 0.5);
+    const reach = body.radius * (1 + stray);
     const area = {
-      x: Math.max(0, ball.x - reach),
-      y: Math.max(0, ball.y - reach),
-      width: Math.min(frame.width, ball.x + reach) - Math.max(0, ball.x - reach),
-      height: Math.min(frame.height, ball.y + reach) - Math.max(0, ball.y - reach),
+      x: Math.max(0, body.x - reach),
+      y: Math.max(0, body.y - reach),
+      width: Math.min(frame.width, body.x + reach) - Math.max(0, body.x - reach),
+      height: Math.min(frame.height, body.y + reach) - Math.max(0, body.y - reach),
     };
     const tone = (x: number, y: number) => {
-      const [dx, dy] = [(x - ball.x) / radius, (y - ball.y) / radius];
-      const far = Math.hypot(dx, dy);
+      const dx = (x - body.x) / body.radius;
+      const dy = (y - body.y) / body.radius;
+      const far = Math.sqrt(dx * dx + dy * dy);
       if (far >= 1) {
         // Dust that has left the ball, on the side away from the light.
         if (stray === 0 || far > 1 + stray) return 0;
-        const away = -(dx * sun[0] + dy * sun[1]) / far / 0.95;
-        return 0.3 * (1 - (far - 1) / stray) ** 3 * ease((away + 0.2) / 1.2);
+        const away = -(dx * sun[0] + dy * sun[1]) / far / 0.93;
+        return 0.24 * (1 - (far - 1) / stray) ** 3 * ease((away + 0.2) / 1.2);
       }
       const dz = Math.sqrt(1 - far * far);
       const shine = Math.max(0, dx * sun[0] + dy * sun[1] + dz * sun[2]);
-      return clamp(1.04 - shine * 1.12) ** 1.7;
+      // A thin rim keeps the outline where the light is strongest.
+      const rim = 0.2 * ease((far - 0.93) / 0.07);
+      const shade = clamp(clamp(1.04 - shine * 1.1) ** 1.6 + rim);
+      if (!planet) return shade;
+      const level = loud(momentAt(dx, dy, dz));
+      return clamp(shade ** 1.25 * lerp(0.85, 1.5, level) + 0.3 * level ** 3 * (1 - shade));
     };
     sow(random, area, spacing, tone, (x, y, dark) => {
+      const dx = (x - body.x) / body.radius;
+      const dy = (y - body.y) / body.radius;
+      const time = momentAt(dx, dy, Math.sqrt(Math.max(0, 1 - dx * dx - dy * dy)));
+      const size = spacing * 0.34 * (dial('size', time) / 100);
       const r = Math.min(spacing * 0.8, size * lerp(0.6, 1.15, dark) * lerp(0.8, 1.2, random()));
-      dots
-        .of(inkOf({ time, pitch, level: clamp(strength * 0.35 + dark * 0.65) }))
-        .add(time, clamp(x, r, frame.width - r), clamp(y, r, frame.height - r), r);
+      // The planet is cut by the sheet, so grains that would stick out are left away.
+      if (x < r || y < r || x > frame.width - r || y > frame.height - r) return;
+      const pitch = planet ? bright(time) : body.pitch;
+      const level = planet ? loud(time) : clamp(strength * 0.35 + dark * 0.65);
+      dots.of(inkOf({ time, pitch, level })).add(time, x, y, r);
     });
   }
 }
 
+/**
+ * Grains flicked across the sheet from one side, where time runs. The
+ * strongest attacks reach the other side. High ones fly on, low ones back.
+ */
 function drawSpray(input: ArtInput, frame: Frame, dots: Sink): void {
   const { passage, dial, ink: inkOf } = input;
   const get = reader(input.params);
   const random = createRandom(input.seed ^ 0x71c3);
   const spacing = closest(frame, get('spacing'));
-  const moments = figuresOf(passage, frame, get('figures'), 1, 0.35);
-  const mass = (frame.width * frame.height) / spacing ** 2 / 1.6;
+  const moments = apart(passage, Math.round(get('figures')));
+  const spread = spreadPitch(moments);
+  const mass = (frame.width * frame.height) / spacing ** 2 / 1.9;
   const total = moments.reduce((sum, { strength }) => sum + strength ** 2, 0);
-  for (const { x: cx, y: cy, time, pitch, strength } of moments) {
-    const reach = frame.short * (dial('throw', time) / 100) * lerp(0.35, 1.1, strength ** 1.5);
-    // The pitch of an attack decides which way it throws.
-    const aim = pitch * Math.PI * 2 + (time < 0.5 ? 0.6 : 3.4);
-    const open = lerp(0.1, Math.PI, (dial('spread', time) / 100) ** 1.2);
+  moments.forEach(({ time, pitch, strength }, rank) => {
+    const tone = spread(pitch);
+    // Equal attacks still take turns in reaching far.
+    const force = strength * lerp(1, 0.42, (rank / Math.max(4, moments.length)) ** 0.7);
+    const reach = frame.short * (dial('throw', time) / 100) * 1.12 * lerp(0.2, 1, force ** 1.3);
+    const aim = (0.5 - tone) * 1.5;
+    const open = lerp(0.03, 1.1, (dial('spread', time) / 100) ** 1.2);
     const size = spacing * 0.42 * (dial('size', time) / 100);
-    const count = Math.round((mass * strength ** 2) / total);
+    const count = Math.round((mass * strength ** 2 * (0.45 + 0.55 * force)) / total);
+    const from = frame.long * lerp(0.05, 0.95, time);
     for (let i = 0; i < count; i++) {
-      // Two draws added together lie mostly in the middle of the cone.
+      // Two draws added together lie mostly in the middle of the throw.
       const angle = aim + (random() + random() - 1) * open;
-      const far = random() ** 1.9;
-      const x = cx + Math.cos(angle) * far * reach;
-      const y = cy + Math.sin(angle) * far * reach;
+      const far = random() ** 1.6;
+      const across = frame.short * 0.03 + Math.cos(angle) * far * reach;
+      const along = from - Math.sin(angle) * far * reach;
+      const [x, y] = frame.tall ? [across, along] : [along, frame.height - across];
       const lot = random();
       // Mostly dust, a few splashes, heavy near the hand and light far out.
       const r =
         size * (0.35 + 0.9 * lot ** 3 + (lot > 0.991 ? 3.2 * strength : 0)) * lerp(1.3, 0.6, far);
       if (x < r || y < r || x > frame.width - r || y > frame.height - r) continue;
-      dots.of(inkOf({ time, pitch, level: clamp(strength * (1 - far * 0.8)) })).add(time, x, y, r);
+      const level = clamp(strength * (1 - far * 0.8));
+      dots.of(inkOf({ time, pitch: tone, level })).add(time, x, y, r);
     }
-  }
+  });
 }

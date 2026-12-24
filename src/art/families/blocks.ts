@@ -17,9 +17,10 @@ interface Part {
 
 /**
  * Cuts the passage where it changes most, then the pieces, and so on (binary
- * segmentation). Begins with one tree, or with several for equal parts.
+ * segmentation). Begins with one tree, or with several for equal parts. The
+ * first cut keeps `margin`, a share of its tree, away from both ends.
  */
-function sectionTree(passage: Passage, areas: number, trees: number) {
+function sectionTree(passage: Passage, areas: number, trees: number, margin: number) {
   const grid = passage.grid(STEPS, KINDS, { floor: 0, contrast: 1 });
   const sums = new Float64Array((STEPS + 1) * KINDS);
   for (let i = 0; i < STEPS; i++) {
@@ -31,9 +32,9 @@ function sectionTree(passage: Passage, areas: number, trees: number) {
   const mean = (a: number, b: number, k: number) =>
     ((sums[b * KINDS + k] as number) - (sums[a * KINDS + k] as number)) / (b - a);
   const shortest = Math.max(4, Math.floor(STEPS / (areas * 5)));
-  const look = (from: number, to: number): Part => {
+  const look = (from: number, to: number, margin = shortest): Part => {
     let [cut, change] = [-1, 0];
-    for (let c = from + shortest; c <= to - shortest; c++) {
+    for (let c = from + margin; c <= to - margin; c++) {
       let gap = 0;
       for (let k = 0; k < KINDS; k++) gap += (mean(from, c, k) - mean(c, to, k)) ** 2;
       const gain = (gap * (c - from) * (to - c)) / (to - from);
@@ -46,7 +47,11 @@ function sectionTree(passage: Passage, areas: number, trees: number) {
     right?: Node;
   }
   const roots: Node[] = Array.from({ length: trees }, (_, i) =>
-    look(Math.round((i / trees) * STEPS), Math.round(((i + 1) / trees) * STEPS)),
+    look(
+      Math.round((i / trees) * STEPS),
+      Math.round(((i + 1) / trees) * STEPS),
+      Math.max(shortest, Math.floor((STEPS / trees) * margin)),
+    ),
   );
   const leaves = [...roots];
   while (leaves.length < areas) {
@@ -61,7 +66,13 @@ function sectionTree(passage: Passage, areas: number, trees: number) {
     node.right = look(node.cut, node.to);
     leaves.splice(most, 1, node.left, node.right);
   }
-  return { roots, leaves };
+  /** How far apart the registers are on both sides of a cut, 0 to 1. */
+  const differ = ({ from, to, cut }: Part) => {
+    let sum = 0;
+    for (let k = 0; k < KINDS; k++) sum += (mean(from, cut, k) - mean(cut, to, k)) ** 2;
+    return Math.sqrt(sum / KINDS);
+  };
+  return { roots, leaves, differ };
 }
 
 /** A plan of the piece: areas as large as their part is long. */
@@ -81,18 +92,18 @@ export const blocks: Family = {
       },
     },
     {
-      id: 'disc',
-      name: 'Disc',
-      hint: 'The same plan, cut from a disc.',
+      id: 'halves',
+      name: 'Halves',
+      hint: 'A disc cut where the middle of the music changes most. The more the halves differ, the further they slide apart.',
       marks: ['mark.opacity'],
       start: {
-        params: { areas: 22, tilt: 24, gap: 5, solid: 40, bare: 20, stripes: 12, fill: 50 },
+        params: { areas: 20, tilt: 24, gap: 5, solid: 46, bare: 8, stripes: 12, fill: 50 },
         reading: { floor: 0, contrast: 1 },
       },
     },
   ],
   params: [
-    { id: 'areas', label: 'Areas', min: 2, max: 160, step: 1, hint: 'How often the music is cut.' },
+    { id: 'areas', label: 'Areas', min: 4, max: 160, step: 1, hint: 'How often the music is cut.' },
     {
       id: 'tilt',
       label: 'Tilt',
@@ -126,7 +137,7 @@ export const blocks: Family = {
       id: 'bare',
       label: 'Bare',
       min: 0,
-      max: 100,
+      max: 70,
       step: 1,
       unit: '%',
       hint: 'How many of the quietest parts stay paper.',
@@ -158,8 +169,13 @@ export const blocks: Family = {
     const get = reader(input.params);
     // A long frame has room for several discs, one after the other.
     const [long, short] = [Math.max(box.width, box.height), Math.min(box.width, box.height)];
-    const discs = form === 'disc' ? Math.max(1, Math.floor(long / short + 0.15)) : 0;
-    const { roots, leaves } = sectionTree(passage, Math.round(get('areas')), Math.max(1, discs));
+    const discs = form === 'halves' ? Math.max(1, Math.floor(long / short + 0.15)) : 0;
+    const { roots, leaves, differ } = sectionTree(
+      passage,
+      Math.round(get('areas')),
+      Math.max(1, discs),
+      discs ? 0.25 : 0,
+    );
     const loud = loudParts(passage, STEPS, reading);
     const tone = passage.track(passage.map.centroid, STEPS);
     const mean = (track: Float32Array, { from, to }: Part) => {
@@ -173,25 +189,15 @@ export const blocks: Family = {
       [-Math.sin(angle), Math.cos(angle)],
     ];
 
-    const wholeOf = (tree: number): Outline => {
-      const { x, y, width, height } = box;
-      if (!discs) return [x, y, x + width, y, x + width, y + height, x, y + height];
-      const along = ((tree + 0.5) / discs) * long;
-      const [cx, cy] = width > height ? [x + along, y + height / 2] : [x + width / 2, y + along];
-      return Array.from({ length: 180 }, (_, i) => (i / 180) * Math.PI * 2).flatMap((a) => [
-        cx + (Math.cos(a) * short) / 2,
-        cy + (Math.sin(a) * short) / 2,
-      ]);
-    };
-
     /** Cuts straight across the longer way, so that both sides get their share of the area. */
-    const split = (shape: Outline, share: number) => {
+    const split = (shape: Outline, share: number, axis?: number) => {
       const spans = axes.map(([nx, ny]) => {
         const [a, b] = extent(shape, nx, ny);
         return { nx, ny, a, b };
       });
       const [one, two] = spans as [(typeof spans)[0], (typeof spans)[0]];
-      const { nx, ny, a, b } = one.b - one.a >= (two.b - two.a) * 1.0001 ? one : two;
+      const longer = one.b - one.a >= (two.b - two.a) * 1.0001 ? 0 : 1;
+      const { nx, ny, a, b } = (axis ?? longer) === 0 ? one : two;
       const area = areaOf(shape);
       let [low, high] = [a, b];
       for (let i = 0; i < 40; i++) {
@@ -212,8 +218,37 @@ export const blocks: Family = {
       place(node.left, a);
       place(node.right, b);
     };
+    const { x, y, width, height } = box;
     roots.forEach((root, tree) => {
-      place(root, wholeOf(tree));
+      if (!discs) {
+        place(root, [x, y, x + width, y, x + width, y + height, x, y + height]);
+        return;
+      }
+      // One disc in its part of the frame, at first with a radius of one.
+      const ring = Array.from({ length: 180 }, (_, i) => (i / 180) * Math.PI * 2);
+      let halves: Outline[] = [ring.flatMap((a) => [Math.cos(a), Math.sin(a)])];
+      if (root.left && root.right) {
+        // The cut runs along the longer side, where there is room to slide.
+        const axis = height >= width ? 0 : 1;
+        const [nx, ny] = axes[axis] as [number, number];
+        const share = (root.cut - root.from) / (root.to - root.from);
+        const slide = 0.3 + 2.4 * Math.min(0.5, differ(root));
+        halves = split(halves[0] as Outline, share, axis).map((half, i) =>
+          half.map((v, p) => v + (p % 2 ? nx : -ny) * slide * (i ? 0.5 : -0.5)),
+        );
+      }
+      const all = halves.flat();
+      const [left, right] = extent(all, 1, 0);
+      const [top, bottom] = extent(all, 0, 1);
+      const [w, h] = width > height ? [width / discs, height] : [width, height / discs];
+      const r = Math.min(w / (right - left), h / (bottom - top));
+      const cx = x + (width > height ? (tree + 0.5) * w : w / 2) - (r * (left + right)) / 2;
+      const cy = y + (width > height ? h / 2 : (tree + 0.5) * h) - (r * (top + bottom)) / 2;
+      const laid = halves.map((half) => half.map((v, p) => v * r + (p % 2 ? cy : cx)));
+      if (root.left && root.right) {
+        place(root.left, laid[0] as Outline);
+        place(root.right, laid[1] as Outline);
+      } else place(root, laid[0] as Outline);
     });
 
     const levels = leaves.map((leaf) => mean(loud, leaf));

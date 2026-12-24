@@ -44,7 +44,7 @@ export const ribbon: Family = {
       id: 'weight',
       label: 'Weight',
       min: 10,
-      max: 130,
+      max: 108,
       step: 1,
       unit: '%',
       hint: 'Widest ribbon, as a share of its lane.',
@@ -73,7 +73,7 @@ export const ribbon: Family = {
       id: 'clear',
       label: 'Paper at crossings',
       min: 0,
-      max: 8,
+      max: 18,
       step: 0.1,
       hint: 'Paper left where one ribbon passes under another.',
       vary: 0.05,
@@ -98,7 +98,13 @@ export const ribbon: Family = {
     const across = down ? box.width : box.height;
     const bands = Math.round(get('bands'));
     const stripes = Math.round(get('stripes'));
-    const stages = Math.round(get('stages'));
+    // A crossing much shorter than its lane is wide would run into the next one.
+    const room = form === 'braid' ? (length / across) * bands * 2.4 : Infinity;
+    // Past the knee the slider goes on more slowly, so that it is never dead before its end.
+    const knee = Math.max(Math.min(11, room), room * 0.65);
+    const asked = get('stages');
+    const eased = asked <= knee ? asked : knee + ((asked - knee) / (48 - knee)) * (room - knee);
+    const stages = Math.max(3, Math.round(form === 'braid' && room < 48 ? eased : asked));
     const samples = Math.max(stages * 24, Math.round(clamp(length / across, 1, 3) * 420));
     const glide = form === 'braid' ? get('glide') / 100 : 1;
 

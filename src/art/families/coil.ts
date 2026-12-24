@@ -1,23 +1,23 @@
-import { Dots, Lines, perInk, Shapes } from '../geometry.ts';
+import { Dots, type Layer, Lines, perInk, Shapes } from '../geometry.ts';
 import { loudParts } from '../levels.ts';
-import { type Family, reader } from '../types.ts';
+import { type ArtInput, type Family, reader } from '../types.ts';
 
 const TAU = Math.PI * 2;
 
-/** Time wound up in separate marks. */
+/** Time folded up in separate marks. */
 export const coil: Family = {
   id: 'coil',
   name: 'Coil',
-  hint: 'Time wound inwards as separate marks. Each is a moment, as large as it is loud.',
+  hint: 'Time folded up to fill the sheet. Each mark is a moment, as large as it is loud.',
   forms: [
     {
       id: 'beads',
       name: 'Beads',
-      hint: 'A string of touching beads. Moments that hold without a new attack stay open.',
+      hint: 'Beads pushed together on one long string, large where it is loud. Where little changes they are hollow.',
       marks: ['mark.size', 'mark.density', 'mark.opacity'],
       start: {
-        params: { marks: 300, least: 6, fill: 92, hole: 14, turn: 0, size: 100, open: 45 },
-        reading: { floor: 0, contrast: 2.2 },
+        params: { lanes: 5, least: 8, fill: 96, open: 45 },
+        reading: { floor: 0, contrast: 1.8 },
       },
     },
     {
@@ -32,7 +32,24 @@ export const coil: Family = {
     },
   ],
   params: [
-    { id: 'marks', label: 'Moments', min: 60, max: 1200, step: 1, hint: 'How many marks.' },
+    {
+      id: 'marks',
+      label: 'Moments',
+      min: 60,
+      max: 1200,
+      step: 1,
+      hint: 'How many marks.',
+      forms: ['maze'],
+    },
+    {
+      id: 'lanes',
+      label: 'Lanes',
+      min: 3,
+      max: 16,
+      step: 1,
+      hint: 'How often the string crosses the sheet. Few lanes make large beads.',
+      forms: ['beads'],
+    },
     {
       id: 'turns',
       label: 'Turns',
@@ -55,7 +72,7 @@ export const coil: Family = {
     {
       id: 'fill',
       label: 'Fill',
-      min: 20,
+      min: 65,
       max: 100,
       step: 1,
       unit: '%',
@@ -67,7 +84,7 @@ export const coil: Family = {
       id: 'gap',
       label: 'Paper',
       min: 0,
-      max: 80,
+      max: 60,
       step: 1,
       unit: '%',
       hint: 'Paper left between one mark and the next.',
@@ -81,47 +98,17 @@ export const coil: Family = {
       max: 100,
       step: 1,
       unit: '%',
-      hint: 'How many of the moments with the least change are drawn as rings.',
+      hint: 'How many beads are hollow, from the moments with the least change up.',
       forms: ['beads'],
       vary: 0.2,
-    },
-    {
-      id: 'hole',
-      label: 'Centre',
-      min: 0,
-      max: 70,
-      step: 1,
-      unit: '%',
-      hint: 'Open space in the middle.',
-      forms: ['beads'],
-    },
-    {
-      id: 'turn',
-      label: 'Rotation',
-      min: -180,
-      max: 180,
-      step: 1,
-      unit: '°',
-      hint: 'Where time starts.',
-      vary: 0.5,
-      forms: ['beads'],
-    },
-    {
-      id: 'size',
-      label: 'Size',
-      min: 40,
-      max: 100,
-      step: 1,
-      unit: '%',
-      hint: 'Size of the whole coil.',
-      vary: 0.05,
-      forms: ['beads'],
     },
   ],
   draw(input) {
     const { passage, box, form, ink: inkOf, dial, reading, unit } = input;
     if (passage.silent) return [];
     const get = reader(input.params);
+    if (form === 'beads') return string(input);
+
     const count = Math.round(get('marks'));
     const loud = loudParts(passage, count, reading);
     const tone = passage.track(passage.map.centroid, count);
@@ -129,67 +116,6 @@ export const coil: Family = {
     const sizeOf = (i: number) => least + (1 - least) * (loud[i] as number);
     const inkAt = (i: number) =>
       inkOf({ time: (i + 0.5) / count, pitch: tone[i] as number, level: loud[i] as number });
-
-    if (form === 'beads') {
-      // A long frame has room for several coils, one after the other.
-      const [long, short] = [Math.max(box.width, box.height), Math.min(box.width, box.height)];
-      const coils = Math.max(1, Math.floor(long / short + 0.15));
-      const outer = (short / 2) * (get('size') / 100);
-      const hole = outer * (get('hole') / 100);
-      const start = -Math.PI / 2 + (get('turn') / 180) * Math.PI;
-      const coilOf = (i: number) => Math.floor((i * coils) / count);
-      const sums = new Float64Array(coils);
-      for (let i = 0; i < count; i++) (sums[coilOf(i)] as number) += sizeOf(i);
-      const most = Math.max(...sums);
-      // Beads touch, so their widths add up to the length of the spiral. That
-      // length is the area of the disc over the distance between its turns.
-      let lane = Math.sqrt((Math.PI * (outer ** 2 - hole ** 2)) / most);
-      const first = () => outer - lane / 2;
-      for (let pass = 0; pass < 4; pass++) {
-        const area = first() ** 2 - (hole + lane / 2) ** 2;
-        lane = Math.sqrt((Math.PI * Math.max(outer ** 2 * 0.05, area)) / most);
-      }
-      const flux = passage.track(passage.map.flux, count);
-      const order = Float32Array.from(flux).sort();
-      const limit = order[Math.min(count - 1, Math.floor((get('open') / 100) * count))] as number;
-      const dots = perInk(() => new Dots());
-      const rings = perInk(() => new Lines());
-      let angle = start;
-      let r = first();
-      let before = 0;
-      for (let i = 0; i < count; i++) {
-        const time = (i + 0.5) / count;
-        const own = coilOf(i);
-        const along = ((own + 0.5) / coils) * long;
-        const [cx, cy] =
-          box.width > box.height
-            ? [box.x + along, box.y + box.height / 2]
-            : [box.x + box.width / 2, box.y + along];
-        const begins = i === 0 || coilOf(i - 1) !== own;
-        if (begins) [angle, r] = [start, first()];
-        const wide = sizeOf(i) * lane;
-        const walk = begins ? 0 : (before + wide) / 2;
-        angle += walk / Math.max(r, lane / 2);
-        r -= (lane * (walk / Math.max(r, lane / 2))) / TAU;
-        before = wide;
-        const radius = (wide / 2) * (dial('fill', time) / 100);
-        const [x, y] = [
-          cx + Math.max(0, r) * Math.cos(angle),
-          cy + Math.max(0, r) * Math.sin(angle),
-        ];
-        const line = Math.min(radius * 0.5, Math.max(0.7 * unit, radius * 0.16));
-        if (get('open') >= 100 || (flux[i] as number) < limit) {
-          const ring = rings.of(inkAt(i)).begin(line, time);
-          const corners = 20;
-          for (let c = 0; c < corners; c++) {
-            const a = (c / corners) * TAU;
-            const at = (radius - line / 2) / Math.cos(Math.PI / corners) ** 0.5;
-            ring.to(x + at * Math.cos(a), y + at * Math.sin(a));
-          }
-        } else dots.of(inkAt(i)).add(time, x, y, radius);
-      }
-      return [...rings.layers({ smooth: true, closed: true }), ...dots.layers()];
-    }
 
     const turns = Math.round(get('turns'));
     const lane = Math.min(box.width, box.height) / (turns * 2);
@@ -276,3 +202,116 @@ export const coil: Family = {
     return shapes.layers();
   },
 };
+
+/** A bead: how large it is beside its lane, and where it hangs. */
+interface Bead {
+  size: number;
+  x: number;
+  y: number;
+}
+
+/**
+ * Beads pushed together on a string that swings from side to side. A quiet
+ * stretch is a run of small beads and takes little string, so the number of
+ * beads is chosen to fill the sheet.
+ */
+function string({ passage, box, params, ink: inkOf, dial, reading, unit }: ArtInput): Layer[] {
+  const get = reader(params);
+  const rows = Math.max(
+    1,
+    Math.round((box.height / Math.sqrt(box.width * box.height)) * get('lanes')),
+  );
+  const lane = Math.min(box.height / rows, box.width / 2);
+  const top = (box.height - lane * rows) / 2 + lane / 2;
+  const straight = box.width - 2 * lane;
+  const bend = (Math.PI * lane) / 2;
+  const total = rows * straight + (rows - 1) * bend + lane;
+  /** The string starts and ends half a lane from the side. */
+  const at = (s: number): [number, number] => {
+    const from = s - lane / 2;
+    const row = Math.max(0, Math.min(rows - 1, Math.floor(from / (straight + bend))));
+    const rest = from - row * (straight + bend);
+    const way = row % 2 ? -1 : 1;
+    const y = top + row * lane;
+    const mirrored = (x: number) => box.x + (way > 0 ? x : box.width - x);
+    if (rest <= straight || row === rows - 1) return [mirrored(lane + rest), box.y + y];
+    const turn = (rest - straight) / (lane / 2);
+    return [
+      mirrored(lane + straight + (Math.sin(turn) * lane) / 2),
+      box.y + y + ((1 - Math.cos(turn)) * lane) / 2,
+    ];
+  };
+
+  const least = get('least') / 100;
+  const fine = lane / 60;
+  /** Hangs `count` beads, each as near to the last ones as they allow. */
+  const hang = (count: number): { beads: Bead[]; end: number; loud: Float32Array } => {
+    const loud = loudParts(passage, count, reading);
+    const beads: Bead[] = [];
+    let s = 0;
+    for (let i = 0; i < count; i++) {
+      const size = least + (1 - least) * (loud[i] as number);
+      const radius = (size * lane) / 2;
+      if (i === 0) s = radius;
+      else s += Math.max(fine, ((beads[i - 1] as Bead).size * lane) / 2 + radius - 4 * fine);
+      let [x, y] = at(s);
+      for (let near = i - 1; near >= 0; near--) {
+        const other = beads[near] as Bead;
+        const apart = (other.size * lane) / 2 + radius;
+        while (Math.hypot(other.x - x, other.y - y) < apart * (1 - 1e-6) && s < total * 2) {
+          s += Math.max(fine / 8, (apart - Math.hypot(other.x - x, other.y - y)) / 2);
+          [x, y] = at(s);
+        }
+        // Further back, no bead of this lane or the one above can touch.
+        if (i - near > 3 && Math.hypot(other.x - x, other.y - y) > lane * 1.5) break;
+      }
+      beads.push({ size, x, y });
+      if (s > total * 1.02) return { beads, end: Infinity, loud };
+      if (i === count - 1) return { beads, end: s + radius, loud };
+    }
+    return { beads, end: 0, loud };
+  };
+  // As many beads as the string holds.
+  let [low, high] = [1, 1600];
+  while (high - low > Math.max(1, low * 0.012)) {
+    const middle = Math.floor((low + high) / 2);
+    if (hang(middle).end <= total) low = middle;
+    else high = middle;
+  }
+  const { beads, loud } = hang(low);
+  const count = beads.length;
+
+  const tone = passage.track(passage.map.centroid, count);
+  const flux = passage.track(passage.map.flux, count);
+  const open = get('open') / 100;
+  // From the bead with the least change to the one with the most.
+  const rank = new Float32Array(count);
+  [...flux.keys()]
+    .sort((a, b) => (flux[a] as number) - (flux[b] as number) || a - b)
+    .forEach((bead, place) => {
+      rank[bead] = (place + 0.5) / count;
+    });
+  const dots = perInk(() => new Dots());
+  const rings = perInk(() => new Lines());
+  beads.forEach(({ size, x, y }, i) => {
+    const time = (i + 0.5) / count;
+    const ink = inkOf({ time, pitch: tone[i] as number, level: loud[i] as number });
+    const radius = ((size * lane) / 2) * (dial('fill', time) / 100);
+    const still = 1 - (rank[i] as number) / Math.max(1e-6, open);
+    // The hole grows with stillness. In the smallest beads there is no room for one.
+    const line = radius * (1 - (0.3 + 0.56 * still));
+    if (still <= 0 || line < 0.5 * unit) {
+      dots.of(ink).add(time, x, y, radius);
+      return;
+    }
+    const ring = rings.of(ink).begin(line, time);
+    const corners = 24;
+    // The curve runs through the middles of the sides, so its corners lie a little outside.
+    const reach = (radius - line / 2) / Math.cos(Math.PI / corners) ** 0.5;
+    for (let c = 0; c < corners; c++) {
+      const a = (c / corners) * TAU;
+      ring.to(x + reach * Math.cos(a), y + reach * Math.sin(a));
+    }
+  });
+  return [...rings.layers({ smooth: true, closed: true }), ...dots.layers()];
+}
