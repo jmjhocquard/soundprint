@@ -3,8 +3,11 @@ import { choose, expect, poster, test } from './app.ts';
 
 test('has no accessibility violations axe can find', async ({ app }) => {
   const scan = async () => {
-    // Colours are only final once the error has finished fading in.
-    await app.evaluate(() => Promise.all(document.getAnimations().map((item) => item.finished)));
+    // Colours are only final once nothing is fading. Awaiting `finished` would throw whenever a
+    // transition is cancelled part-way, so wait until none is running.
+    const running = () =>
+      document.getAnimations().filter((item) => item.playState === 'running').length;
+    await expect.poll(() => app.evaluate(running)).toBe(0);
     return (await new AxeBuilder({ page: app }).analyze()).violations;
   };
   expect(await scan()).toEqual([]);

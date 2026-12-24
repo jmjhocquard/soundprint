@@ -173,6 +173,8 @@ test('keeps a title the person typed when the sound changes', async ({ app }) =>
 });
 
 test('sends nothing over the network when a file is read', async ({ app }) => {
+  // The poster can appear before the page has fetched its last font.
+  await app.waitForLoadState('networkidle');
   const requests: string[] = [];
   app.on('request', (request) => {
     if (!request.url().startsWith('blob:')) requests.push(request.url());
