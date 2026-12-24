@@ -46,7 +46,7 @@ const DOTS = [0, 1, 2, 3].flatMap((row) =>
   })),
 );
 
-const GLYPHS: Record<FamilyId, React.ReactNode> = {
+const GLYPHS: Partial<Record<FamilyId, React.ReactNode>> = {
   strata: (
     <path d="M2 7h5c2 0 2-4 4-4s2 4 4 4h7M2 12h3c2 0 2-4 4-4s2 4 5 4h8M2 17h7c2 0 2-5 4-5s2 5 4 5h5M2 22h20" />
   ),

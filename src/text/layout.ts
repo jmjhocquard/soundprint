@@ -108,7 +108,7 @@ export function layOutText(request: TextRequest, faces: Typefaces): TextBlock {
     return { size, width: 0, height: 0, depth: 0, lines: [], overflows: false, missing: '', box };
   }
   if (request.sizing.mode === 'fit' && !request.curve) {
-    return fitted(setter, text, box, request.sizing.lines);
+    return fitted(setter, text, box, request.sizing);
   }
   return flowed(setter, text, request, box);
 }
@@ -139,7 +139,7 @@ function fitted(
   setter: Setter,
   text: string,
   box: { width: number; height: number },
-  most: number,
+  { lines: most, exact }: { lines: number; exact?: boolean | undefined },
 ): TextBlock {
   const { cap, style } = setter;
   const typed = text
@@ -174,7 +174,8 @@ function fitted(
     const broken = whole.flatMap(breakWord);
     for (const [attempt, words] of [whole, broken].entries()) {
       if (attempt === 1 && words.length === whole.length) break;
-      for (let count = 1; count <= Math.min(Math.max(1, most), words.length); count++) {
+      const last = Math.min(Math.max(1, most), words.length);
+      for (let count = exact ? last : 1; count <= last; count++) {
         // Another line has to be worth it, and a broken word even more so.
         consider(balance(words, count, measure), attempt === 1 ? 1.35 : 1.04);
       }

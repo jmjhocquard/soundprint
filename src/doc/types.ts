@@ -188,8 +188,8 @@ export type Sizing =
   | { mode: 'width'; even?: boolean | undefined; lines?: number | undefined }
   /** Wraps in the box and stays inside it. */
   | { mode: 'box'; down: 'start' | 'centre' | 'end'; overflow: 'show' | 'cut' }
-  /** As large as fits, on at most so many lines. */
-  | { mode: 'fit'; lines: number };
+  /** As large as fits, on at most so many lines, or on just as many. */
+  | { mode: 'fit'; lines: number; exact?: boolean | undefined };
 
 export type Curve =
   /** Around the ellipse of the box. `at` is where the middle of the text is, in degrees from the top. */
@@ -278,6 +278,8 @@ export interface LayoutChoice {
   id: string;
   /** Size of the title, as a share of the largest that fits. */
   title: number;
+  /** Type size of the small lines, as a share of the page's short side. */
+  caption: number;
 }
 
 export interface Doc {
