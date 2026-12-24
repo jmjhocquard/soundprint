@@ -48,6 +48,8 @@ export interface TextBlock {
   /** Words were left out, or reach outside the box. */
   overflows: boolean;
   missing: string;
+  /** The first line runs from right to left. */
+  rtl: boolean;
   curve?: Curve | undefined;
   /** The box the lines were placed in. */
   box: { width: number; height: number };
@@ -105,7 +107,8 @@ export function layOutText(request: TextRequest, faces: Typefaces): TextBlock {
   const box = { width: request.width, height: request.height };
   if (setter.cuts.length === 0 || !text.trim()) {
     const { size } = request.style;
-    return { size, width: 0, height: 0, depth: 0, lines: [], overflows: false, missing: '', box };
+    const nothing = { width: 0, height: 0, depth: 0, lines: [], overflows: false, missing: '' };
+    return { ...nothing, size, rtl: false, box };
   }
   if (request.sizing.mode === 'fit' && !request.curve) {
     return fitted(setter, text, box, request.sizing);
@@ -202,6 +205,7 @@ function fitted(
     depth: depth * size,
     overflows: false,
     missing: missingIn(setter, lines),
+    rtl: setter.line(lines[0] ?? '').rtl,
     box,
   };
 }
@@ -340,6 +344,7 @@ function flowed(
       setter,
       lines.flatMap(({ text: line }) => line.split('\t')),
     ),
+    rtl: setter.line(lines[0]?.text ?? '').rtl,
     curve,
     box: sizing.mode === 'natural' && !curve ? { width: natural * size, height } : box,
   };

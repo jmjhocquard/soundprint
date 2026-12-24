@@ -24,6 +24,10 @@ A document is plain JSON with a `version`. It holds the page, a palette, guides,
 
 An ink mixes with whatever is below it. Whether it would vanish is judged against the page's paper colour, as in 1.x, and an artwork object can switch overprint off. Guides, handles and selection are not in it, so they cannot be exported.
 
+`evaluate` (`src/scene/evaluate.ts`) never waits and draws no artwork itself. It returns the scene, every object as the layout and its own text leave it, the artwork that still has to be drawn, and notices: words that overflow, characters or fonts that are missing, objects wholly off the sheet. Artwork that is not ready is stood in for by what the object showed last, stretched into its frame.
+
+The inks of an artwork are clipped to its frame one by one. Clipping them as a group would isolate them from the paper they mix with. For the same reason an artwork's own opacity goes to each ink, and a blend mode chosen for the artwork replaces what its inks would do by themselves.
+
 Artwork is generated in a worker, always at the origin of its own frame, and cached by what it depends on: the shape of the frame counted in line units, never position. Moving, turning or scaling an object together with its line unit changes its matrix and generates nothing. Changing the frame alone generates again at the same line weight.
 
 ## Changing the page
@@ -55,6 +59,10 @@ Title, artist, note and every measured figure are text objects of their own. A f
 
 These placements are worked out when the document is evaluated and are not stored. The document only says which layout it uses and which objects follow it. A longer title, a font that arrives late or a new page therefore never leaves a stale position behind, and Reflow of an automatic object has nothing to drift. An object leaves automatic layout as soon as its placement is edited by hand: the placement it had at that moment is written into the document, and the edit applies to it. It can be put back.
 
+An object placed by hand still counts when the layout works out the others, although it does not follow. Otherwise the artwork would jump into the room of the title at the first touch. Deleting or hiding an object does give its room away.
+
+A text that decides its own size grows away from the edge its lines start at, in its own directions, so a turned caption does not wander when its words change.
+
 A title taken out of a layout keeps the box it filled and its number of lines. A fitted box holds everything that is printed, accents and tails included. Any other text box runs from the capitals of the first line to the last baseline, so that boxes line up with what is seen, and tails hang out below.
 
 ## Old links
@@ -63,8 +71,10 @@ A 1.x link is read by the 1.x reader and turned into a document with the same pi
 
 "The same picture" is defined by `tests/fixtures/sheets-1.1.jsonl`: the artwork frame and the bounds of every word and rectangle, recorded from the 1.1.0 code for 759 sheets (23 presets, 11 page shapes, 3 sets of words). Bytes cannot be compared, because artwork is now generated at the origin and placed by a matrix. The converter (`src/doc/classic.ts`) is compared with these records in 1.x sheet units (`tests/classic.test.ts`), with HarfBuzz reading the very font files 1.1.0 shipped. There is no step in between with the old typesetter: with the same files, a difference can only come from the engine or from the arrangement, and the bounds of each word tell the two apart.
 
+The comparison goes through `evaluate` and reads the scene, so it covers what is drawn and not only what the layout intended. It is made twice for each sheet: as converted, and again after every object was taken out of the layout and the document was saved and read back.
+
 All 759 agree within the rounding of 1.1 itself: outlines to a hundredth of a unit, records to a tenth. Titles in Gloock need another hundredth of an em, because the old typesetter kerned a few pairs that HarfBuzz and browsers do not. 1.1 never joined letters such as f and i, so converted links turn ligatures off.
 
 This was measured with the font files of 1.1. It has to be repeated with the files of the 2.0 library.
 
-The records say nothing about the artwork inside its frame. That needs a test of its own: every family and form, generated in the 1.1.0 frame and at the origin, has to give the same points once moved and scaled. Line widths need a tolerance of their own: they are rounded to a quarter of a unit when drawn, and that unit is no longer the same size as in 1.x on pages that are not square.
+The records say nothing about the artwork inside its frame. That needs a test of its own: every family and form, generated in the 1.1.0 frame and at the origin, has to give the same points once moved and scaled (`tests/artwork-origin.test.ts`). Eddies also reads its noise at the place its frame had, so converted artwork carries that place as `offset`: it follows the layout, and becomes fixed when the artwork is moved by hand. Line widths need a tolerance of their own: they are rounded to a quarter of a unit when drawn, and that unit is no longer the same size as in 1.x on pages that are not square.

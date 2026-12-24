@@ -154,8 +154,11 @@ export interface ArtObject extends Base {
   slip?: number | undefined;
   /** Parameters that variations leave alone. */
   held?: readonly string[] | undefined;
-  /** See `ArtInput.offset`. */
-  offset?: { x: number; y: number } | undefined;
+  /**
+   * See `ArtInput.offset`. `place` is wherever the layout puts it, as in 1.x.
+   * It becomes numbers when the artwork is taken out of the layout.
+   */
+  offset?: 'place' | { x: number; y: number } | undefined;
 }
 
 export type TextCase = 'typed' | 'upper' | 'lower' | 'title';

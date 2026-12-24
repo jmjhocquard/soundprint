@@ -86,6 +86,7 @@ export function fromClassic(settings: Settings, sound: Doc['sound'] = null): Doc
       seed: settings.seed,
       line: short / 1000,
       overprint: settings.overprint,
+      offset: 'place',
     },
   ];
   if (settings.template === 'label') {

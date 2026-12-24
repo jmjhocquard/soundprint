@@ -14,8 +14,6 @@ export interface Patch {
   sizing?: Sizing;
   fill?: Paint;
   hidden?: boolean;
-  /** The text as it was measured, so that it need not be set twice. */
-  block?: TextBlock;
 }
 
 export type Arranged = ReadonlyMap<string, Patch>;
@@ -190,7 +188,6 @@ export class Desk {
       sizing: { mode: 'fit', lines: block.lines.length, exact: true },
       style: { ...change.style, size: block.size },
       ...(change.fill && { fill: change.fill }),
-      block,
     });
   }
 
@@ -234,7 +231,6 @@ export class Desk {
       style: { size: this.size, leading },
       ...(text !== undefined && { text }),
       ...(change.fill && { fill: change.fill }),
-      block,
     });
   }
 
