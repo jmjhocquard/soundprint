@@ -1,6 +1,6 @@
 # 2. Engines and libraries
 
-Status: accepted for 2.0, except the font container, which is proposed until the font catalogue has a total size.
+Status: accepted for 2.0.
 
 Measured on 2026-12-24 with small prototypes. Sizes are minified and gzipped, in units of 1024 bytes.
 
@@ -52,6 +52,10 @@ A hostile test file passed through DOMPurify 3.5.2 with its SVG profile ran no s
 
 ## Font files
 
-Library fonts are made at build time from the original releases, because the Fontsource files have lost most typographic features. Fonts with a Reserved Font Name are renamed or shipped unmodified.
+Every font is shipped as its foundry published it, whole, only packed as **WOFF2**.
 
-Proposed container: **WOFF2**. HarfBuzz reads neither WOFF format, so this needs a decoder of 124K (woff2-encoder 2.0.0, MIT), fetched once. In return each font is 11K to 219K smaller than gzipped TTF, which pays off after three to five families, and preset pictures alone open more than that. The decoder is needed for imported fonts in any case. The loader looks at the first bytes of a file and accepts TTF, OTF, WOFF and WOFF2, so this choice can be reversed. What settles it is the total size of the catalogue: a GitHub Pages site may be 1 GB at most, and 1 GB is also the recommended limit for its repository.
+- 106 of the 318 candidate families reserve their name. The OFL FAQ (2.2) does not count plain WOFF2 packing as a modification, but it does count subsetting (2.6). Whole files therefore keep their names, and nobody's font has to be renamed.
+- The Fontsource files have lost most typographic features. The originals have them all.
+- The candidates are 265 MB before packing. A GitHub Pages site may be 1 GB. The heaviest files (large CJK sets, colour experiments) are left out of the build by a limit for each family, and a family keeps at most the styles that posters need.
+- HarfBuzz reads neither WOFF format, so WOFF2 needs a decoder of 124K (woff2-encoder 2.0.0, MIT), fetched once. In return each font is 11K to 219K smaller than gzipped TTF, which pays off after three to five families, and preset pictures alone open more than that. Imported fonts need the decoder in any case.
+- The loader looks at the first bytes of a file and accepts TTF, OTF, WOFF and WOFF2, so the choice can be reversed.
