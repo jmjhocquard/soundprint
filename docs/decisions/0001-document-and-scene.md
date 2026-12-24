@@ -49,14 +49,22 @@ A property test walks at random over eight pages, the three strategies and edits
 
 ## Automatic layout
 
-Layouts of 1.x become arrangers: given a page and the objects with a role (`art`, `title`, `credits`, `facts`), they return placements.
+Layouts of 1.x become arrangers: given a page and the objects with a role (`art`, `title`, `artist`, `note`, `fact`, `panel`, `frame`), they return a patch for each object: its placement and, for words, how they are set (type size, wrapping, number of lines, colour), or that it is hidden.
+
+Title, artist, note and every measured figure are text objects of their own. A figure is a text with a field in it, such as `Peak {peak}`. A layout with a table sets the figures it knows as label, tab, value, and leaves a text alone that a person has changed.
 
 These placements are worked out when the document is evaluated and are not stored. The document only says which layout it uses and which objects follow it. A longer title, a font that arrives late or a new page therefore never leaves a stale position behind, and Reflow of an automatic object has nothing to drift. An object leaves automatic layout as soon as its placement is edited by hand: the placement it had at that moment is written into the document, and the edit applies to it. It can be put back.
+
+A title taken out of a layout keeps the box it filled and its number of lines. A fitted box holds everything that is printed, accents and tails included. Any other text box runs from the capitals of the first line to the last baseline, so that boxes line up with what is seen, and tails hang out below.
 
 ## Old links
 
 A 1.x link is read by the 1.x reader and turned into a document with the same picture.
 
-"The same picture" is defined by `tests/fixtures/sheets-1.1.jsonl`: the artwork frame and the bounds of every word and rectangle, recorded from the 1.1.0 code for 759 sheets (23 presets, 11 page shapes, 3 sets of words). Bytes cannot be compared, because artwork is now generated at the origin and placed by a matrix. The converter is compared with these records in 1.x sheet units, with HarfBuzz reading the very font files 1.1.0 shipped. There is no step in between with the old typesetter: with the same files, a difference can only come from the engine or from the arrangement, and the bounds of each word tell the two apart.
+"The same picture" is defined by `tests/fixtures/sheets-1.1.jsonl`: the artwork frame and the bounds of every word and rectangle, recorded from the 1.1.0 code for 759 sheets (23 presets, 11 page shapes, 3 sets of words). Bytes cannot be compared, because artwork is now generated at the origin and placed by a matrix. The converter (`src/doc/classic.ts`) is compared with these records in 1.x sheet units (`tests/classic.test.ts`), with HarfBuzz reading the very font files 1.1.0 shipped. There is no step in between with the old typesetter: with the same files, a difference can only come from the engine or from the arrangement, and the bounds of each word tell the two apart.
+
+All 759 agree within the rounding of 1.1 itself: outlines to a hundredth of a unit, records to a tenth. Titles in Gloock need another hundredth of an em, because the old typesetter kerned a few pairs that HarfBuzz and browsers do not. 1.1 never joined letters such as f and i, so converted links turn ligatures off.
+
+This was measured with the font files of 1.1. It has to be repeated with the files of the 2.0 library.
 
 The records say nothing about the artwork inside its frame. That needs a test of its own: every family and form, generated in the 1.1.0 frame and at the origin, has to give the same points once moved and scaled. Line widths need a tolerance of their own: they are rounded to a quarter of a unit when drawn, and that unit is no longer the same size as in 1.x on pages that are not square.
