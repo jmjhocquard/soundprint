@@ -7,6 +7,8 @@ import { unpackFont } from './container.ts';
 export interface FontFace {
   /** Of a font with a single weight. A variable one leaves it out. */
   weight?: number | undefined;
+  /** In percent, where a family has several widths as files of their own. */
+  width?: number | undefined;
   italic?: boolean | undefined;
   files: readonly string[];
 }
@@ -29,11 +31,13 @@ type Entry =
   | { state: 'ready'; fonts: readonly OpenFont[] }
   | { state: 'failed' };
 
-/** The face of a family that comes nearest: slope first, then weight. */
+/** The face of a family that comes nearest: slope first, then width, then weight. */
 export function nearestFace(family: FontFamily, { italic, axes }: Wanted): FontFace {
   const weight = axes.wght ?? 400;
+  const width = axes.wdth ?? 100;
   const distance = (face: FontFace) =>
-    (Boolean(face.italic) === italic ? 0 : 10_000) +
+    (Boolean(face.italic) === italic ? 0 : 100_000) +
+    (face.width === undefined ? 0 : Math.abs(face.width - width) * 100) +
     (face.weight === undefined ? 0 : Math.abs(face.weight - weight));
   return family.faces.reduce((best, face) => (distance(face) < distance(best) ? face : best));
 }
