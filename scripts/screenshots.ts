@@ -61,7 +61,7 @@ for (const { family, preset, sound } of ARTWORK) {
 }
 await browser.close();
 
-/** The sheet is finished and so are the preset pictures. */
+/** The sheet is finished, and so are the preset pictures, which fade in once drawn. */
 async function drawn(page: Page): Promise<void> {
   await page.waitForFunction(
     () =>
@@ -71,6 +71,9 @@ async function drawn(page: Page): Promise<void> {
       ),
   );
   await page.evaluate(() => document.fonts.ready);
+  await page.waitForFunction(() =>
+    document.getAnimations().every(({ playState }) => playState !== 'running'),
+  );
 }
 
 /** Small enough for the README, which shows them side by side. */
