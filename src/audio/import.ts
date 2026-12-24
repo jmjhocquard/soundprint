@@ -1,5 +1,6 @@
-import { type Analysis, analyseInSteps, EmptyAudioError } from './analyse.ts';
 import { readChannelCount } from './channels.ts';
+import { measureInWorker } from './measure.ts';
+import type { SoundMap } from './soundmap.ts';
 import { readWavInfo } from './wav.ts';
 
 const MB = 1024 * 1024;
@@ -17,7 +18,13 @@ const MIN_RATE = 8_000;
 const MAX_RATE = 48_000;
 
 export type ImportFailure =
-  'empty' | 'file-too-large' | 'too-long' | 'too-heavy' | 'unknown-length' | 'unreadable';
+  | 'empty'
+  | 'file-too-large'
+  | 'too-long'
+  | 'too-heavy'
+  | 'unknown-length'
+  | 'unreadable'
+  | 'not-measured';
 
 export class AudioImportError extends Error {
   override name = 'AudioImportError';
@@ -35,12 +42,12 @@ export interface ImportOptions {
 }
 
 /**
- * Decodes and measures a local file. Only the small Analysis outlives this
+ * Decodes and measures a local file. Only the small SoundMap outlives this
  * call: the file bytes are detached by the decoder, and the decoded buffer and
  * offline context go out of scope on return. An OfflineAudioContext holds no
  * audio device and has nothing to close.
  */
-export async function importAudio(file: File, options: ImportOptions): Promise<Analysis> {
+export async function importAudio(file: File, options: ImportOptions): Promise<SoundMap> {
   const { signal } = options;
   if (file.size === 0) throw new AudioImportError('empty');
   if (file.size > LIMITS.fileBytes) throw new AudioImportError('file-too-large');
@@ -63,33 +70,12 @@ export async function importAudio(file: File, options: ImportOptions): Promise<A
     throw new AudioImportError('too-heavy');
   }
 
-  const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) =>
-    buffer.getChannelData(i),
-  );
-  return measure(channels, buffer.sampleRate, options);
-}
-
-/** Analyses PCM in short slices so the page stays responsive and can cancel. */
-export async function measure(
-  channels: readonly Float32Array[],
-  sampleRate: number,
-  { signal, onProgress }: ImportOptions,
-): Promise<Analysis> {
+  if (buffer.length === 0) throw new AudioImportError('empty');
   try {
-    const steps = analyseInSteps(channels, sampleRate, 32);
-    let sliceEnd = performance.now() + 12;
-    for (;;) {
-      const step = steps.next();
-      if (step.done) return step.value;
-      if (performance.now() < sliceEnd) continue;
-      onProgress?.(step.value);
-      await nextTask();
-      signal.throwIfAborted();
-      sliceEnd = performance.now() + 12;
-    }
+    return await measureInWorker(buffer, options);
   } catch (error) {
-    if (error instanceof EmptyAudioError) throw new AudioImportError('empty', { cause: error });
-    throw error;
+    if (signal.aborted) throw error;
+    throw new AudioImportError('not-measured', { cause: error });
   }
 }
 
@@ -168,10 +154,6 @@ function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
     signal.addEventListener('abort', stop, { once: true });
     work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
   });
-}
-
-function nextTask(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function clamp(value: number, low: number, high: number): number {

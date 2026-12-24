@@ -5,8 +5,29 @@ export default defineConfig({
   // GitHub Pages serves the project from /soundprint/. Dev and preview match it.
   base: '/soundprint/',
   plugins: [react()],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Libraries change rarely, so a new release leaves them in the browser's cache.
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react',
+              test: /node_modules[\\/](?:\.pnpm[\\/])?(?:react|react-dom|scheduler)[@\\/]/,
+            },
+            {
+              name: 'controls',
+              test: /node_modules[\\/].*(?:@base-ui|@floating-ui|@phosphor-icons)/,
+            },
+          ],
+        },
+      },
+    },
+  },
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',
+    // Several tests measure a minute of audio, and shared machines are slow.
+    testTimeout: 30_000,
   },
 });

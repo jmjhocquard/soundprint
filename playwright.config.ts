@@ -1,27 +1,30 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4352;
+const desktop = { viewport: { width: 1440, height: 900 } };
 
 /** Runs against the production build, served under the same subpath as GitHub Pages. */
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
-  workers: process.env.CI ? 2 : 5,
+  workers: process.env.CI ? 2 : 3,
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  // Every test opens the app, which renders and measures 46 seconds of sound first.
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   use: {
     baseURL: process.env.SITE_URL ?? `http://localhost:${PORT}/soundprint/`,
     trace: 'retain-on-failure',
   },
   projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], ...desktop } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'], ...desktop } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'], ...desktop } },
     {
-      name: 'desktop',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
-    },
-    {
-      name: 'mobile',
+      name: 'phone',
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } },
-      testMatch: 'responsive.spec.ts',
+      testMatch: ['responsive.spec.ts', 'workspace.spec.ts'],
     },
   ],
   ...(process.env.SITE_URL

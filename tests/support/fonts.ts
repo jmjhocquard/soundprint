@@ -1,24 +1,33 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { createTypesetter, type SystemMeasure } from '../../src/poster/typesetter.ts';
+import type { Face } from '../../src/sheet/model.ts';
+import {
+  createTypesetter,
+  type FontFiles,
+  type SystemMeasure,
+} from '../../src/sheet/typesetter.ts';
 
-function font(file: string): ArrayBuffer {
-  const path = fileURLToPath(new URL(`../../node_modules/@fontsource/${file}`, import.meta.url));
-  const bytes = readFileSync(path);
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-}
+const FILES: Record<Face, readonly [string, number]> = {
+  grotesk: ['schibsted-grotesk', 900],
+  wide: ['unbounded', 700],
+  condensed: ['big-shoulders-display', 800],
+  serif: ['gloock', 400],
+  mono: ['martian-mono', 300],
+  gothic: ['grenze-gotisch', 700],
+  caption: ['fragment-mono', 400],
+};
 
-export function loadTypesetter(measure?: SystemMeasure) {
-  const barlow = 'barlow-condensed/files/barlow-condensed';
-  const plex = 'ibm-plex-mono/files/ibm-plex-mono';
-  return createTypesetter(
-    {
-      display: [
-        font(`${barlow}-latin-700-normal.woff`),
-        font(`${barlow}-latin-ext-700-normal.woff`),
-      ],
-      mono: [font(`${plex}-latin-500-normal.woff`), font(`${plex}-latin-ext-500-normal.woff`)],
-    },
-    measure,
+/** The fonts the app ships, read from the package instead of the network. */
+export function loadTestType(measure?: SystemMeasure) {
+  const read = (name: string, subset: string, weight: number) => {
+    const path = `@fontsource/${name}/files/${name}-${subset}-${weight}-normal.woff`;
+    const file = readFileSync(new URL(`../../node_modules/${path}`, import.meta.url));
+    return file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
+  };
+  const files: FontFiles = Object.fromEntries(
+    Object.entries(FILES).map(([face, [name, weight]]) => [
+      face,
+      [read(name, 'latin', weight), read(name, 'latin-ext', weight)],
+    ]),
   );
+  return createTypesetter(files, measure);
 }

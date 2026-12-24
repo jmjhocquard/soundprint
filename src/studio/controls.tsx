@@ -1,0 +1,320 @@
+import { NumberField } from '@base-ui/react/number-field';
+import { Radio } from '@base-ui/react/radio';
+import { RadioGroup } from '@base-ui/react/radio-group';
+import { Slider } from '@base-ui/react/slider';
+import { Switch } from '@base-ui/react/switch';
+import { type PointerEvent, type ReactNode, type Ref, useId, useRef } from 'react';
+
+/** Says what a control does to screen readers as well. `InfoLine` shows the same words. */
+export function useHint(hint: string | undefined) {
+  const id = useId();
+  return hint
+    ? {
+        id,
+        note: (
+          <span id={id} hidden>
+            {hint}
+          </span>
+        ),
+      }
+    : { id: undefined, note: null };
+}
+
+/** A finger that rests this long is reading the hint, so lifting it changes nothing. */
+export const HOLD_MS = 500;
+
+/** How far a finger moves before it is clear whether it drags the bar or scrolls the panel. */
+const SLOP = 8;
+
+/**
+ * A finger that lands on a bar may be about to scroll. The bar waits: a tap or
+ * a sideways drag moves it. A scroll or a long hold leaves it alone.
+ */
+function useTouchGuard(value: number, onChange: (value: number) => void) {
+  const press = useRef<{
+    x: number;
+    y: number;
+    at: number;
+    before: number;
+    tapped: number | null;
+    state: 'waiting' | 'dragging' | 'scrolling';
+  } | null>(null);
+  return {
+    change(next: number, { reason, event, cancel }: Slider.Root.ChangeEventDetails) {
+      const { current } = press;
+      const byHand = reason === 'track-press' || reason === 'drag';
+      if (!current || !byHand || current.state === 'dragging') return onChange(next);
+      const point = 'touches' in event ? (event as TouchEvent).touches[0] : (event as MouseEvent);
+      const across = Math.abs((point?.clientX ?? current.x) - current.x);
+      const along = Math.abs((point?.clientY ?? current.y) - current.y);
+      if (current.state === 'waiting' && across > SLOP && across > along) {
+        current.state = 'dragging';
+        return onChange(next);
+      }
+      if (reason === 'track-press') current.tapped = next;
+      else if (Math.max(across, along) > SLOP) current.tapped = null;
+      cancel();
+    },
+    handlers: {
+      onPointerDownCapture({ pointerType, timeStamp: at, clientX: x, clientY: y }: PointerEvent) {
+        press.current =
+          pointerType === 'touch'
+            ? { x, y, at, before: value, tapped: null, state: 'waiting' }
+            : null;
+      },
+      onPointerUp({ timeStamp }: PointerEvent) {
+        const { current } = press;
+        press.current = null;
+        if (current?.state !== 'waiting' || current.tapped === null) return;
+        if (timeStamp - current.at < HOLD_MS) onChange(current.tapped);
+      },
+      onPointerCancel() {
+        const { current } = press;
+        if (!current) return;
+        if (current.state === 'dragging') onChange(current.before);
+        // The slider goes on following the finger after the browser has begun to scroll.
+        current.state = 'scrolling';
+      },
+    },
+  };
+}
+
+interface FaderProps {
+  label: string;
+  hint: string;
+  value: number;
+  /** Marked on the track. A double click returns to it. */
+  rest: number;
+  min: number;
+  max: number;
+  step: number;
+  unit?: '%' | '°' | undefined;
+  onChange: (value: number) => void;
+}
+
+/** A slider and a number that are one control. The whole bar can be grabbed. */
+export function Fader({ label, hint, value, rest, min, max, step, unit, onChange }: FaderProps) {
+  const digits = step < 1 ? 1 : 0;
+  const format: Intl.NumberFormatOptions = {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    useGrouping: false,
+    ...(unit
+      ? { style: 'unit', unitDisplay: 'narrow', unit: unit === '%' ? 'percent' : 'degree' }
+      : {}),
+  };
+  const share = (rest - min) / (max - min);
+  const about = useHint(hint);
+  const touch = useTouchGuard(value, onChange);
+  return (
+    <div className="fader" data-hint={hint}>
+      {about.note}
+      <Slider.Root
+        className="fader-slider"
+        value={value}
+        min={min}
+        max={max}
+        step={step}
+        largeStep={step * 10}
+        format={format}
+        thumbAlignment="edge"
+        onValueChange={(next, details) => touch.change(next as number, details)}
+      >
+        <Slider.Control
+          className="fader-control"
+          onDoubleClick={() => onChange(rest)}
+          {...touch.handlers}
+        >
+          <Slider.Track className="fader-track">
+            <Slider.Indicator className="fader-fill" />
+            <span
+              className="fader-rest"
+              style={{ left: `calc(${share * 100}% + ${2 - share * 4}px)` }}
+            />
+            <Slider.Thumb className="fader-thumb" aria-label={label} aria-describedby={about.id} />
+          </Slider.Track>
+        </Slider.Control>
+        <span className="fader-label" aria-hidden="true">
+          {label}
+        </span>
+      </Slider.Root>
+      <NumberField.Root
+        value={value}
+        min={min}
+        max={max}
+        step={step}
+        locale="en"
+        format={format}
+        onValueChange={(next) => next !== null && onChange(next)}
+      >
+        <NumberField.Input className="number" aria-label={`${label}, exact value`} />
+      </NumberField.Root>
+    </div>
+  );
+}
+
+export interface Option<T extends string> {
+  id: T;
+  name: string;
+  hint?: string;
+  /** Shown instead of the name. The name stays as the accessible label. */
+  face?: ReactNode;
+}
+
+interface ChoiceProps<T extends string> {
+  label: string;
+  value: T;
+  options: readonly Option<T>[];
+  onChange: (value: T) => void;
+  /** Row of keys by default. */
+  className?: string;
+}
+
+/** One of a few. Arrow keys move between them. */
+export function Choice<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  className = 'keys',
+}: ChoiceProps<T>) {
+  const notes = useId();
+  return (
+    <RadioGroup
+      className={className}
+      aria-label={label}
+      value={value}
+      onValueChange={(next) => onChange(next as T)}
+    >
+      {options.map(({ id, name, hint, face }) => (
+        <Radio.Root
+          key={id}
+          value={id}
+          className="key"
+          {...(face ? { 'aria-label': name } : {})}
+          data-hint={hint}
+          aria-describedby={hint && `${notes}-${id}`}
+        >
+          {face ?? name}
+          {hint && (
+            <span id={`${notes}-${id}`} hidden>
+              {hint}
+            </span>
+          )}
+        </Radio.Root>
+      ))}
+    </RadioGroup>
+  );
+}
+
+interface ToggleProps {
+  label: string;
+  hint: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+export function Toggle({ label, hint, checked, onChange }: ToggleProps) {
+  const id = useId();
+  const about = useHint(hint);
+  return (
+    <div className="toggle" data-hint={hint}>
+      <label htmlFor={id}>{label}</label>
+      {about.note}
+      <Switch.Root
+        id={id}
+        className="switch"
+        aria-describedby={about.id}
+        checked={checked}
+        onCheckedChange={onChange}
+      >
+        <Switch.Thumb className="switch-thumb" />
+      </Switch.Root>
+    </div>
+  );
+}
+
+interface TextFieldProps {
+  label: string;
+  hint: string;
+  value: string;
+  maxLength: number;
+  placeholder?: string;
+  onChange: (value: string) => void;
+}
+
+export function TextField({ label, hint, onChange, ...input }: TextFieldProps) {
+  const id = useId();
+  const about = useHint(hint);
+  return (
+    <div className="text-field" data-hint={hint}>
+      <label htmlFor={id}>{label}</label>
+      <input
+        {...input}
+        id={id}
+        aria-describedby={about.id}
+        type="text"
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {about.note}
+    </div>
+  );
+}
+
+interface ButtonProps {
+  label: string;
+  hint?: string;
+  icon?: ReactNode;
+  /** Shows the icon alone. The label stays for screen readers and as a tooltip. */
+  bare?: boolean;
+  solid?: boolean;
+  /** Greyed out and inert, but still in the tab order, so using a button never loses the focus. */
+  disabled?: boolean;
+  pressed?: boolean;
+  className?: string;
+  ref?: Ref<HTMLButtonElement>;
+  onClick: () => void;
+}
+
+export function Button({
+  label,
+  hint,
+  icon,
+  bare,
+  solid,
+  disabled,
+  pressed,
+  className = '',
+  ref,
+  onClick,
+}: ButtonProps) {
+  const about = useHint(hint);
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={`button${solid ? ' button-solid' : ''}${bare ? ' button-bare' : ''} ${className}`.trim()}
+      aria-disabled={disabled || undefined}
+      aria-pressed={pressed}
+      aria-describedby={about.id}
+      data-hint={hint}
+      onClick={disabled ? undefined : onClick}
+      {...(bare ? { 'aria-label': label, title: label } : {})}
+    >
+      {icon}
+      {bare ? null : <span>{label}</span>}
+      {about.note}
+    </button>
+  );
+}
+
+export function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="group" aria-label={title}>
+      <h2>{title}</h2>
+      {children}
+    </section>
+  );
+}
