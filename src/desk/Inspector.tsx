@@ -1,9 +1,11 @@
-import type { PointerEvent } from 'react';
+import { type PointerEvent, useState } from 'react';
+import type { Strategy } from '../doc/page.ts';
 import type { Editor, View } from '../editor/editor.ts';
 import { nameOf } from '../editor/names.ts';
 import { find } from '../editor/tree.ts';
 import { InfoLine } from '../studio/InfoLine.tsx';
 import { Mixing, Position } from './panels/Position.tsx';
+import { SheetPanel } from './panels/Sheet.tsx';
 
 interface InspectorProps {
   editor: Editor;
@@ -15,6 +17,7 @@ export function Inspector({ editor, view }: InspectorProps) {
   const { doc, shown, selection } = view;
   const objects = selection.flatMap((id) => find(doc, id) ?? []);
   const [only] = objects;
+  const [strategy, setStrategy] = useState<Strategy>('reflow');
   const title =
     objects.length > 1
       ? `${objects.length} objects`
@@ -48,7 +51,9 @@ export function Inspector({ editor, view }: InspectorProps) {
         {title}
       </h2>
       <div className="inspector-body">
-        {objects.length > 0 && (
+        {objects.length === 0 ? (
+          <SheetPanel {...{ editor, view, strategy }} onStrategy={setStrategy} />
+        ) : (
           // Another object starts with fields of its own, not with a number half typed for the last one.
           <div key={selection.join(' ')}>
             <Position {...{ editor, view }} />

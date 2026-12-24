@@ -1,0 +1,120 @@
+import type { Page } from '@playwright/test';
+import {
+  apart,
+  drag,
+  expect,
+  exportAs,
+  middle,
+  objects,
+  type Rect,
+  saveDocument,
+  settled,
+  stage,
+  test,
+} from './studio.ts';
+
+const pick = async (page: Page, label: string, option: string) => {
+  await page.getByRole('combobox', { name: label }).click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+  await settled(page);
+};
+const choose = async (page: Page, name: string) => {
+  await page.getByRole('radio', { name, exact: true }).click();
+  await settled(page);
+};
+const sheetOf = async (page: Page) => JSON.parse((await saveDocument(page)).bytes.toString());
+
+/** The same boxes, to a fraction of a pixel. */
+function expectSame(after: Record<string, Rect>, before: Record<string, Rect>) {
+  expect(Object.keys(after).sort()).toEqual(Object.keys(before).sort());
+  for (const [id, box] of Object.entries(before)) {
+    for (const key of ['x', 'y', 'width', 'height'] as const) {
+      expect(after[id]?.[key], `${id} ${key}`).toBeCloseTo(box[key], 1);
+    }
+  }
+}
+
+for (const strategy of ['Lay out', 'Keep edges', 'Scale']) {
+  test(`turns the sheet and back without moving anything: ${strategy}`, async ({
+    studio,
+    isMobile,
+  }) => {
+    const { title } = await objects(studio);
+    const from = middle(title as Rect);
+    if (isMobile) await studio.touchscreen.tap(...from);
+    await drag(studio, from, [from[0] - 12, from[1] + 25], { touch: isMobile });
+    const before = await objects(studio);
+    await choose(studio, strategy);
+    for (let i = 0; i < 3; i++) {
+      await choose(studio, 'Landscape');
+      const { page } = await sheetOf(studio);
+      expect(page.width).toBeGreaterThan(page.height);
+      await choose(studio, 'Portrait');
+    }
+    expectSame(await objects(studio), before);
+  });
+}
+
+test('exports a sheet of another size as it is shown', async ({ studio }) => {
+  test.slow();
+  await pick(studio, 'Format', 'A4');
+  await choose(studio, 'Landscape');
+  const svg = await exportAs(studio, 'SVG');
+  expect(svg.bytes.toString().slice(0, 400)).toMatch(/width="297mm" height="210mm"/);
+  const png = await exportAs(studio, 'PNG');
+  // 150 dots to the inch.
+  expect([png.bytes.readUInt32BE(16), png.bytes.readUInt32BE(20)]).toEqual([1754, 1240]);
+  await studio.keyboard.press('Escape');
+  const far = await apart(studio, [
+    { type: 'image/svg+xml', bytes: svg.bytes },
+    { type: 'image/png', bytes: png.bytes },
+  ]);
+  for (const value of far) expect(value).toBeLessThan(0.012);
+});
+
+test('takes a typed size only once it is finished', async ({ studio }) => {
+  const width = studio.getByRole('textbox', { name: 'Sheet width' });
+  const shape = studio.locator('.desk-sheet');
+  const before = await shape.boundingBox();
+  // Saving would take the focus out of the field, and that finishes it.
+  await width.fill('3');
+  await settled(studio);
+  expect(await shape.boundingBox()).toEqual(before);
+  await width.fill('300');
+  await width.press('Enter');
+  await expect(width).toBeFocused();
+  await studio.getByRole('textbox', { name: 'Sheet height' }).fill('200');
+  await stage(studio).focus();
+  await settled(studio);
+  expect((await sheetOf(studio)).page).toMatchObject({ width: 300, height: 200, format: 'custom' });
+  await studio.getByRole('button', { name: 'Undo change size' }).click();
+  await studio.getByRole('button', { name: 'Undo change size' }).click();
+  expect((await sheetOf(studio)).page.format).toBe('fourfive');
+});
+
+test('changes the layout and the colours, and a held slider is one step', async ({
+  studio,
+  isMobile,
+}) => {
+  await choose(studio, 'Spine');
+  await choose(studio, 'Cobalt');
+  const doc = await sheetOf(studio);
+  expect(doc.layout.id).toBe('spine');
+  expect(doc.palette).toMatchObject({ id: 'cobalt', paper: '#1f3fbf' });
+  if (!isMobile) {
+    const slider = studio.getByRole('slider', { name: 'Title size' });
+    await slider.scrollIntoViewIfNeeded();
+    const box = (await slider.locator('..').boundingBox()) as Rect;
+    const track = (await studio.locator('.fader-track').first().boundingBox()) as Rect;
+    const y = box.y + box.height / 2;
+    await drag(studio, [track.x + track.width * 0.8, y], [track.x + track.width * 0.4, y]);
+    const { layout } = await sheetOf(studio);
+    expect(layout.title).toBeGreaterThan(0.3);
+    expect(layout.title).toBeLessThan(0.55);
+    await studio.getByRole('button', { name: 'Undo size the title' }).click();
+    expect((await sheetOf(studio)).layout.title).toBe(doc.layout.title);
+  }
+  await studio.getByRole('button', { name: 'Undo change palette' }).click();
+  await studio.getByRole('button', { name: 'Undo change layout' }).click();
+  expect((await sheetOf(studio)).layout.id).toBe('masthead');
+});

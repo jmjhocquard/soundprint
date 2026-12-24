@@ -92,6 +92,54 @@
   grid-template-columns: 1fr 1fr;
   gap: 6px 8px;
 }
+.nums-three {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.details,
+.colours {
+  display: grid;
+  gap: 4px;
+}
+.details .text-field {
+  grid-template-columns: 104px minmax(0, 1fr);
+}
+.desk .plans {
+  gap: 4px;
+}
+.colour {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 82px auto;
+  align-items: center;
+  gap: 8px;
+}
+.colour .number {
+  width: 82px;
+}
+.colour .button-bare {
+  width: 24px;
+  margin-left: -6px;
+}
+.colour input[type="color"] {
+  width: 100%;
+  height: var(--row);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  cursor: pointer;
+}
+.colour input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.colour input::-webkit-color-swatch {
+  border: 1px solid rgb(18 20 19 / 22%);
+  border-radius: var(--radius);
+}
+.colour input::-moz-color-swatch {
+  border: 1px solid rgb(18 20 19 / 22%);
+  border-radius: var(--radius);
+}
 .num {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -163,8 +211,12 @@
   grid-template-columns: 72px minmax(0, 1fr);
   align-items: center;
 }
-.pick-label {
+.pick-label,
+.field-label {
   font-weight: 500;
+}
+.field-label {
+  margin: 4px 0 -3px;
 }
 .pick-field {
   display: flex;
