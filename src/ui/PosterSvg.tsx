@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { type Composition, FALLBACK_FONT, type PosterNode } from '../poster/model.ts';
+import { type Composition, FALLBACK_FONTS, type PosterNode } from '../poster/model.ts';
 
 interface Props {
   poster: Composition;
@@ -36,8 +36,8 @@ function Shape({ node }: { node: PosterNode }) {
   return (
     <text
       transform={`matrix(${node.matrix.join(' ')})`}
-      fontFamily={FALLBACK_FONT}
-      fontWeight={700}
+      fontFamily={FALLBACK_FONTS[node.face].family}
+      fontWeight={FALLBACK_FONTS[node.face].weight}
       fontSize={node.size}
       textLength={node.width}
       lengthAdjust="spacingAndGlyphs"

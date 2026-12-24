@@ -35,11 +35,6 @@ export function Studio({ demo, type }: { demo: Source; type: Typesetter }) {
   /** The title this app filled in. Once the person edits it, new files leave it alone. */
   const suggestedTitle = useRef(DEMO_TITLE);
 
-  const change = (patch: Partial<PosterSettings>) => {
-    setSettings((current) => ({ ...current, ...patch }));
-    setNotice(null);
-  };
-
   const show = (next: Source, title: string) => {
     const previous = suggestedTitle.current;
     suggestedTitle.current = title;
@@ -48,7 +43,14 @@ export function Studio({ demo, type }: { demo: Source; type: Typesetter }) {
     setSettings((current) => (current.title === previous ? { ...current, title } : current));
   };
 
-  const { activity, start, cancel } = useImport((next) => show(next, titleFromFile(next.name)));
+  const { activity, start, cancel, dismiss } = useImport((next) =>
+    show(next, titleFromFile(next.name)),
+  );
+  const change = (patch: Partial<PosterSettings>) => {
+    setSettings((current) => ({ ...current, ...patch }));
+    setNotice(null);
+    dismiss();
+  };
   const open = (file: File) => {
     setNotice(null);
     void start(file);
@@ -83,7 +85,9 @@ export function Studio({ demo, type }: { demo: Source; type: Typesetter }) {
       })),
     [source, title, palette, type],
   );
-  const usesSystemFont = poster.nodes.some((node) => node.kind === 'text');
+  const usesSystemFont = poster.nodes.some(
+    (node) => node.kind === 'text' && node.face === 'display',
+  );
 
   const exportSvg = () => {
     const name = exportFileName(settings.title, settings.layout, 'svg');
@@ -98,7 +102,10 @@ export function Studio({ demo, type }: { demo: Source; type: Typesetter }) {
     setExporting(true);
     try {
       download(await toPng(poster, pngSize), name);
-      setNotice({ text: `Exported ${name}, ${width} × ${height} px`, failed: false });
+      setNotice({
+        text: `Exported ${name}, ${width}\u00a0×\u00a0${height}\u00a0px`,
+        failed: false,
+      });
     } catch {
       setNotice({ text: "The PNG didn't export. Try a smaller size, or SVG.", failed: true });
     } finally {
@@ -120,8 +127,12 @@ export function Studio({ demo, type }: { demo: Source; type: Typesetter }) {
         </div>
       </header>
 
-      <main className="wall" data-dragging={dragging || undefined}>
-        <div className="sheet" style={{ '--ratio': poster.width / poster.height } as CSSProperties}>
+      <main
+        className="wall"
+        data-dragging={dragging || undefined}
+        style={{ '--ratio': poster.width / poster.height } as CSSProperties}
+      >
+        <div className="sheet">
           <PosterSvg poster={poster} />
         </div>
         {dragging && <p className="drop-hint">Drop to make a poster</p>}

@@ -1,20 +1,25 @@
 import { CAP_HEIGHT, type Matrix, type PosterNode } from './model.ts';
 import type { Line, Typesetter } from './typesetter.ts';
 
+/** Baseline to baseline, as a share of the size. Opens up when ink would touch. */
 const LEADING = 0.88;
+const CLEARANCE = 0.03;
 const TRACKING = -0.012;
 
 export interface TitleBox {
   width: number;
-  /** Height from the cap line of the first line to the last baseline. */
+  /** Room from the top of the first line's ink to the last baseline. */
   height: number;
+  /** Room below the last baseline for descenders. */
+  depth: number;
   maxLines: number;
 }
 
 export interface FittedTitle {
   size: number;
-  lines: { line: Line /** Baseline, measured down from the first cap line. */; baseline: number }[];
-  /** First cap line to last baseline. */
+  /** Baselines are measured down from the top of the first line. */
+  lines: { line: Line; left: number; baseline: number }[];
+  /** Top of the first line to the last baseline. */
   height: number;
 }
 
@@ -31,34 +36,45 @@ export function fitTitle(type: Typesetter, title: string, box: TitleBox): Fitted
     widths.set(text, width);
     return width;
   };
-  let best: { size: number; lines: string[] } | null = null;
+  let best: { size: number; lines: string[]; baselines: number[] } | null = null;
   for (let count = 1; count <= Math.min(box.maxLines, words.length); count++) {
     const lines = balance(words, count, measure);
-    const widest = Math.max(...lines.map(measure));
+    const inks = lines.map((text) => type.line(text, 'display', 1, TRACKING).ink());
+    const baselines: number[] = [];
+    inks.forEach((ink, i) => {
+      const above = inks[i - 1];
+      const ascent = Math.max(CAP_HEIGHT.display, ink.ascent);
+      baselines.push(
+        above
+          ? (baselines[i - 1] ?? 0) + Math.max(LEADING, above.descent + ascent + CLEARANCE)
+          : ascent,
+      );
+    });
     const size = Math.min(
-      box.width / widest,
-      box.height / (CAP_HEIGHT.display + (count - 1) * LEADING),
+      box.width / Math.max(...lines.map(measure)),
+      box.height / (baselines.at(-1) ?? 1),
+      box.depth / Math.max(inks.at(-1)?.descent ?? 0, 1e-6),
     );
-    if (!best || size > best.size) best = { size, lines };
+    if (!best || size > best.size) best = { size, lines, baselines };
   }
   if (!best) return null;
 
-  const { size, lines } = best;
+  const { size, lines, baselines } = best;
   return {
     size,
-    height: size * (CAP_HEIGHT.display + (lines.length - 1) * LEADING),
-    lines: lines.map((text, i) => ({
-      line: type.line(text, 'display', size, TRACKING),
-      baseline: size * (CAP_HEIGHT.display + i * LEADING),
-    })),
+    height: size * (baselines.at(-1) ?? 0),
+    lines: lines.map((text, i) => {
+      const line = type.line(text, 'display', size, TRACKING);
+      return { line, left: line.ink().left, baseline: size * (baselines[i] ?? 0) };
+    }),
   };
 }
 
 /** Places a fitted title. `origin` maps the box's top left corner to the poster. */
 export function placeTitle(fitted: FittedTitle, origin: Matrix, fill: string): PosterNode[] {
   const [a, b, c, d, e, f] = origin;
-  return fitted.lines.map(({ line, baseline }) => {
-    const x = -line.bearing;
+  return fitted.lines.map(({ line, left, baseline }) => {
+    const x = -left;
     return line.place([a, b, c, d, a * x + c * baseline + e, b * x + d * baseline + f], fill);
   });
 }

@@ -1,4 +1,5 @@
 import { type Analysis, analyseInSteps, EmptyAudioError } from './analyse.ts';
+import { readChannelCount } from './channels.ts';
 import { readWavInfo } from './wav.ts';
 
 const MB = 1024 * 1024;
@@ -15,7 +16,8 @@ const DEFAULT_RATE = 44_100;
 const MIN_RATE = 8_000;
 const MAX_RATE = 48_000;
 
-export type ImportFailure = 'empty' | 'file-too-large' | 'too-long' | 'too-heavy' | 'unreadable';
+export type ImportFailure =
+  'empty' | 'file-too-large' | 'too-long' | 'too-heavy' | 'unknown-length' | 'unreadable';
 
 export class AudioImportError extends Error {
   override name = 'AudioImportError';
@@ -28,8 +30,8 @@ export class AudioImportError extends Error {
 
 export interface ImportOptions {
   signal: AbortSignal;
-  /** 'decoding' has no measurable progress. 'measuring' reports 0 to 1. */
-  onStage?: (stage: 'decoding' | 'measuring', progress: number) => void;
+  /** Reports measuring from 0 to 1. Browsers do not report progress while decoding. */
+  onProgress?: (progress: number) => void;
 }
 
 /**
@@ -39,23 +41,27 @@ export interface ImportOptions {
  * audio device and has nothing to close.
  */
 export async function importAudio(file: File, options: ImportOptions): Promise<Analysis> {
-  const { signal, onStage } = options;
+  const { signal } = options;
   if (file.size === 0) throw new AudioImportError('empty');
   if (file.size > LIMITS.fileBytes) throw new AudioImportError('file-too-large');
 
-  onStage?.('decoding', 0);
   const bytes = await abortable(file.arrayBuffer(), signal);
   const wav = readWavInfo(bytes);
-  const seconds = wav ? wav.duration : await abortable(probeDuration(file), signal);
-  if (seconds !== null && seconds > LIMITS.seconds) throw new AudioImportError('too-long');
+  const seconds = wav ? wav.duration : await abortable(probeDuration(file, signal), signal);
+  if (seconds > LIMITS.seconds) throw new AudioImportError('too-long');
 
   const rate = wav ? clamp(wav.sampleRate, MIN_RATE, MAX_RATE) : DEFAULT_RATE;
-  if (wav && wav.duration * rate * wav.channels * 4 > LIMITS.decodedBytes) {
+  const channelCount = wav?.channels ?? readChannelCount(bytes) ?? 2;
+  if (seconds * rate * channelCount * 4 > LIMITS.decodedBytes) {
     throw new AudioImportError('too-heavy');
   }
 
-  const buffer = await abortable(decode(bytes, rate), signal);
+  const buffer = await decodeInTurn(bytes, rate, signal);
+  // The header can be wrong, so check what really came out.
   if (buffer.duration > LIMITS.seconds) throw new AudioImportError('too-long');
+  if (buffer.length * buffer.numberOfChannels * 4 > LIMITS.decodedBytes) {
+    throw new AudioImportError('too-heavy');
+  }
 
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) =>
     buffer.getChannelData(i),
@@ -67,7 +73,7 @@ export async function importAudio(file: File, options: ImportOptions): Promise<A
 export async function measure(
   channels: readonly Float32Array[],
   sampleRate: number,
-  { signal, onStage }: ImportOptions,
+  { signal, onProgress }: ImportOptions,
 ): Promise<Analysis> {
   try {
     const steps = analyseInSteps(channels, sampleRate, 32);
@@ -76,7 +82,7 @@ export async function measure(
       const step = steps.next();
       if (step.done) return step.value;
       if (performance.now() < sliceEnd) continue;
-      onStage?.('measuring', step.value);
+      onProgress?.(step.value);
       await nextTask();
       signal.throwIfAborted();
       sliceEnd = performance.now() + 12;
@@ -87,6 +93,27 @@ export async function measure(
   }
 }
 
+/** Settles when the latest decode has. It never holds on to the decoded audio. */
+let lastDecode: Promise<void> = Promise.resolve();
+
+/**
+ * Browsers cannot stop a decode, so a cancelled one keeps its memory until it
+ * ends. Waiting for it keeps quick successive imports from piling up.
+ */
+async function decodeInTurn(
+  bytes: ArrayBuffer,
+  rate: number,
+  signal: AbortSignal,
+): Promise<AudioBuffer> {
+  await abortable(lastDecode, signal);
+  const work = decode(bytes, rate);
+  lastDecode = work.then(
+    () => {},
+    () => {},
+  );
+  return abortable(work, signal);
+}
+
 async function decode(bytes: ArrayBuffer, rate: number): Promise<AudioBuffer> {
   try {
     return await new OfflineAudioContext(1, 1, rate).decodeAudioData(bytes);
@@ -95,24 +122,40 @@ async function decode(bytes: ArrayBuffer, rate: number): Promise<AudioBuffer> {
   }
 }
 
-/** Asks the media element for a duration so very long files are refused before decoding. */
-function probeDuration(file: File): Promise<number | null> {
-  return new Promise((resolve) => {
+/** Asks the media element for the duration, so long files are refused before decoding. */
+function probeDuration(file: File, signal: AbortSignal): Promise<number> {
+  return new Promise((resolve, reject) => {
     const audio = document.createElement('audio');
     const url = URL.createObjectURL(file);
-    const finish = (seconds: number | null) => {
+    const listeners = new AbortController();
+    const finish = (settle: () => void) => {
       clearTimeout(timer);
-      audio.onloadedmetadata = null;
-      audio.onerror = null;
+      listeners.abort();
       audio.removeAttribute('src');
       audio.load();
       URL.revokeObjectURL(url);
-      resolve(seconds);
+      settle();
     };
-    const timer = setTimeout(() => finish(null), 4_000);
+    const fail = (reason: ImportFailure) => finish(() => reject(new AudioImportError(reason)));
+    const timer = setTimeout(() => fail('unknown-length'), 8_000);
+    const read = () => {
+      const { duration } = audio;
+      if (Number.isFinite(duration)) finish(() => resolve(duration));
+      // Live recordings carry no duration. Seeking past the end makes the browser find it.
+      else audio.currentTime = Number.MAX_SAFE_INTEGER;
+    };
+    const options = { signal: listeners.signal };
+    audio.addEventListener('loadedmetadata', read, options);
+    audio.addEventListener(
+      'durationchange',
+      () => {
+        if (Number.isFinite(audio.duration)) read();
+      },
+      options,
+    );
+    audio.addEventListener('error', () => fail('unreadable'), options);
+    signal.addEventListener('abort', () => fail('unreadable'), options);
     audio.preload = 'metadata';
-    audio.onloadedmetadata = () => finish(Number.isFinite(audio.duration) ? audio.duration : null);
-    audio.onerror = () => finish(null);
     audio.src = url;
   });
 }

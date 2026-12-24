@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { encodeWav, sine } from '../tests/support/wav.ts';
 import { choose, expect, poster, posterMarkup, test, toneFile, wavFile } from './app.ts';
 
-const MP3 = fileURLToPath(new URL('./fixtures/tone.mp3', import.meta.url));
+const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
 
 test('opens on the finished demo poster', async ({ app }) => {
   await expect(poster(app)).toHaveAccessibleName(
@@ -34,8 +34,53 @@ test('reads a WAV at its own sample rate', async ({ app }) => {
 });
 
 test('decodes an MP3', async ({ app }) => {
-  await choose(app, MP3);
+  await choose(app, fixture('tone.mp3'));
   await expect(poster(app)).toHaveAccessibleName(/tone\.mp3\. 0:02, stereo\. Peak −\d/);
+});
+
+test('reads a live recording that does not state its length', async ({ app }) => {
+  await choose(app, fixture('live.webm'));
+  await expect(poster(app)).toHaveAccessibleName(/live\.webm\. 0:02, mono/);
+});
+
+test('checks length and channels before it decodes', async ({ app }) => {
+  // Any decode here would be the bug, so count them.
+  await app.evaluate(() => {
+    const decode = OfflineAudioContext.prototype.decodeAudioData;
+    document.documentElement.dataset.decodes = '0';
+    OfflineAudioContext.prototype.decodeAudioData = function (...args) {
+      const { dataset } = document.documentElement;
+      dataset.decodes = String(Number(dataset.decodes) + 1);
+      return decode.apply(this, args);
+    };
+  });
+  // The header claims 32 channels, so these 3 MB would decode to 366 MB.
+  const bytes = Buffer.from(encodeWav([new Float32Array(1.5e6)], 48_000));
+  bytes.writeUInt16LE(32, 22);
+  bytes.writeUInt16LE(1, 32);
+  await choose(app, { name: 'wide.wav', mimeType: 'audio/wav', buffer: bytes });
+  await expect(app.getByRole('alert')).toContainText('too many channels');
+  await expect(app.locator('html')).toHaveAttribute('data-decodes', '0');
+});
+
+test('starts one decode at a time', async ({ app }) => {
+  await app.evaluate(() => {
+    const decode = OfflineAudioContext.prototype.decodeAudioData;
+    const { dataset } = document.documentElement;
+    dataset.running = '0';
+    dataset.most = '0';
+    OfflineAudioContext.prototype.decodeAudioData = async function (...args) {
+      dataset.running = String(Number(dataset.running) + 1);
+      dataset.most = String(Math.max(Number(dataset.most), Number(dataset.running)));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const buffer = await decode.apply(this, args);
+      dataset.running = String(Number(dataset.running) - 1);
+      return buffer;
+    };
+  });
+  for (const name of ['one.wav', 'two.wav', 'three.wav']) await choose(app, toneFile(name));
+  await expect(poster(app)).toHaveAccessibleName(/^three\./);
+  await expect(app.locator('html')).toHaveAttribute('data-most', '1');
 });
 
 test('draws silence without inventing sound', async ({ app }) => {
@@ -87,10 +132,11 @@ test.describe('files it cannot use', () => {
       await choose(app, { name, mimeType: 'audio/wav', buffer });
       await expect(app.getByRole('alert')).toContainText(says);
       expect(await posterMarkup(app)).toBe(before);
-      // A good file afterwards clears the error.
+      // The next change moves on from the error.
+      await app.getByRole('radio', { name: 'Disc' }).click();
+      await expect(app.getByRole('alert')).toHaveCount(0);
       await choose(app, toneFile());
       await expect(poster(app)).toHaveAccessibleName(/^tone\./);
-      await expect(app.getByRole('alert')).toHaveCount(0);
     });
   }
 

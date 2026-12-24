@@ -3,6 +3,8 @@
  * units. The preview, the SVG file and the PNG file all read this one list.
  */
 
+export type Face = 'display' | 'mono';
+
 export type Matrix = readonly [a: number, b: number, c: number, d: number, e: number, f: number];
 
 export interface PathNode {
@@ -20,10 +22,11 @@ export interface RectNode {
   fill: string;
 }
 
-/** Live text, used only when a title has characters the poster fonts lack. */
+/** Live text, used only for characters the poster fonts lack. */
 export interface TextNode {
   kind: 'text';
   text: string;
+  face: Face;
   size: number;
   /** Renderers squeeze or stretch the text to exactly this width. */
   width: number;
@@ -45,7 +48,11 @@ export interface Composition {
 /** Capital height as a share of the font size, from each font's OS/2 table. */
 export const CAP_HEIGHT = { display: 0.7, mono: 0.698 } as const;
 
-export const FALLBACK_FONT = "'Arial Narrow', 'Helvetica Neue', 'Noto Sans', sans-serif";
+/** System fonts for live text. */
+export const FALLBACK_FONTS: Record<Face, { family: string; weight: number }> = {
+  display: { family: "'Arial Narrow', 'Helvetica Neue', 'Noto Sans', sans-serif", weight: 700 },
+  mono: { family: "'IBM Plex Mono', ui-monospace, monospace", weight: 500 },
+};
 
 /** Two decimals is a hundredth of a unit on a 3000 unit poster. */
 export function num(value: number): string {

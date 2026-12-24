@@ -13,6 +13,8 @@ export function importMessage(reason: ImportFailure, fileBytes: number): string 
       return `That track is too long. The limit is ${LIMITS.seconds / 60} minutes.`;
     case 'too-heavy':
       return `That file has too many channels to decode safely. Mix it down to stereo first.`;
+    case 'unknown-length':
+      return "This browser can't tell how long that file is. Convert it to WAV or MP3.";
     case 'unreadable':
       return "This browser can't read that file. Try a WAV or MP3.";
   }
@@ -21,18 +23,23 @@ export function importMessage(reason: ImportFailure, fileBytes: number): string 
 /** Turns "night_bus-final.wav" into "night bus-final". */
 export function titleFromFile(name: string): string {
   const stem = name.replace(/\.[^.]+$/, '') || name;
-  return Array.from(stem.replaceAll('_', ' ').replace(/\s+/g, ' ').trim())
-    .slice(0, TITLE_MAX)
-    .join('')
-    .trim();
+  // The field counts UTF-16 units, so stop at the last whole character that fits.
+  let title = '';
+  for (const { segment } of new Intl.Segmenter().segment(stem.replace(/[_\s]+/g, ' ').trim())) {
+    if (title.length + segment.length > TITLE_MAX) break;
+    title += segment;
+  }
+  return title.trim();
 }
 
 export function exportFileName(title: string, layout: string, extension: 'svg' | 'png'): string {
   const slug = title
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
+    .normalize('NFD')
+    // Only Latin letters lose their accents. In other scripts the marks change the word.
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
+    .normalize('NFC')
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, '-')
     .replace(/^-+|-+$/g, '');
   return `${slug || 'soundprint'}-${layout}.${extension}`;
 }

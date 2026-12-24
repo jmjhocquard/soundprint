@@ -33,6 +33,19 @@ test('fits the window in every shape', async ({ app }) => {
   }
 });
 
+test('never covers a control with the export message', async ({ app }) => {
+  await app.getByLabel('Title').fill('The long slow train that never quite arrives at the station');
+  await app.getByRole('button', { name: 'Export SVG' }).click();
+  await expect(app.getByText('Exported the-long-slow')).toBeVisible();
+  const last = app.getByRole('radio', { name: '3000 px' });
+  await app.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await last.scrollIntoViewIfNeeded();
+  const control = await last.boundingBox();
+  const bar = await app.locator('footer').boundingBox();
+  if (!control || !bar) throw new Error('The controls are not on screen.');
+  expect(control.y + control.height).toBeLessThanOrEqual(bar.y);
+});
+
 test('keeps the poster and the export buttons in view while controls scroll', async ({ app }) => {
   await app.getByRole('slider', { name: 'Detail' }).focus();
   await expect(poster(app)).toBeInViewport({ ratio: 0.9 });

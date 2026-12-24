@@ -20,8 +20,6 @@ export interface Envelope {
 export interface Analysis {
   frames: number;
   channels: number;
-  /** Rate of the samples that were measured. Decoding may have resampled the file. */
-  sampleRate: number;
   /** Seconds. */
   duration: number;
   /** Largest absolute sample in the file, linear. */
@@ -82,7 +80,6 @@ export function* analyseInSteps(
   return {
     frames,
     channels: channels.length,
-    sampleRate,
     duration: frames / sampleRate,
     peak: basePeak.reduce((most, value) => Math.max(most, value), 0),
     rms: Math.sqrt(fileEnergy / (frames * channels.length)),

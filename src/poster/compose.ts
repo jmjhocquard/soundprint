@@ -44,7 +44,6 @@ export function compose(
       palette,
       envelope: envelope(analysis, sliceCount(settings)),
       filePeak: analysis.peak,
-      fileRms: analysis.rms,
       figures: facts,
       type,
     }),

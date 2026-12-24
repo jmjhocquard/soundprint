@@ -1,4 +1,4 @@
-import { type Composition, FALLBACK_FONT, num, type PosterNode } from '../poster/model.ts';
+import { type Composition, FALLBACK_FONTS, num, type PosterNode } from '../poster/model.ts';
 
 /** Serialises a composition as a standalone SVG document. */
 export function toSvg(poster: Composition): string {
@@ -22,8 +22,10 @@ function node(item: PosterNode): string {
       return `<path d="${item.d}" ${fill}/>`;
     case 'rect':
       return `<rect x="${num(item.x)}" y="${num(item.y)}" width="${num(item.width)}" height="${num(item.height)}" ${fill}/>`;
-    case 'text':
-      return `<text transform="matrix(${item.matrix.map(num).join(' ')})" font-family="${escapeXml(FALLBACK_FONT)}" font-weight="700" font-size="${num(item.size)}" textLength="${num(item.width)}" lengthAdjust="spacingAndGlyphs" ${fill}>${escapeXml(item.text)}</text>`;
+    case 'text': {
+      const { family, weight } = FALLBACK_FONTS[item.face];
+      return `<text transform="matrix(${item.matrix.map(num).join(' ')})" font-family="${escapeXml(family)}" font-weight="${weight}" font-size="${num(item.size)}" textLength="${num(item.width)}" lengthAdjust="spacingAndGlyphs" ${fill}>${escapeXml(item.text)}</text>`;
+    }
   }
 }
 

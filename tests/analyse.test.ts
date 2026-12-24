@@ -113,7 +113,7 @@ describe('measure', () => {
     const long = new Float32Array(RATE * 120);
     const work = measure([long, long], RATE, {
       signal: controller.signal,
-      onStage: () => controller.abort(),
+      onProgress: () => controller.abort(),
     });
     await expect(work).rejects.toThrow(/abort/i);
   });

@@ -14,7 +14,6 @@ export interface LayoutInput {
   /** Linear full scale, one value per slice. */
   envelope: Envelope;
   filePeak: number;
-  fileRms: number;
   figures: Figures;
   type: Typesetter;
 }
@@ -78,15 +77,17 @@ export function lineLayout(input: LayoutInput): PosterNode[] {
   const fitted = fitTitle(type, title, {
     width: along - 2 * inset,
     height: 0.165 * across,
+    depth: 0.05 * across,
     maxLines: 3,
   });
   if (fitted) {
+    // The top of the ink sits against the spine, whatever the size.
     const top = 0.275 * across;
     const origin = wide ? upright(inset, across - top) : readingDown(top, inset);
     nodes.push(...placeTitle(fitted, origin, palette.ink));
   }
 
-  const baseline = 0.04 * across;
+  const baseline = 0.034 * across;
   const fields = [
     figures.name,
     figures.duration,
@@ -106,11 +107,12 @@ export function lineLayout(input: LayoutInput): PosterNode[] {
   return nodes;
 }
 
-const DISCS: Record<ShapeId, { x: number; y: number; r: number }> = {
-  square: { x: 0.77, y: 0.3, r: 0.43 },
-  portrait: { x: 0.72, y: 0.395, r: 0.48 },
-  tall: { x: 0.72, y: 0.55, r: 0.5 },
-  wide: { x: 0.78, y: 0.29, r: 0.36 },
+/** Centre height and full reach of the disc, as shares of the poster width. */
+const DISCS: Record<ShapeId, { y: number; r: number }> = {
+  square: { y: 0.3, r: 0.44 },
+  portrait: { y: 0.395, r: 0.5 },
+  tall: { y: 0.55, r: 0.54 },
+  wide: { y: 0.29, r: 0.37 },
 };
 
 /** The sweep leaves a gap towards the cropped edge, so every slice starts on the sheet. */
@@ -124,10 +126,11 @@ const DISC_SWEEP = (276 * Math.PI) / 180;
 export function discLayout(input: LayoutInput): PosterNode[] {
   const { width, height, shape, palette, envelope, filePeak, figures, type, title } = input;
   const disc = DISCS[shape];
-  const cx = disc.x * width;
-  const cy = disc.y * width;
   const reach = disc.r * width;
   const base = 0.66 * reach;
+  // The rim meets the sheet edge exactly where the sweep starts and ends.
+  const cx = width - base * Math.cos(DISC_START);
+  const cy = disc.y * width;
   const loudestRms = envelope.rms.reduce((a, b) => Math.max(a, b), 0);
 
   const at = (radius: number, angle: number) =>
@@ -173,8 +176,9 @@ export function discLayout(input: LayoutInput): PosterNode[] {
   const margin = 0.04 * width;
   const wide = shape === 'wide';
   const fitted = fitTitle(type, title, {
-    width: wide ? 0.38 * width : width - 2 * margin,
+    width: wide ? 0.42 * width : width - 2 * margin,
     height: wide ? 0.5 * height : 0.19 * height,
+    depth: 0.055 * height,
     maxLines: wide ? 4 : 3,
   });
   if (fitted) {
@@ -203,10 +207,10 @@ export function discLayout(input: LayoutInput): PosterNode[] {
 /**
  * Bars. The sound is set like a paragraph, read left to right and row by row,
  * and the title is its last line. Height is RMS against the loudest slice.
- * Slices louder than the file's own RMS print bold.
+ * The louder a slice is, the heavier its bar.
  */
 export function barsLayout(input: LayoutInput): PosterNode[] {
-  const { width, height, shape, palette, envelope, fileRms, figures, type, title } = input;
+  const { width, height, shape, palette, envelope, figures, type, title } = input;
   const rows = BAR_ROWS[shape];
   const margin = 0.04 * width;
   const gap = 0.03 * width;
@@ -234,7 +238,7 @@ export function barsLayout(input: LayoutInput): PosterNode[] {
       const barHeight = (value / loudest) * rowHeight;
       if (barHeight < 0.5) continue;
       const x = margin + i * pitch;
-      const barWidth = pitch * (value >= fileRms ? 0.78 : 0.28);
+      const barWidth = pitch * (0.22 + (0.6 * value) / loudest);
       bars += `M${num(x)} ${num(baseline)}V${num(baseline - barHeight)}H${num(x + barWidth)}V${num(baseline)}Z`;
     }
   }
@@ -243,6 +247,7 @@ export function barsLayout(input: LayoutInput): PosterNode[] {
   const fitted = fitTitle(type, title, {
     width: width - 2 * margin,
     height: rowHeight,
+    depth: 0.05 * width,
     maxLines: 3,
   });
   if (fitted) {

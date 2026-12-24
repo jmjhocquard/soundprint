@@ -1,4 +1,4 @@
-import { type Composition, FALLBACK_FONT } from '../poster/model.ts';
+import { type Composition, FALLBACK_FONTS } from '../poster/model.ts';
 
 export const PNG_SIZES = [1200, 2000, 3000] as const;
 export type PngSize = (typeof PNG_SIZES)[number];
@@ -49,7 +49,8 @@ function draw(
     else {
       context.save();
       context.transform(...node.matrix);
-      context.font = `700 ${node.size}px ${FALLBACK_FONT}`;
+      const { family, weight } = FALLBACK_FONTS[node.face];
+      context.font = `${weight} ${node.size}px ${family}`;
       const natural = context.measureText(node.text).width;
       if (natural > 0) context.scale(node.width / natural, 1);
       context.fillText(node.text, 0, 0);

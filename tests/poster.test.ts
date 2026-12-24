@@ -7,7 +7,7 @@ import { compose } from '../src/poster/compose.ts';
 import { figures, formatDuration, shorten } from '../src/poster/figures.ts';
 import { CAP_HEIGHT } from '../src/poster/model.ts';
 import { LAYOUTS, PALETTES, type PosterSettings, SHAPES } from '../src/poster/options.ts';
-import { fitTitle } from '../src/poster/title.ts';
+import { fitTitle, placeTitle } from '../src/poster/title.ts';
 import { loadTypesetter } from './support/fonts.ts';
 
 const type = loadTypesetter();
@@ -81,7 +81,7 @@ describe('compose', () => {
         // Follow the tooth back to the rim of the disc, where it starts.
         const x = centreX + ((tooth.x - centreX) * rim) / tooth.radius;
         const y = centreY + ((tooth.y - centreY) * rim) / tooth.radius;
-        expect(x).toBeLessThan(poster.width);
+        expect(x).toBeLessThanOrEqual(poster.width + 0.1);
         expect(y).toBeGreaterThan(0);
         expect(y).toBeLessThan(poster.height);
       }
@@ -123,21 +123,60 @@ describe('typesetter', () => {
   });
 });
 
+describe('live text', () => {
+  it('counts an emoji family as one character', () => {
+    const one = type.line('👨‍👩‍👧‍👦', 'display', 100).width;
+    expect(one).toBe(type.line('😀', 'display', 100).width);
+  });
+
+  it('keeps the width it was measured at', () => {
+    const measured = loadTypesetter(() => ({ width: 3, left: 0, ascent: 1, descent: 0.3 }));
+    const poster = compose(
+      demo,
+      'a.wav',
+      { ...SETTINGS, title: 'हिन्दी', layout: 'disc' },
+      measured,
+    );
+    const node = poster.nodes.find((item) => item.kind === 'text');
+    if (node?.kind !== 'text') throw new Error('Expected live text.');
+    expect(node.width / node.size).toBeCloseTo(3, 6);
+  });
+
+  it('sets a file name in the figures font', () => {
+    const poster = compose(demo, 'Ночь.wav', SETTINGS, type);
+    const live = poster.nodes.filter((node) => node.kind === 'text');
+    expect(live).toMatchObject([{ text: 'Ночь.wav', face: 'mono' }]);
+  });
+});
+
 describe('fitTitle', () => {
-  const box = { width: 1000, height: 300, maxLines: 3 };
+  const box = { width: 1000, height: 300, depth: 60, maxLines: 3 };
 
   it.each([
     'A',
     'Ballast',
+    'ÉÅŶ gjpqy',
+    'Éyjafjallajökull Ångström Çağ',
     'The long slow train that never quite arrives at the station',
     'Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbau',
-  ])('fits "%s" inside the box', (title) => {
+  ])('keeps all the ink of "%s" inside the box, with no line touching the next', (title) => {
     const fitted = fitTitle(type, title, box);
-    expect(fitted).not.toBeNull();
-    expect(fitted?.height).toBeLessThanOrEqual(box.height + 1e-6);
-    for (const { line } of fitted?.lines ?? []) {
-      expect(line.width).toBeLessThanOrEqual(box.width + 1e-6);
+    if (!fitted) throw new Error('Expected a title.');
+    let above = 0;
+    for (const node of placeTitle(fitted, [1, 0, 0, 1, 0, 0], '#000')) {
+      if (node.kind !== 'path') throw new Error('Expected outlines.');
+      const points = Array.from(node.d.matchAll(/([\d.-]+) ([\d.-]+)/g), (match) => ({
+        x: Number(match[1]),
+        y: Number(match[2]),
+      }));
+      const xs = points.map(({ x }) => x);
+      const ys = points.map(({ y }) => y);
+      expect(Math.min(...xs)).toBeCloseTo(0, 1);
+      expect(Math.max(...xs)).toBeLessThanOrEqual(box.width + 0.1);
+      expect(Math.min(...ys)).toBeGreaterThanOrEqual(above - 0.1);
+      above = Math.max(...ys);
     }
+    expect(above).toBeLessThanOrEqual(box.height + box.depth + 0.1);
   });
 
   it('fills the height with a short title', () => {

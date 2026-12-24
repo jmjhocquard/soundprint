@@ -68,7 +68,7 @@ export function useImport(onImported: (source: Source) => void) {
     try {
       const analysis = await importAudio(file, {
         signal,
-        onStage: (_, progress) => {
+        onProgress: (progress) => {
           if (!signal.aborted) setActivity({ state: 'reading', name: file.name, progress });
         },
       });
@@ -82,5 +82,8 @@ export function useImport(onImported: (source: Source) => void) {
     }
   };
 
-  return { activity, start, cancel };
+  const dismiss = () =>
+    setActivity((current) => (current.state === 'failed' ? { state: 'idle' } : current));
+
+  return { activity, start, cancel, dismiss };
 }

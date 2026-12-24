@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { formatChannels, formatDuration, shorten } from '../poster/figures.ts';
 import type { Activity, Source } from './session.ts';
 
@@ -13,8 +13,14 @@ interface Props {
 export function SourcePanel({ source, activity, onFile, onCancel, onDemo }: Props) {
   const picker = useRef<HTMLInputElement>(null);
   const chooser = useRef<HTMLButtonElement>(null);
+  const problem = useRef<HTMLParagraphElement>(null);
   const { analysis, kind, name } = source;
   const reading = activity.state === 'reading';
+
+  // A file can be dropped while the panel is scrolled away, so bring its error into view.
+  useEffect(() => {
+    if (activity.state === 'failed') problem.current?.scrollIntoView({ block: 'nearest' });
+  }, [activity]);
 
   // Cancel and Use demo disappear when pressed, so focus moves to the button that stays.
   const leave = (action: () => void) => () => {
@@ -76,7 +82,7 @@ export function SourcePanel({ source, activity, onFile, onCancel, onDemo }: Prop
         }}
       />
       {activity.state === 'failed' && (
-        <p className="error" role="alert">
+        <p className="error" role="alert" ref={problem}>
           {activity.message} The poster is unchanged.
         </p>
       )}
