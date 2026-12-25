@@ -7,6 +7,7 @@ import { openingSettings } from '../studio/settings.ts';
 import { keyOf, loadDemo } from '../studio/sources.ts';
 import { pictureOf } from './files.ts';
 import { Keeper, type Notes } from './keeper.ts';
+import { hasLink, readLink } from './links.ts';
 import { PresetShelf } from './presetShelf.ts';
 import { Session, type Sound } from './session.ts';
 
@@ -79,10 +80,10 @@ export interface Studio {
   keeper: Keeper;
   shelf: PresetShelf;
   /** What there is to say about how it opened. */
-  rescued: boolean;
+  came: 'rescued' | 'broken-link' | 'newer-link' | null;
 }
 
-/** Opens what was open last, or the first sheet. */
+/** Opens the sheet of a link, what was open last, or the first sheet. */
 export async function openStudio(): Promise<Studio> {
   const { store, why } = await openStore();
   const [notes, mine] = [storageOf('localStorage'), storageOf('sessionStorage')];
@@ -98,10 +99,19 @@ export async function openStudio(): Promise<Studio> {
   });
   const keeper: Keeper = new Keeper({ session, store, why, notes, look: () => lookOf(session) });
   const wanted = read(mine, HERE) ?? read(notes, LAST);
-  const how = await keeper.resume(wanted || null);
-  if (how === 'none') await keeper.start(first, { force: true });
+  const link = await readLink(window.location.hash);
+  const linked = typeof link === 'string' ? null : link;
+  const how = await keeper.resume(linked ? null : wanted || null);
+  if (linked) await keeper.start(linked.doc, { force: true });
+  else if (how === 'none') await keeper.start(first, { force: true });
+  const arrived = linked ? keeper.id : null;
   const remember = () => {
     const { state } = keeper.keeping;
+    // From here on the document is another than the one in the address.
+    if (hasLink(window.location.hash) && (state !== 'untouched' || keeper.id !== arrived)) {
+      const { pathname, search } = window.location;
+      window.history.replaceState(null, '', pathname + search);
+    }
     if (state === 'kept') write(notes, LAST, keeper.id);
     // Also before it is written: the page may go away first, and the note it leaves has this name.
     write(mine, HERE, state === 'untouched' ? '' : keeper.id);
@@ -118,7 +128,9 @@ export async function openStudio(): Promise<Studio> {
   });
   void ownFonts(session, store);
   void store?.tidy().catch(() => {});
-  return { session, keeper, shelf: new PresetShelf(store), rescued: how === 'rescued' };
+  const came =
+    typeof link === 'string' ? (`${link}-link` as const) : how === 'rescued' ? how : null;
+  return { session, keeper, shelf: new PresetShelf(store), came };
 }
 
 /** Fonts of earlier visits, one after another, so that the sheet can be used meanwhile. */

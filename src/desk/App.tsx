@@ -7,7 +7,14 @@ import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal';
 import { StackIcon } from '@phosphor-icons/react/dist/csr/Stack';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { DemoId } from '../audio/demos.ts';
 import { writeLength } from '../doc/formats.ts';
 import { LIMITS } from '../doc/read.ts';
@@ -47,6 +54,7 @@ import { areaOf, type Drawable, type Point, type Tool } from './hand.ts';
 import { Inspector } from './Inspector.tsx';
 import type { Keeper } from './keeper.ts';
 import type { Sight } from './keys.ts';
+import { linkTo, readLink } from './links.ts';
 import { ObjectMenu } from './ObjectMenu.tsx';
 import { PresetBrowser } from './PresetBrowser.tsx';
 import { Layers } from './panels/Layers.tsx';
@@ -74,7 +82,12 @@ const SNAPS = [
   ['objects', 'Other objects'],
 ] as const;
 
-export function App({ session, keeper, shelf, rescued }: Studio) {
+const LINK_TROUBLE = {
+  'broken-link': 'That link is damaged and could not be opened.',
+  'newer-link': 'That link was made with a newer Soundprint. Reload the page to get it.',
+};
+
+export function App({ session, keeper, shelf, came }: Studio) {
   const { editor } = session;
   const view = useSyncExternalStore(editor.subscribe, () => editor.view);
   const stage = useRef<StageHandle>(null);
@@ -152,8 +165,9 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
     if (why) alert(`This document is not kept. ${TROUBLES[why]}`);
   }, [why, alert]);
   useEffect(() => {
-    if (rescued) note('Your last changes are back.');
-  }, [rescued, note]);
+    if (came === 'rescued') note('Your last changes are back.');
+    else if (came) alert(LINK_TROUBLE[came]);
+  }, [came, note, alert]);
   useEffect(
     () =>
       keeper.onSplit(() =>
@@ -206,6 +220,38 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
       );
       return true;
     });
+  // A link opened in this same tab changes only the address, so the page does not load again.
+  const follow = useEffectEvent(async () => {
+    const link = await readLink(window.location.hash);
+    if (link === null) return;
+    if (typeof link === 'string') return alert(LINK_TROUBLE[`${link}-link`]);
+    await replace(async (force) => {
+      if (!force && !(await keeper.flush())) return false;
+      window.location.reload();
+      return true;
+    });
+  });
+  useEffect(() => {
+    const listener = () => void follow();
+    window.addEventListener('hashchange', listener);
+    return () => window.removeEventListener('hashchange', listener);
+  }, []);
+  const copyLink = async () => {
+    const { hash, ...link } = await linkTo(editor.doc);
+    if (hash === null) {
+      return alert('This sheet is too large for a link. Save it as a file instead.');
+    }
+    const { origin, pathname } = window.location;
+    const left = 'without' in link ? link.without : [];
+    const more = left.length ? `, but not your ${left.join(' or your ')}` : '';
+    try {
+      await navigator.clipboard.writeText(origin + pathname + hash);
+      note(`Link copied. The whole sheet is in it${more}.`);
+    } catch {
+      window.history.replaceState(null, '', hash);
+      note(`The link is in the address bar. The whole sheet is in it${more}.`);
+    }
+  };
   const startNew = () =>
     replace(async (force) => {
       if (!(await keeper.start(openingDoc(), { force }))) return false;
@@ -445,6 +491,9 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
                 <Menu.Item className="menu-item menu-item-plain" onClick={save}>
                   Save as a file
                   <span>{written('Mod+S')}</span>
+                </Menu.Item>
+                <Menu.Item className="menu-item menu-item-plain" onClick={copyLink}>
+                  Copy a link
                 </Menu.Item>
               </Menu.Popup>
             </Menu.Positioner>
