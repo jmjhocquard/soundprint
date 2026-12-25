@@ -40,6 +40,8 @@ export interface StageHandle {
   cancel(): boolean;
   /** Whether a pointer is changing something right now. */
   busy(): boolean;
+  /** Counts the times a pointer has moved the view. */
+  moves(): number;
 }
 
 export interface StageProps {
@@ -48,6 +50,8 @@ export interface StageProps {
   view: View;
   pictures: Pictures;
   tool: Tool;
+  /** For as long as this is on, a pointer moves the view, whatever the tool. */
+  gliding: boolean;
   snapTo: SnapTo | null;
   /** Shows margins, grid and guides. */
   aids: boolean;
@@ -92,6 +96,7 @@ export function Stage(props: StageProps) {
 
   const place = (next: Camera) => setChosen(held(next, size, page));
   const middle = () => [size.width / 2, size.height / 2] as const;
+  const moves = useRef(0);
   const now = useRef({ camera, props, place });
   useLayoutEffect(() => {
     now.current = { camera, props, place };
@@ -102,8 +107,14 @@ export function Stage(props: StageProps) {
       new Hand({
         editor,
         camera: () => now.current.camera,
-        setCamera: (next) => now.current.place(next),
-        tool: () => (now.current.props.clean ? 'pan' : now.current.props.tool),
+        setCamera: (next) => {
+          moves.current++;
+          now.current.place(next);
+        },
+        tool: () => {
+          const { clean, gliding, tool } = now.current.props;
+          return clean || gliding ? 'pan' : tool;
+        },
         draw: (...how) => now.current.props.onDraw(...how),
         mark: setMarks,
         snapTo: () => now.current.props.snapTo,
@@ -134,6 +145,7 @@ export function Stage(props: StageProps) {
       return busy;
     },
     busy: () => hand.busy,
+    moves: () => moves.current,
   }));
 
   const zoom = camera.scale / ACTUAL_SIZE;

@@ -141,14 +141,16 @@ describe('keys', () => {
   let keys: Keys;
   let busy = false;
   let previewing = false;
+  let moves = 0;
   beforeEach(() => {
-    [busy, previewing] = [false, false];
+    [busy, previewing, moves] = [false, false, 0];
     editor = new Editor(plain(box('a', 20, 20), box('b', 60, 60)), resources());
     host = {
       ...{ editor, busy: () => busy, cancel: vi.fn(), enter: vi.fn(), leave: () => false },
       ...{ tool: vi.fn(), fit: vi.fn(), zoomBy: vi.fn(), zoomTo: vi.fn(), look: vi.fn() },
       ...{ save: vi.fn(), open: vi.fn(), export: vi.fn() },
       ...{ toggle: vi.fn(), previewing: () => previewing },
+      ...{ play: vi.fn(), glide: vi.fn(), moves: () => moves },
     };
     keys = new Keys(host);
   });
@@ -253,6 +255,39 @@ describe('keys', () => {
     expect(placeOf(editor, 'a').flipX).toBe(true);
     down('t', 'control');
     expect(host.tool).toHaveBeenCalledTimes(4);
+  });
+
+  it('play and stop with a tap on the space bar, once however long it repeats', () => {
+    expect(down(' ')).toBe(true);
+    expect(down(' ', 'sheet', { repeat: true })).toBe(true);
+    expect(host.play).not.toHaveBeenCalled();
+    keys.up(' ');
+    keys.up(' ');
+    expect(host.play).toHaveBeenCalledOnce();
+    expect(vi.mocked(host.glide).mock.calls).toStrictEqual([[true], [false]]);
+    previewing = true;
+    down(' ');
+    keys.up(' ');
+    expect(host.play).toHaveBeenCalledTimes(2);
+  });
+
+  it('do not play when the space bar was held to move the view, or was let go elsewhere', () => {
+    down(' ');
+    moves += 3;
+    keys.up(' ');
+    down(' ');
+    keys.release();
+    keys.up(' ');
+    expect(host.play).not.toHaveBeenCalled();
+    expect(vi.mocked(host.glide).mock.calls).toStrictEqual([[true], [false], [true], [false]]);
+  });
+
+  it('leave the space bar to buttons and to whoever types', () => {
+    for (const focus of ['control', 'typing'] as const) expect(down(' ', focus)).toBe(false);
+    expect(down('Mod+ ')).toBe(false);
+    keys.up(' ');
+    expect(host.play).not.toHaveBeenCalled();
+    expect(host.glide).not.toHaveBeenCalled();
   });
 
   it('show and hide what helps', () => {

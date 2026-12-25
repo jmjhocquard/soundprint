@@ -5,6 +5,7 @@ import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { DemoId } from '../audio/demos.ts';
 import { writeLength } from '../doc/formats.ts';
 import { LIMITS } from '../doc/read.ts';
 import type { ImageObject } from '../doc/types.ts';
@@ -12,20 +13,32 @@ import * as act from '../editor/actions.ts';
 import { boundsOfAll } from '../editor/geometry.ts';
 import { newArt, newImage, newShape, newText, newTexture, placeFor } from '../editor/make.ts';
 import { selectable } from '../editor/pick.ts';
+import { setSound } from '../editor/sound.ts';
 import { find, insert, isHeld, update } from '../editor/tree.ts';
 import { download } from '../render/download.ts';
 import { Button } from '../studio/controls.tsx';
 import { Wordmark } from '../studio/icons.tsx';
+import { useLoader } from '../studio/sources.ts';
 import { useFileDrop } from '../studio/useFileDrop.ts';
+import { usePlayer } from '../studio/usePlayer.ts';
 import { COMMANDS, written } from './commands.ts';
 import { Export } from './Export.tsx';
-import { DOC_ENDING, docFile, isDocFile, openFailure, readDocFile, stemOf } from './files.ts';
+import {
+  DOC_ENDING,
+  docFile,
+  isAudio,
+  isDocFile,
+  openFailure,
+  readDocFile,
+  stemOf,
+} from './files.ts';
 import { areaOf, type Drawable, type Point, type Tool } from './hand.ts';
 import { Inspector } from './Inspector.tsx';
 import type { SIGHT_KEYS } from './keys.ts';
 import { ObjectMenu } from './ObjectMenu.tsx';
 import { Layers } from './panels/Layers.tsx';
 import { PictureError } from './pictures.ts';
+import { SoundBar } from './SoundBar.tsx';
 import { Stage, type StageHandle } from './Stage.tsx';
 import type { Session } from './session.ts';
 import { Toolbar } from './Toolbar.tsx';
@@ -48,6 +61,7 @@ export function App({ session }: { session: Session }) {
   const stage = useRef<StageHandle>(null);
   const picker = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
+  const tape = useRef<HTMLInputElement>(null);
   /** The picture that the next chosen file takes the place of. */
   const replacing = useRef<string | null>(null);
   const [writing, setWriting] = useState<string | null>(null);
@@ -87,6 +101,8 @@ export function App({ session }: { session: Session }) {
     if (!unpacked) return alert('That file could not be read.');
     const { read, pictures } = unpacked;
     if (!read.ok) return alert(openFailure(read.reason));
+    // A sound still being read was meant for the document that was open.
+    loader.cancel();
     // A damaged picture leaves a gap that can be filled again. The rest still opens.
     await Promise.allSettled(
       [...pictures].map(([asset, picture]) => session.pictures.restore(asset, picture)),
@@ -178,13 +194,31 @@ export function App({ session }: { session: Session }) {
     if (box) stage.current?.look(box);
   };
 
-  const over = useFileDrop((file) =>
-    isDocFile(file)
-      ? open(file)
-      : file.type.startsWith('image/')
-        ? show(file)
-        : alert('That file is neither a Soundprint document nor a picture.'),
-  );
+  const loader = useLoader((source) => {
+    const id = source.demo ?? source.key ?? source.id;
+    // One that is here already is not kept twice.
+    if (session.sound(id)) URL.revokeObjectURL(source.url);
+    else session.addSound(id, source);
+    editor.edit('Change sound', (now) => setSound(now, { id, name: source.name }));
+    if (source.map.peak === 0) alert('This file is silent, so there is nothing to draw.');
+  });
+  const openDemo = (id: DemoId) => {
+    const known = session.sound(id);
+    if (!known) return loader.openDemo(id);
+    loader.cancel();
+    editor.edit('Change sound', (now) => setSound(now, { id, name: known.name }));
+  };
+  const { activity } = loader;
+  const sound = session.sound(view.doc.sound?.id);
+  const player = usePlayer(sound?.url ?? null, sound?.map.duration ?? 0, view.doc.range);
+  const [gliding, setGliding] = useState(false);
+
+  const over = useFileDrop((file) => {
+    if (isDocFile(file)) open(file);
+    else if (file.type.startsWith('image/')) show(file);
+    else if (isAudio(file)) loader.openFile(file);
+    else alert('That file is not a sound, a picture or a Soundprint document.');
+  });
   useKeys({
     editor,
     busy: () => stage.current?.busy() ?? false,
@@ -198,6 +232,9 @@ export function App({ session }: { session: Session }) {
     tool: setTool,
     toggle,
     previewing: () => preview,
+    play: player.toggle,
+    glide: setGliding,
+    moves: () => stage.current?.moves() ?? 0,
     fit: () => stage.current?.fit(),
     zoomBy: (way) => stage.current?.zoomBy(way),
     zoomTo: (share) => stage.current?.zoomTo(share),
@@ -384,7 +421,7 @@ export function App({ session }: { session: Session }) {
             ref={stage}
             {...{ editor, view, length, writing }}
             pictures={session.pictures.get}
-            tool={tool}
+            {...{ tool, gliding }}
             snapTo={snapTo}
             aids={sights.guides}
             rulers={sights.rulers}
@@ -395,7 +432,32 @@ export function App({ session }: { session: Session }) {
             onZoom={setZoom}
             onWritten={doneWriting}
           >
-            <div className="messages" data-over role={said?.tone === 'alert' ? 'alert' : 'status'}>
+            <div
+              className="messages"
+              data-over
+              role={said?.tone === 'alert' || activity.state === 'failed' ? 'alert' : 'status'}
+            >
+              {activity.state === 'reading' && (
+                <div className="message">
+                  <p>
+                    {activity.progress > 0 ? 'Measuring' : 'Reading'} {activity.name}
+                  </p>
+                  <progress
+                    aria-label="Measuring"
+                    max={1}
+                    {...(activity.progress > 0 && { value: activity.progress })}
+                  />
+                  <Button label="Cancel" onClick={loader.cancel} />
+                </div>
+              )}
+              {activity.state === 'failed' && (
+                <div className="message message-alert">
+                  <p>
+                    {activity.name}: {activity.message}
+                  </p>
+                  <Button bare label="Close" icon={<XIcon size={16} />} onClick={loader.dismiss} />
+                </div>
+              )}
               {said && (
                 <div className={`message${said.tone === 'alert' ? ' message-alert' : ''}`}>
                   <p>{said.text}</p>
@@ -418,8 +480,25 @@ export function App({ session }: { session: Session }) {
           </Stage>
         </div>
       </ObjectMenu>
+      <input
+        ref={tape}
+        type="file"
+        hidden
+        accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm"
+        aria-label="Audio file"
+        onChange={({ target }) => {
+          const [file] = target.files ?? [];
+          target.value = '';
+          if (file) loader.openFile(file);
+        }}
+      />
+      <SoundBar
+        {...{ session, editor, view, player }}
+        onOpen={() => tape.current?.click()}
+        onDemo={openDemo}
+      />
       <Inspector {...{ session, view }} onPicture={choosePicture} />
-      {over && <div className="drop">Drop a picture or a document</div>}
+      {over && <div className="drop">Drop a sound, a picture or a document</div>}
     </main>
   );
 }

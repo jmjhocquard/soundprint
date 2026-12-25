@@ -1,10 +1,11 @@
-import { type PointerEvent, useState } from 'react';
+import { useState } from 'react';
 import type { Strategy } from '../doc/page.ts';
 import type { Leaf } from '../doc/types.ts';
 import type { View } from '../editor/editor.ts';
 import { nameOf } from '../editor/names.ts';
 import { find, leavesIn } from '../editor/tree.ts';
 import { InfoLine } from '../studio/InfoLine.tsx';
+import { holding } from './holding.ts';
 import { Artwork } from './panels/Artwork.tsx';
 import { PicturePanel, TexturePanel } from './panels/Picture.tsx';
 import { Holding, Mixing, Position } from './panels/Position.tsx';
@@ -42,28 +43,8 @@ export function Inspector({ session, view, onPicture }: InspectorProps) {
         ? nameOf(doc, shown, only)
         : doc.name || 'Sheet';
 
-  /** Everything a held slider did is one step. The pointer can be let go anywhere. */
-  const hold = (event: PointerEvent) => {
-    if (event.button !== 0) return;
-    const stop = new AbortController();
-    const end = () => {
-      stop.abort();
-      // After the slider has had its last word.
-      queueMicrotask(() => editor.settle());
-    };
-    window.addEventListener('pointerup', end, { signal: stop.signal });
-    window.addEventListener('pointercancel', end, { signal: stop.signal });
-  };
   return (
-    <aside
-      className="desk-inspector"
-      aria-label="Settings"
-      onPointerDown={hold}
-      onBlur={() => editor.settle()}
-      onKeyUp={({ target }) => {
-        if (target instanceof HTMLInputElement && target.type === 'range') editor.settle();
-      }}
-    >
+    <aside className="desk-inspector" aria-label="Settings" {...holding(editor)}>
       <h2 className="inspector-title" title={title}>
         {title}
       </h2>

@@ -10,6 +10,8 @@ export interface Source {
   id: string;
   kind: 'demo' | 'file';
   demo?: DemoId;
+  /** The same for the same file, whenever it is opened. */
+  key?: string;
   /** File name, or the demo's title. */
   name: string;
   map: SoundMap;
@@ -23,6 +25,26 @@ export type Activity =
   | { state: 'failed'; name: string; message: string };
 
 let serial = 0;
+
+const PIECE = 1 << 23;
+
+/**
+ * A name for what is in a file. All of it counts: parts exported from one song
+ * are equally long, and often silent at both ends. It goes piece by piece, so
+ * that a long file is not in memory once more. Only a page that came over a
+ * safe connection can do this.
+ */
+export async function keyOf(file: Blob): Promise<string | undefined> {
+  if (!globalThis.crypto?.subtle) return undefined;
+  const digest = async (part: Blob) =>
+    new Uint8Array(await crypto.subtle.digest('SHA-256', await part.arrayBuffer()));
+  const pieces: Uint8Array<ArrayBuffer>[] = [];
+  for (let at = 0; at < file.size; at += PIECE) {
+    pieces.push(await digest(file.slice(at, at + PIECE)));
+  }
+  const letters = [...(await digest(new Blob(pieces))).subarray(0, 16)];
+  return `s-${letters.map((byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+}
 
 /** A file that cannot even be opened is unreadable. A demo that fails is our own fault. */
 const failureOf = (error: unknown, file: boolean) =>
@@ -87,9 +109,11 @@ export function useLoader(onLoaded: (source: Source) => void) {
   const openFile = (file: File) =>
     run(file.name, file.size, async (signal, onProgress) => {
       const map = await importAudio(file, { signal, onProgress });
+      const key = await keyOf(file);
       return {
         id: `sound-${++serial}`,
         kind: 'file',
+        ...(key && { key }),
         name: file.name,
         map,
         url: URL.createObjectURL(file),

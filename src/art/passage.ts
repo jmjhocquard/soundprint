@@ -13,6 +13,9 @@ export interface Range {
   to: number;
 }
 
+/** The shortest passage worth drawing, as a share of the sound. */
+export const SHORTEST_PASSAGE = 0.01;
+
 export interface Reading {
   /** Levels at or below this print as nothing, 0 to 1. */
   floor: number;

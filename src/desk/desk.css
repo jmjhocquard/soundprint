@@ -4,7 +4,7 @@
   display: grid;
   height: 100dvh;
   overflow: clip;
-  grid-template: "header header header" 48px "side stage inspector" minmax(0, 1fr) / 232px minmax(
+  grid-template: "header header header" 48px "side stage inspector" minmax(0, 1fr) "sound sound inspector" auto / 232px minmax(
       0,
       1fr
     ) 288px;
@@ -638,6 +638,60 @@
   }
 }
 
+.desk-sound {
+  grid-area: sound;
+  min-width: 0;
+}
+.desk-sound .transport {
+  grid-template-columns: auto auto minmax(0, 1fr);
+  min-height: 80px;
+}
+.desk-sound .transport-keys {
+  width: auto;
+}
+.desk-sound .clock {
+  min-width: 82px;
+}
+.desk-sound .play {
+  width: 48px;
+  height: 48px;
+}
+.desk-sound .wave {
+  height: 42px;
+}
+.sound-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 8px;
+  align-items: center;
+  width: 196px;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  text-align: left;
+  color: inherit;
+  background: var(--strip-line);
+}
+.sound-choice-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sound-choice-facts {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: var(--strip-soft);
+}
+.sound-missing {
+  grid-column: 2 / 4;
+}
+.desk-stage progress {
+  width: 120px;
+  accent-color: var(--panel);
+}
+
 /* ------------------------------------------------------------- The sheet */
 
 .desk-stage {
@@ -799,7 +853,7 @@
 .desk[data-preview] {
   grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr);
 }
-.desk[data-preview] :is(.header, .desk-side, .desk-inspector) {
+.desk[data-preview] :is(.header, .desk-side, .desk-inspector, .desk-sound) {
   display: none;
 }
 .preview-end {
@@ -812,7 +866,7 @@
 
 @media (max-width: 899px) {
   .desk {
-    grid-template: "header" auto "stage" minmax(0, 1fr) "inspector" minmax(0, 34dvh) / minmax(
+    grid-template: "header" auto "stage" minmax(0, 1fr) "sound" auto "inspector" minmax(0, 34dvh) / minmax(
         0,
         1fr
       );

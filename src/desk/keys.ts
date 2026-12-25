@@ -25,6 +25,12 @@ export interface KeyHost {
   tool(tool: Tool): void;
   /** Shows or hides something, or turns lining up on or off. */
   toggle(what: 'rulers' | 'guides' | 'snap' | 'preview'): void;
+  /** Starts or stops the sound. */
+  play(): void;
+  /** While the space bar is down, the pointer moves the view. */
+  glide(on: boolean): void;
+  /** Counts the times a pointer has moved the view. */
+  moves(): number;
   /** Whether only the picture is shown, so that nothing on it can be changed. */
   previewing(): boolean;
   fit(): void;
@@ -66,6 +72,8 @@ const ARROWS: Record<string, readonly [number, number]> = {
 export class Keys {
   readonly #host: KeyHost;
   #nudging = false;
+  /** What `moves` was when the space bar went down. */
+  #space: number | null = null;
 
   constructor(host: KeyHost) {
     this.#host = host;
@@ -80,6 +88,12 @@ export class Keys {
       // Nothing else changes the sheet while something on it is held.
       return press.key === 'Escape' || press.mod;
     }
+    if (press.key === ' ' && focus === 'sheet' && !press.mod && !press.alt) {
+      if (press.repeat || this.#space !== null) return true;
+      this.#space = this.#host.moves();
+      this.#host.glide(true);
+      return true;
+    }
     if (press.mod && !press.alt && this.#file(press)) return true;
     if (this.#host.previewing()) return this.#look(press);
     // Escape lets go of an object from its settings too. Lists and menus keep it for themselves.
@@ -91,12 +105,26 @@ export class Keys {
   }
 
   up(key: string): void {
-    if (!(key in ARROWS)) return;
-    this.release();
+    if (key === ' ' && this.#space !== null) {
+      // Held to move the view it does that. Tapped, it plays.
+      const moved = this.#host.moves() !== this.#space;
+      this.#space = null;
+      this.#host.glide(false);
+      if (!moved) this.#host.play();
+      return;
+    }
+    if (key in ARROWS) this.#rest();
+  }
+
+  /** Nothing is held any more, as when the window loses the keyboard. */
+  release(): void {
+    if (this.#space !== null) this.#host.glide(false);
+    this.#space = null;
+    this.#rest();
   }
 
   /** Ends a row of steps with the arrow keys. */
-  release(): void {
+  #rest(): void {
     if (!this.#nudging) return;
     this.#nudging = false;
     // The pointer has an edit of its own by now, which is not over yet.

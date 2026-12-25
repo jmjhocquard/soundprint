@@ -30,6 +30,7 @@ export default defineConfig({
         'studio.spec.ts',
         'studio-sheet.spec.ts',
         'studio-inspector.spec.ts',
+        'studio-sound.spec.ts',
       ],
     },
   ],

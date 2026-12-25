@@ -2,8 +2,8 @@ import { Slider } from '@base-ui/react/slider';
 import { PauseIcon } from '@phosphor-icons/react/dist/csr/Pause';
 import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
 import { StampIcon } from '@phosphor-icons/react/dist/csr/Stamp';
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import type { Range } from '../art/passage.ts';
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
+import { type Range, SHORTEST_PASSAGE } from '../art/passage.ts';
 import { COLUMNS, type SoundMap } from '../audio/soundmap.ts';
 import { formatDuration } from '../sheet/figures.ts';
 import { Button, useHint } from './controls.tsx';
@@ -12,23 +12,24 @@ import { useMedia } from './useMedia.ts';
 import type { Player } from './usePlayer.ts';
 import { useSize } from './useSize.ts';
 
-/** The shortest passage worth drawing, as a share of the sound. */
-const SHORTEST = 0.01;
 const STEP = 0.001;
 
 interface TransportProps {
-  source: Source;
+  source: Pick<Source, 'map'>;
   range: Range;
   player: Player;
-  follow: boolean;
+  follow?: boolean;
   /** False when the person asked for less motion. Only the playhead moves then. */
-  canFollow: boolean;
-  onFollow: (follow: boolean) => void;
+  canFollow?: boolean;
+  /** Left out where nothing prints along. */
+  onFollow?: (follow: boolean) => void;
+  /** In front of everything else. */
+  lead?: ReactNode;
   onRange: (range: Range) => void;
 }
 
 export function Transport(props: TransportProps) {
-  const { source, range, player, follow, canFollow, onFollow, onRange } = props;
+  const { source, range, player, follow = false, canFollow = false, onFollow, onRange } = props;
   const { map } = source;
   const track = useRef<HTMLDivElement>(null);
   const wave = useRef<HTMLCanvasElement>(null);
@@ -75,6 +76,7 @@ export function Transport(props: TransportProps) {
 
   return (
     <section className="transport" aria-label="Playback and passage">
+      {props.lead}
       <div className="transport-keys">
         <button
           type="button"
@@ -95,16 +97,18 @@ export function Transport(props: TransportProps) {
               : `${formatDuration(range.from * map.duration)}\u2013${formatDuration(range.to * map.duration)}`}
           </span>
         </p>
-        <Button
-          bare
-          className="follow"
-          label="Print along"
-          hint="While the sound plays, each mark prints at the moment it was heard."
-          icon={<StampIcon size={18} />}
-          pressed={follow && canFollow}
-          disabled={!canFollow}
-          onClick={() => onFollow(!follow)}
-        />
+        {onFollow && (
+          <Button
+            bare
+            className="follow"
+            label="Print along"
+            hint="While the sound plays, each mark prints at the moment it was heard."
+            icon={<StampIcon size={18} />}
+            pressed={follow && canFollow}
+            disabled={!canFollow}
+            onClick={() => onFollow(!follow)}
+          />
+        )}
       </div>
 
       <div className="tape">
@@ -117,7 +121,7 @@ export function Transport(props: TransportProps) {
           max={1}
           step={STEP}
           largeStep={0.05}
-          minStepsBetweenValues={SHORTEST / STEP}
+          minStepsBetweenValues={SHORTEST_PASSAGE / STEP}
           thumbCollisionBehavior="none"
           onValueChange={([from, to]) => onRange({ from: from as number, to: to as number })}
         >
