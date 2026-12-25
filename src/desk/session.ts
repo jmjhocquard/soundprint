@@ -268,9 +268,13 @@ const assetsIn = (nodes: readonly SceneNode[]): string[] =>
     return node.kind === 'branch' ? assetsIn([...(node.mask ?? []), ...node.children]) : [];
   });
 
-/** Styles of the texts that are printed, as the layout leaves them. */
-function shownStyles({ objects }: Evaluated): TextStyle[] {
-  return [...objects.values()].flatMap((leaf) =>
-    leaf.kind === 'text' && !leaf.hidden ? [leaf.style] : [],
+/**
+ * Styles of the texts that are printed, as the layout leaves them, and of those
+ * it could only leave out because their font is not there.
+ */
+function shownStyles({ objects, notices }: Evaluated): TextStyle[] {
+  const waiting = new Set(notices.flatMap(({ kind, id }) => (kind === 'font' ? [id] : [])));
+  return [...objects].flatMap(([id, leaf]) =>
+    leaf.kind === 'text' && (!leaf.hidden || waiting.has(id)) ? [leaf.style] : [],
   );
 }

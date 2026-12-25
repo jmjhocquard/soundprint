@@ -11,7 +11,7 @@ import { NotReadyError, Session, type Sound } from '../src/desk/session.ts';
 import { readSights } from '../src/desk/useSights.ts';
 import { fromClassic } from '../src/doc/classic.ts';
 import { readDoc } from '../src/doc/read.ts';
-import type { Doc, DocObject, ShapeObject } from '../src/doc/types.ts';
+import type { Doc, DocObject, ShapeObject, TextObject } from '../src/doc/types.ts';
 import { Editor } from '../src/editor/editor.ts';
 import { addGuide, dropGuide, MOST_GUIDES } from '../src/editor/guides.ts';
 import * as tree from '../src/editor/tree.ts';
@@ -618,17 +618,21 @@ describe('a file', () => {
 describe('an export', () => {
   type State = 'ready' | 'loading' | 'failed' | 'idle' | 'unknown';
 
-  /** Fonts and artwork that arrive when a test says so. */
-  function made(doc: Doc, sound: () => Promise<Sound> | null = () => null) {
-    const none: Typefaces = { ...faces, cuts: () => [] };
+  /** Fonts and artwork that arrive when a test says so. With `late`, only that font is waited for. */
+  function made(doc: Doc, sound: () => Promise<Sound> | null = () => null, late?: string) {
+    const isLate = ({ font }: { font: string }) => late === undefined || font === late;
+    const none: Typefaces = {
+      ...faces,
+      cuts: (style) => (isLate(style) ? [] : faces.cuts(style)),
+    };
     let state: State = 'idle';
     let tell = () => {};
-    let arrive = () => {};
+    const waiting: (() => void)[] = [];
     const library = {
       get faces() {
         return state === 'ready' ? faces : none;
       },
-      state: () => state,
+      state: (style: { font: string }) => (isLate(style) ? state : 'ready'),
       subscribe: (listener: () => void) => {
         tell = listener;
         return () => {};
@@ -637,7 +641,7 @@ describe('an export', () => {
         if (state === 'ready' || state === 'failed') return Promise.resolve();
         state = 'loading';
         return new Promise<void>((resolve) => {
-          arrive = resolve;
+          waiting.push(resolve);
         });
       },
       retry: vi.fn(() => {
@@ -674,7 +678,7 @@ describe('an export', () => {
     const settle = async (next: State) => {
       state = next;
       tell();
-      arrive();
+      for (const arrive of waiting.splice(0)) arrive();
       await new Promise((resolve) => setTimeout(resolve));
     };
     const draw = async (ok = true) => {
@@ -757,6 +761,27 @@ describe('an export', () => {
     await tick();
     await mute.settle('failed');
     expect(String(unset.error)).toContain('typeface');
+  });
+
+  it('waits for a title whose font comes last, which the layout leaves out until then', async () => {
+    const title = sheet().objects.find(({ role }) => role === 'title') as TextObject;
+    const { session, settle, draw } = made(sheet(), ballast, title.style.font);
+    await tick();
+    const result = session.complete();
+    const seen = watch(result);
+    const small = session.sample(sheet(), new AbortController().signal);
+    const pictured = watch(small);
+    await draw();
+    await draw();
+    expect(seen.state).toBe('waiting');
+    expect(pictured.state).toBe('waiting');
+    await settle('ready');
+    await draw();
+    expect(seen.state).toBe('done');
+    const names = [(await result).shown, await small].map((shown) =>
+      shown?.scene.nodes.some(({ id }) => id === title.id),
+    );
+    expect(names).toEqual([true, true]);
   });
 
   it('makes a small picture only once its fonts are there', async () => {

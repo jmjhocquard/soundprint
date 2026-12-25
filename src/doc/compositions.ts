@@ -305,8 +305,8 @@ export const MODERN: readonly LayoutSpec[] = [
       const x = wide ? width - margin - side / 2 : width / 2;
       const y = (height - foot) / 2;
       const radius = desk.ring(x, y, side / 2, short * 0.12);
-      // Its corners stay inside the ring.
-      const art = radius * 2 * 0.67;
+      // A round drawing fills the ring. Of any other, the corners stay inside it.
+      const art = radius * 2 * (desk.round ? 0.87 : 0.67);
       desk.art({ x: x - art / 2, y: y - art / 2, width: art, height: art });
       if (wide) {
         const room = width - side - margin * 3;

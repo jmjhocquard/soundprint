@@ -214,17 +214,17 @@ export function evaluate(doc: Doc, resources: Resources): Evaluated {
   const map = doc.sound && resources.sound(doc.sound.id);
   const fields = fieldsOf(doc.details, map, doc.range, doc.sound?.name);
   const filled = (text: string) => fillIn(text, fields);
-  const set: SetText = (object, { text, style, sizing, width, height }) =>
-    setText(
-      {
-        text: filled(text ?? object.text),
-        style: { ...object.style, ...style },
-        sizing,
-        width,
-        height,
-      },
+  /** Texts the layout wanted to measure without having their font. It may have left them out. */
+  const unmeasured = new Set<string>();
+  const set: SetText = (object, { text, style, sizing, width, height }) => {
+    const look = { ...object.style, ...style };
+    const block = setText(
+      { text: filled(text ?? object.text), style: look, sizing, width, height },
       faces,
     );
+    if (block.lines.length === 0 && faces.cuts(look).length === 0) unmeasured.add(object.id);
+    return block;
+  };
 
   const leaves = leavesOf(doc.objects);
   // Objects placed by hand keep their room in the layout, or the whole sheet
@@ -272,6 +272,14 @@ export function evaluate(doc: Doc, resources: Resources): Evaluated {
         ? [{ kind: 'branch', id, name, alpha: opacity, blend, mask, children }]
         : [];
     });
+  const drawn = nodes(doc.objects);
+  for (const id of unmeasured) {
+    const text = objects.get(id);
+    if (text?.kind !== 'text' || notices.some((one) => one.kind === 'font' && one.id === id)) {
+      continue;
+    }
+    notices.push({ id, kind: 'font', detail: text.style.font });
+  }
   const { bleed } = page;
   const sheet: Matrix = [1, 0, 0, 1, -bleed, -bleed];
   const size = { width: page.width + bleed * 2, height: page.height + bleed * 2 };
@@ -281,7 +289,7 @@ export function evaluate(doc: Doc, resources: Resources): Evaluated {
       width: page.width,
       height: page.height,
       bleed,
-      nodes: nodes(doc.objects),
+      nodes: drawn,
       ground: fillOf(doc.ground, palette, size.width, size.height, sheet),
     },
     objects,

@@ -151,6 +151,13 @@ export class Desk {
     return [...this.credits, ...this.facts];
   }
 
+  /** Whether every artwork is one that stays inside a circle. */
+  get round(): boolean {
+    const isRound = (art: DocObject) =>
+      art.kind === 'art' && ROUND.includes(`${art.family}/${art.form}`);
+    return this.#art.length > 0 && this.#art.every(isRound);
+  }
+
   /** The artwork runs into the bleed wherever it reaches the edge of the sheet. */
   art(box: Box): void {
     const place = boxAt(this.#bled(box));
@@ -435,6 +442,7 @@ export class Desk {
   }
 }
 
+const ROUND: readonly string[] = ['orbit/groove', 'orbit/halo', 'orbit/needles', 'field/rings'];
 const TABLE_STEP = 1.15;
 /** Between captions of a cluster, in type sizes. */
 const CLUSTER_GAP = 2.4;

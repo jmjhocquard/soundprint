@@ -61,6 +61,26 @@ const withObjects = (...objects: DocObject[]): Doc => ({ ...opening(), layout: n
 const artOf = (doc: Doc) => doc.objects.find(({ kind }) => kind === 'art') as ArtObject;
 
 describe('evaluate', () => {
+  it('says when the layout left a title out because its font is not there', () => {
+    const doc = opening();
+    const title = doc.objects.find(({ role }) => role === 'title') as TextObject;
+    const late: Typefaces = {
+      ...faces,
+      cuts: (style) => (style.font === title.style.font ? [] : faces.cuts(style)),
+    };
+    const without = evaluate(doc, resources({ faces: late }));
+    // It has no size, so the layout could not place it.
+    expect(without.objects.get(title.id)?.hidden).toBe(true);
+    const told = without.notices.filter(({ kind }) => kind === 'font');
+    expect(told).toEqual([{ id: title.id, kind: 'font', detail: title.style.font }]);
+    expect(evaluate(doc, resources()).notices.some(({ kind }) => kind === 'font')).toBe(false);
+    // A layout without a title needs no font for it, and a hidden title neither.
+    const bare = { ...doc, layout: { title: 1, caption: 0.0165, id: 'bare' } };
+    expect(evaluate(bare, resources({ faces: late })).notices).toEqual([]);
+    const hidden = doc.objects.map((one) => (one.id === title.id ? { ...one, hidden: true } : one));
+    expect(evaluate({ ...doc, objects: hidden }, resources({ faces: late })).notices).toEqual([]);
+  });
+
   it('lists artwork that is not drawn yet, and shows the last one stretched into the frame', () => {
     const doc = opening();
     const none = evaluate(doc, resources({ art: () => undefined }));

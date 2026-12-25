@@ -180,7 +180,7 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'dawn-chorus', name: 'Dawn chorus', art: 'grain/planets', by: 'level' },
-        ...{ palette: 'airfield-at-dawn', layout: 'sleeve', font: 'cormorant' },
+        ...{ palette: 'airfield-at-dawn', layout: 'split', font: 'cormorant' },
         ...{ cut: { wght: 400 }, text: 'cormorant', small: 19, figures: 2, uses: SLEEVE },
       },
       {
@@ -294,8 +294,9 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ cut: { wght: 700 }, letters: 'lower', text: 'josefin-sans', uses: WALL },
       },
       {
-        ...{ id: 'blue-disc-ballet', name: 'Disc ballet', art: 'chord/nest', by: 'section' },
-        ...{ params: { moments: 9, weight: 80 }, palette: 'blue-disc', layout: 'round' },
+        ...{ id: 'blue-disc-ballet', name: 'Disc ballet', art: 'orbit/needles', by: 'section' },
+        ...{ params: { turns: 22, x: 0, y: 0, size: 100, hole: 24, weight: 90 } },
+        ...{ palette: 'blue-disc', layout: 'round' },
         ...{ font: 'league-spartan', cut: { wght: 800 }, letters: 'lower' },
         ...{ text: 'league-spartan', figures: 3, uses: SLEEVE },
       },
@@ -440,8 +441,8 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ small: 19, uses: POSTER },
       },
       {
-        ...{ id: 'marmalade-sun', name: 'Marmalade sun', art: 'polar/burst', by: 'section' },
-        ...{ params: { x: 0, y: 0, rings: 12 }, palette: 'marmalade', layout: 'round' },
+        ...{ id: 'marmalade-sun', name: 'Marmalade sun', art: 'field/rings', by: 'section' },
+        ...{ params: { lines: 34, weight: 6 }, palette: 'marmalade', layout: 'round' },
         ...{ font: 'manosque', text: 'josefin-sans', figures: 3, uses: BOTH },
       },
     ],
