@@ -44,6 +44,10 @@ A preset, a layout or a palette is an entry in a list: `src/presets/library.ts`,
 
 `node scripts/licences.ts` writes `public/third-party-licenses.txt` from what the site ships. Run it after a change of dependencies.
 
+## Pictures
+
+`node scripts/screenshots.ts` takes the pictures of the README from a running `pnpm preview`, by pressing what a person presses.
+
 ## Releases
 
 `.github/workflows` checks every push and deploys `main` once all checks pass. A release is a version in `package.json`, an entry in the [changelog](../CHANGELOG.md) and a tag.

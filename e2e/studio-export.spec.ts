@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { Doc } from '../src/doc/types.ts';
-import { isPlainJpeg } from '../src/output/jpeg.ts';
+import { isPlainJpeg, withoutProfile } from '../src/output/jpeg.ts';
 import {
   apart,
   documentIn,
@@ -65,9 +65,10 @@ test('makes what a photo lab, a post and a print shop ask for', async ({ studio 
   const [width, height] = sizeOf(photo);
   expect(Math.abs(width - inches(page.width))).toBeLessThanOrEqual(1);
   expect(Math.abs(height - inches(page.height))).toBeLessThanOrEqual(1);
-  // 300 pixels to the inch, both ways, and nothing in it that another program could misread.
+  // 300 pixels to the inch, both ways, and nothing in it that another program could misread. Some
+  // browsers add the profile of sRGB, which a photo lab can use.
   expect([...photo.bytes.subarray(13, 18)]).toEqual([1, 1, 44, 1, 44]);
-  expect(isPlainJpeg(photo.bytes, width, height)).toBe(true);
+  expect(isPlainJpeg(withoutProfile(photo.bytes), width, height)).toBe(true);
   await expect(status(studio)).toContainText('Saved ballast.jpg');
 
   await choose(studio, 'Made for', 'Posts and messages');

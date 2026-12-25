@@ -60,6 +60,29 @@ export function isPlainJpeg(bytes: Uint8Array, width: number, height: number): b
   );
 }
 
+/**
+ * The same file without the profile that says what its colours mean. Only for files that a canvas
+ * has just written: its colours are sRGB, which is what programs take for granted without one.
+ */
+export function withoutProfile(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+  const kept = [bytes.subarray(0, 2)];
+  let end = 2;
+  for (const { marker, from, to } of segmentsOf(bytes) ?? []) {
+    if (marker !== 0xe2) kept.push(bytes.subarray(end, to));
+    // Nothing but filling can stand between two parts.
+    else kept.push(bytes.subarray(end, from - 4));
+    end = to;
+  }
+  kept.push(bytes.subarray(end));
+  const out = new Uint8Array(kept.reduce((sum, { length }) => sum + length, 0));
+  let at = 0;
+  for (const part of kept) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+
 const JFIF = [0x4a, 0x46, 0x49, 0x46, 0];
 
 /** The same file, with a note of how many pixels go into an inch. */

@@ -67,6 +67,7 @@ Links and saved files hold what the sheet says, **the file name of the sound** a
 - **Vertical** setting of Japanese and Chinese is missing.
 - **Films** need a browser with WebCodecs.
 - **Tested** in Chromium, Firefox and WebKit on Linux, with phone and tablet sizes emulated. Not tested on physical phones or in Safari itself.
+- **Screen readers:** everything has names and roles, the sheet describes itself, and all of it works from a keyboard. That is checked by tests, not yet by somebody who uses a screen reader every day. [Reports](https://github.com/jmjhocquard/soundprint/issues) are welcome.
 
 ## Run it yourself
 

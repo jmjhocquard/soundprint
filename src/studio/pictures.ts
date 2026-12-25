@@ -1,4 +1,4 @@
-import { isPlainJpeg } from '../output/jpeg.ts';
+import { isPlainJpeg, withoutProfile } from '../output/jpeg.ts';
 import { pixelsIn } from '../output/pixels.ts';
 import type { Raster } from '../output/rasters.ts';
 
@@ -168,7 +168,10 @@ async function decode(file: Blob, own: boolean): Promise<Kept> {
   const type = isSolid(raster) ? 'image/jpeg' : 'image/png';
   const saved = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.94));
   if (!saved) throw new PictureError('This browser has no room for the picture.');
-  return withFile(raster, saved);
+  if (type !== 'image/jpeg') return withFile(raster, saved);
+  // Chromium and WebKit add a profile of 500 bytes that says nothing new.
+  const plain = withoutProfile(new Uint8Array(await saved.arrayBuffer()));
+  return withFile(raster, new Blob([plain], { type }));
 }
 
 /** Lets an SVG or a PDF take the file as it is, where any program shows it as this one does. */

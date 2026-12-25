@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPlainJpeg, withDensity } from '../src/output/jpeg.ts';
+import { isPlainJpeg, withDensity, withoutProfile } from '../src/output/jpeg.ts';
 import { pauses } from '../src/output/pause.ts';
 import { toPdf } from '../src/output/pdf.ts';
 import type { Raster } from '../src/output/rasters.ts';
@@ -75,6 +75,15 @@ describe('a JPEG passed on as it is', () => {
     expect(isPlainJpeg(jpeg(300, 200, { components: 1 }), 300, 200)).toBe(false);
     expect(isPlainJpeg(jpeg(300, 200, { start: 0xc3 }), 300, 200)).toBe(false);
     expect(isPlainJpeg(jpeg(300, 200), 200, 300)).toBe(false);
+  });
+
+  it('is one that a canvas wrote, once its profile is taken out', () => {
+    const written = jpeg(300, 200, { extra: [0xe2, 0xe2] });
+    expect(withoutProfile(written)).toEqual(jpeg(300, 200));
+    expect(withoutProfile(jpeg(300, 200))).toEqual(jpeg(300, 200));
+    // Anything else that is wrong with it stays wrong.
+    expect(isPlainJpeg(withoutProfile(jpeg(300, 200, { extra: [0xe1] })), 300, 200)).toBe(false);
+    expect(withoutProfile(Uint8Array.of(1, 2, 3))).toEqual(Uint8Array.of(1, 2, 3));
   });
 
   it('is not one with something behind its end', () => {
