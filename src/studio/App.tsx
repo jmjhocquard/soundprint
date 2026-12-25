@@ -52,7 +52,7 @@ import { Inspector } from './Inspector.tsx';
 import { Wordmark } from './icons.tsx';
 import type { Keeper } from './keeper.ts';
 import type { Sight } from './keys.ts';
-import { followLink, linkTo, readLink, setAddress } from './links.ts';
+import { followLink, linkTo, putInAddress, readLink } from './links.ts';
 import { ObjectMenu } from './ObjectMenu.tsx';
 import { PresetBrowser } from './PresetBrowser.tsx';
 import { Layers } from './panels/Layers.tsx';
@@ -285,7 +285,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
       await navigator.clipboard.writeText(origin + pathname + hash);
       note(`Link copied. The whole sheet is in it${more}.`);
     } catch {
-      setAddress(linked, hash);
+      putInAddress(linked, hash, keeper.id);
       note(`The link is in the address bar. The whole sheet is in it${more}.`);
     }
   };

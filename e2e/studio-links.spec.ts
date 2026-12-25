@@ -57,6 +57,24 @@ test('brings the whole sheet to somebody else', async ({ studio, browser }) => {
   await other.close();
 });
 
+test('goes on with the document when its own link is in the address', async ({ studio }) => {
+  await rename(studio, 'Mine');
+  await settled(studio);
+  // It is written a moment after the change.
+  await studio.waitForTimeout(1500);
+  const hash = await copyLink(studio);
+  await studio.reload();
+  await settled(studio);
+  expect(new URL(studio.url()).hash).toBe(hash);
+  await rename(studio, 'Still mine');
+  await expect.poll(() => new URL(studio.url()).hash).toBe('');
+  await studio.waitForTimeout(1500);
+  await studio.locator('.header .sound').click();
+  await studio.getByRole('menuitem', { name: 'Documents' }).click();
+  const list = studio.getByRole('dialog', { name: 'Documents' });
+  await expect(list.locator('.document-pick')).toHaveCount(1);
+});
+
 test('opens a link of version 1', async ({ page }) => {
   await page.goto(HOME + OLD);
   await settled(page);

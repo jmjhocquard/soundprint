@@ -7,7 +7,7 @@ import { PRESETS } from '../v1/presets.ts';
 import { openingSettings } from '../v1/settings.ts';
 import { pictureOf } from './files.ts';
 import { Keeper, type Notes } from './keeper.ts';
-import { hasLink, inAddress, isFollowing, readLink, setAddress } from './links.ts';
+import { hasLink, inAddress, isFollowing, ownLink, readLink, setAddress } from './links.ts';
 import { PresetShelf } from './presetShelf.ts';
 import { Session, type Sound } from './session.ts';
 import { keyOf, loadDemo } from './sources.ts';
@@ -167,9 +167,11 @@ export async function openStudio(): Promise<Studio> {
   const wanted = read(mine, HERE) ?? read(notes, LAST);
   const link = await readLink(window.location.hash);
   const linked = typeof link === 'string' ? null : link;
-  const opening = new Opening(notes, linked ? null : wanted);
-  const how = await keeper.resume(linked || opening.failed ? null : wanted || null);
-  if (linked) await keeper.start(linked.doc, { force: true });
+  // A link to the very document that was open here is no other sheet, only its address.
+  const own = linked !== null && !!wanted && ownLink() === wanted;
+  const opening = new Opening(notes, linked && !own ? null : wanted);
+  const how = await keeper.resume((linked && !own) || opening.failed ? null : wanted || null);
+  if (linked && how === 'none') await keeper.start(linked.doc, { force: true });
   else if (how === 'none') await keeper.start(first, { force: true });
   if (linked) setAddress(session.editor.doc);
   const remember = () => {

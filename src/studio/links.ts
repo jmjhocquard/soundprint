@@ -15,13 +15,25 @@ const MOST_LETTERS = 16_000;
 
 export type Linked = { doc: Doc } | 'broken' | 'newer' | null;
 
+const OWN = 'soundprint-document';
+
 let shown: Doc | null = null;
 /** The document that the link in the address stands for, as it was then. */
 export const inAddress = (): Doc | null => shown;
-/** Puts a link into the address, or says which document the one there has become. */
-export function setAddress(doc: Doc, hash?: string): void {
+/** Says which document the link in the address has become. */
+export function setAddress(doc: Doc): void {
   shown = doc;
-  if (hash) window.history.replaceState(null, '', hash);
+}
+/** Puts a link to the open document into the address, with the name the document is kept under. */
+export function putInAddress(doc: Doc, hash: string, id: string): void {
+  shown = doc;
+  window.history.replaceState({ [OWN]: id }, '', hash);
+}
+/** Whose link is in the address, if this window put it there. That lasts when the page is loaded again. */
+export function ownLink(): string | null {
+  const { state } = window.history;
+  const id: unknown = state && typeof state === 'object' ? state[OWN] : null;
+  return typeof id === 'string' ? id : null;
 }
 
 let following = false;
