@@ -245,7 +245,10 @@ export const MODERN: readonly LayoutSpec[] = [
       const { credits, facts } = desk;
       const half = Math.ceil(facts.length / 2);
       const parts = credits.length
-        ? [credits, facts.slice(0, half), facts.slice(half)]
+        ? facts.length > 3
+          ? [credits, facts.slice(0, half), facts.slice(half)]
+          : // Too few to share out: two beside one would read as a mistake.
+            [credits, [], facts]
         : [facts.slice(0, 2), facts.slice(2, 4), facts.slice(4)];
       const held = parts.map((part) => desk.within(part, column, cap + step * 3));
       const under = margin + (title ? title.height + title.depth + short * 0.035 : 0);

@@ -245,7 +245,7 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'formwork', name: 'Formwork', art: 'loom/cloth', by: 'section' },
-        ...{ params: { threads: 14, fields: 6, gap: 2, fringe: 0 } },
+        ...{ params: { threads: 14, fields: 3, gap: 2, fringe: 0 } },
         ...{ palette: 'board-marks', layout: 'loud', font: 'mattone', letters: 'upper' },
         ...{ text: 'dm-mono', uses: POSTER },
       },
@@ -273,7 +273,12 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'paper-jam', name: 'Paper jam', art: 'diagram/montage', by: 'section' },
-        ...{ overprint: true, palette: 'teal-and-orange', layout: 'columns' },
+        ...{
+          params: { cuts: 5, detail: 4 },
+          overprint: true,
+          palette: 'teal-and-orange',
+          layout: 'columns',
+        },
         ...{ font: 'bricolage-grotesque', cut: { wght: 800 }, text: 'newsreader' },
         ...{ finish: 'riso', uses: BOTH },
       },
@@ -366,12 +371,12 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'night-spectrum', name: 'Night spectrum', art: 'field/eddies', by: 'pitch' },
-        ...{ ramp: ['hues', 10], palette: 'signal', layout: 'strip', font: 'sora' },
+        ...{ ramp: ['hues', 10], palette: 'signal', layout: 'split', font: 'sora' },
         ...{ cut: { wght: 600 }, text: 'dm-mono', uses: WALL },
       },
       {
-        ...{ id: 'depth-sounding', name: 'Depth sounding', art: 'phase/column', by: 'level' },
-        ...{ params: { count: 48 }, ramp: ['light', 10], palette: 'blue-room' },
+        ...{ id: 'depth-sounding', name: 'Depth sounding', art: 'phase/column', by: 'one' },
+        ...{ params: { count: 48 }, palette: 'blue-room' },
         ...{ layout: 'column', font: 'archivo', cut: { wght: 500 }, text: 'fragment-mono' },
         ...{ uses: WALL },
       },
@@ -389,13 +394,13 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'recurrence', name: 'Recurrence', art: 'score/weave', by: 'section' },
-        ...{ palette: 'newsprint', layout: 'column', font: 'martian-mono' },
+        ...{ params: { match: 60 }, palette: 'newsprint', layout: 'column', font: 'martian-mono' },
         ...{ cut: { wght: 400, wdth: 100 }, tracking: -0.06, text: 'martian-mono' },
         ...{ small: 13, uses: HALL },
       },
       {
-        ...{ id: 'amber-terminal', name: 'Amber terminal', art: 'raster/switch', by: 'level' },
-        ...{ params: { pitch: 34 }, palette: 'amber-screen', layout: 'modules' },
+        ...{ id: 'amber-terminal', name: 'Amber terminal', art: 'script/page', by: 'level' },
+        ...{ palette: 'amber-screen', layout: 'modules' },
         ...{ font: 'vt323', letters: 'upper', text: 'vt323', small: 22, figures: 6 },
         ...{ uses: FLYER },
       },
@@ -413,7 +418,7 @@ export const COLLECTIONS: readonly PresetCollection[] = [
     recipes: [
       {
         ...{ id: 'single-line', name: 'Single line', art: 'phase/figure', by: 'one' },
-        ...{ params: { count: 1, length: 60, weight: 2.4 }, palette: 'one-black' },
+        ...{ params: { count: 1, length: 60, weight: 6 }, palette: 'one-black' },
         ...{ layout: 'open', font: 'instrument-sans', cut: { wght: 500 }, title: 0.6 },
         ...{ text: 'instrument-sans', figures: 1, uses: WALL },
       },
@@ -424,12 +429,18 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'blue-study', name: 'Blue study', art: 'field/rings', by: 'one' },
-        ...{ palette: 'blue-room', layout: 'caption', font: 'eb-garamond', italic: true },
+        ...{
+          params: { force: 20 },
+          palette: 'blue-room',
+          layout: 'caption',
+          font: 'eb-garamond',
+          italic: true,
+        },
         ...{ text: 'eb-garamond', small: 18, figures: 2, uses: WALL },
       },
       {
         ...{ id: 'black-room', name: 'Black room', art: 'orbit/groove', by: 'one' },
-        ...{ palette: 'bone-on-black', layout: 'round', title: 0.8, font: 'poiret-one' },
+        ...{ palette: 'bone-on-black', layout: 'round', title: 0.8, font: 'josefin-sans' },
         ...{ text: 'raleway', figures: 1, uses: WALL },
       },
     ],
@@ -455,8 +466,8 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ small: 19, uses: POSTER },
       },
       {
-        ...{ id: 'marmalade-sun', name: 'Marmalade sun', art: 'field/rings', by: 'section' },
-        ...{ params: { lines: 24, weight: 8 }, palette: 'marmalade', layout: 'masthead' },
+        ...{ id: 'marmalade-sun', name: 'Marmalade sun', art: 'polar/burst', by: 'section' },
+        ...{ palette: 'marmalade', layout: 'spine' },
         ...{ font: 'manosque', text: 'josefin-sans', uses: BOTH },
       },
     ],
@@ -496,7 +507,7 @@ export const COLLECTIONS: readonly PresetCollection[] = [
     recipes: [
       {
         ...{ id: 'copperplate', name: 'Copperplate', art: 'raster/engraving', by: 'one' },
-        ...{ params: { pitch: 60, angle: 0, strips: 3 }, palette: 'kraft', layout: 'plate' },
+        ...{ params: { pitch: 60, angle: 0, strips: 5 }, palette: 'kraft', layout: 'plate' },
         ...{ font: 'sorts-mill-goudy', letters: 'upper', tracking: 0.02 },
         ...{ text: 'sorts-mill-goudy', small: 19, finish: 'rag', uses: WALL },
       },
@@ -524,7 +535,7 @@ export const COLLECTIONS: readonly PresetCollection[] = [
     recipes: [
       {
         ...{ id: 'locked-groove', name: 'Locked groove', art: 'orbit/needles', by: 'level' },
-        ...{ params: { x: 0, y: 0, size: 118, hole: 20 }, palette: 'orange', layout: 'bare' },
+        ...{ params: { x: 0, y: 0, size: 180, hole: 20 }, palette: 'orange', layout: 'bare' },
         ...{ font: 'schibsted-grotesk', text: 'schibsted-grotesk', uses: SLEEVE },
       },
       {
@@ -545,8 +556,8 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ cut: { wght: 700 }, text: 'inter', uses: SLEEVE },
       },
       {
-        ...{ id: 'white-label', name: 'White label', art: 'phase/column', by: 'one' },
-        ...{ params: { count: 48 }, palette: 'proof', layout: 'label', font: 'special-elite' },
+        ...{ id: 'white-label', name: 'White label', art: 'script/signs', by: 'one' },
+        ...{ palette: 'proof', layout: 'label', font: 'special-elite' },
         ...{ text: 'special-elite', uses: SLEEVE },
       },
     ],
@@ -564,7 +575,13 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'open-air', name: 'Open air', art: 'liquid/ripple', by: 'level' },
-        ...{ palette: 'moss-dream', layout: 'band', font: 'bungee', letters: 'upper' },
+        ...{
+          params: { hollow: 0 },
+          palette: 'moss-dream',
+          layout: 'band',
+          font: 'bungee',
+          letters: 'upper',
+        },
         ...{ text: 'barlow-condensed', small: 20, uses: POSTER },
       },
       {
@@ -588,7 +605,7 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       {
         ...{ id: 'reel-box', name: 'Reel box', art: 'score/notation', by: 'one' },
         ...{ palette: 'kraft', layout: 'modules', font: 'courier-prime', cut: { wght: 700 } },
-        ...{ letters: 'upper', text: 'courier-prime', finish: 'newsprint', uses: HALL },
+        ...{ letters: 'upper', text: 'courier-prime', finish: 'rag', uses: HALL },
       },
       {
         ...{ id: 'field-recording', name: 'Field recording', art: 'wave/pen', by: 'level' },
@@ -597,7 +614,7 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'black-letter-mass', name: 'Black letter', art: 'loom/knot', by: 'section' },
-        ...{ params: { threads: 4, weight: 90 }, palette: 'red-ground', layout: 'spine' },
+        ...{ params: { threads: 4, weight: 90 }, palette: 'oxblood-and-sky', layout: 'spine' },
         ...{ font: 'grenze-gotisch', cut: { wght: 700 }, text: 'ibm-plex-sans', uses: BOTH },
       },
       {

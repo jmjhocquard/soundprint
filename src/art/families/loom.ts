@@ -374,8 +374,11 @@ function tieKnot(input: ArtInput, frame: Frame, shapes: Sink): void {
     const curve = (from: [number, number], to: [number, number], bend: [number, number]) => {
       const xy: number[] = [];
       const widths: number[] = [];
-      for (let k = 0; k <= bends; k++) {
-        const s = lerp(-0.02, 1.02, k / bends);
+      // Close steps at both ends, so that each piece ends square to its true direction, not to a
+      // chord. Otherwise the next piece leaves a notch.
+      const steps = [-0.02, 0, 0.02, 0.98, 1, 1.02];
+      for (let k = 1; k < bends; k++) steps.splice(k + 2, 0, k / bends);
+      for (const s of steps) {
         const [a, b, c] = [(1 - s) ** 2, 2 * s * (1 - s), s * s];
         const px = a * from[0] + b * bend[0] + c * to[0];
         const py = a * from[1] + b * bend[1] + c * to[1];

@@ -32,7 +32,7 @@ export const PALETTE_GROUPS: readonly PaletteGroup[] = [
   group('Swiss', 'Black, white and one loud colour.', [
     ['red-square', 'Red square', '#f2f3f1', '#0e0e0e', '#e2231a', '#8c8f91'],
     ['lake', 'Lake', '#e6eaec', '#10161c', '#0057b8', '#f5c400', '#d8281e'],
-    ['timetable', 'Timetable', '#ffd500', '#111111', '#d6001c', '#ffffff'],
+    ['timetable', 'Timetable', '#ffd500', '#111111', '#d6001c'],
     ['red-ground', 'Red ground', '#d2261b', '#ffffff', '#111111', '#f6c9bf'],
   ]),
   group('Bauhaus', 'Primary shapes in primary colours.', [
@@ -68,7 +68,7 @@ export const PALETTE_GROUPS: readonly PaletteGroup[] = [
   group('Editorial', 'Magazine covers of now.', [
     ['lilac-issue', 'Lilac issue', '#d9cff2', '#1d1633', '#ff5a36', '#2e6f5e'],
     ['oxblood-and-sky', 'Oxblood and sky', '#bfd7e8', '#4a0d14', '#c8412e', '#1f4f7a'],
-    ['lime-supplement', 'Lime supplement', '#d7e84a', '#1b1f10', '#6a3fb5', '#ffffff'],
+    ['lime-supplement', 'Lime supplement', '#d7e84a', '#1b1f10', '#6a3fb5', '#0b6b45'],
     ['salmon-pages', 'Salmon pages', '#f7c9ae', '#23140f', '#0f4c5c', '#b3223a'],
   ]),
   group('Ambient', 'Little contrast between the inks.', [
