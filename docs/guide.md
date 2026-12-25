@@ -1,0 +1,174 @@
+# Guide
+
+Soundprint opens on a finished sheet, drawn from a built-in piece. Everything on it can be changed. Nothing you open or make leaves your computer.
+
+## Start with your own sound
+
+Drop an audio file anywhere on the page, or open one from the menu beside the play button. WAV and MP3 work everywhere. FLAC, Ogg, Opus, AAC and M4A depend on the browser. A file can be up to 120 MB and 10 minutes long.
+
+Under the sheet is the sound itself. Drag its two handles to choose the passage that is drawn. **Play** lets you hear it. Three built-in pieces, _Ballast_, _Tidewater_ and _Glasswork_, are there to try things with.
+
+## Start from a preset
+
+**Presets** holds 99 finished designs in 20 collections, all drawn from the sound that is open. Search them by name, drawing, font or mood, or narrow them down by layout, lettering, colour and use. A preset brings its artwork, type, colours and layout, and keeps your words and your sound.
+
+Save a sheet as a preset of your own with **Save this sheet**. Your presets can be put into groups, saved as a file and imported again.
+
+## The artwork
+
+There are 24 families of drawing with 56 forms between them. Each reads the sound in its own way: as stacked profiles, a groove, cut paper, a braid of registers, an etching, a woven cloth. Select the artwork to change its form, its settings and its colours. A sheet can hold several artworks, each with a form and colours of its own.
+
+- **Draw another version** gives another arrangement where a form scatters its marks. The same number always gives the same drawing.
+- **Follows the sound** steers a setting by what happens in the sound: loudness, lows, middles, highs, brightness, change, attacks, stereo width and balance, noise, repetition, or plain time. A sentence says what the setting then does. **Curve**, **Smoothing**, **Gate** and **Steps** shape it, and a second measurement can be joined to the first.
+- **Reading** decides how much of the quiet parts is drawn, and how strongly loud and soft differ.
+- **Colours from** gives an artwork separate inks or the steps of a gradient. They can follow the pitch, the level or the part of the piece.
+- **Overprint** mixes inks where they cross, as on a press. **Misprint** moves them a little out of place.
+
+[What Soundprint measures](analysis.md) says how exact each measurement is, and what is only an estimate.
+
+## Objects on the sheet
+
+The tools add text, artwork, shapes, pictures and textures. Everything can be moved, turned, mixed, locked, hidden and grouped, and the list of layers shows it all from front to back.
+
+| To                                              | Do this                                           |
+| ----------------------------------------------- | ------------------------------------------------- |
+| Select something inside a group                 | Hold Ctrl and click, or double-click the group    |
+| Select several                                  | Hold Shift and click, or drag a frame around them |
+| Move only across or only down                   | Hold Shift while dragging                         |
+| Leave a copy behind                             | Hold Alt while dragging                           |
+| Keep the proportions, or let go of them         | Hold Shift while dragging a corner                |
+| Resize from the middle                          | Hold Alt while dragging a handle                  |
+| Turn in even steps                              | Hold Shift while turning                          |
+| Go past a line that something keeps catching on | Hold Ctrl while dragging                          |
+| Zoom                                            | Hold Ctrl and turn the wheel, or pinch            |
+
+On a Mac, Cmd does what Ctrl does here.
+
+An object that a layout has placed stays where the layout puts it until you move it. **Put back in the layout** undoes that. **Clip to the lowest one** shows several objects only inside the shape of the one at the bottom.
+
+## Words and type
+
+Double-click words to edit them. A text can show one of the fields of the sheet (title, artist, album, note, label, catalogue number, date, credits) or a measurement such as the length or the peak. Change the field once, and every text that shows it follows.
+
+300 font families are included, all under free licences. **Browse all fonts** sorts them by style, by job, by foundry and by language, shows your own words in them and suggests partners. You can add font files of your own. They stay in this browser.
+
+Text can keep to one line, fill a box or shrink to fit it, run along an arc, a circle, a wave or a path of its own, and carry an outline. **Font features** switches on small capitals, old figures, swashes and whatever else a font has. Arabic, Hebrew, Devanagari, Japanese and many other scripts are set as they should be, and every file carries them as outlines. Lines of Japanese and Chinese run across, not down.
+
+## Colour and print
+
+Choose one of 56 palettes, let the sound or a picture suggest one, or mix your own. A sheet has a paper and as many inks as it needs. Palettes can be read from Adobe Swatch Exchange and GIMP files, and saved.
+
+**Print finish** gives the whole sheet the look of a Risograph, a screen print, a photocopy, newsprint or rag paper. A picture can be printed as it is, in greys, in one ink, as halftone dots or dithered.
+
+## Size and layout
+
+Choose from posters, record sleeves, paper sizes and screens, or type any size in millimetres, centimetres, inches or pixels. **When the size changes** decides whether everything is laid out again, scaled, or kept at its distance from the edges.
+
+22 layouts place the title, the small lines and the artwork. They answer to the size of the sheet and the length of the words. Margin, bleed, safe area, columns, a baseline grid and guides are there when you need them.
+
+## Motion
+
+Under **Motion**, a drawing can build up, pass by or pulse with the sound. It moves while the sound plays, and only then. **Keep this moment** makes a still sheet out of any moment. **Save in motion** makes an MP4 or WebM film with its sound, or numbered PNG pictures.
+
+If your system asks for less motion, playing a sound moves only the playhead. A pulse is evened out so that the sheet never flashes more than three times a second.
+
+## Series
+
+**Series**, in the document menu, makes sheets that belong together, for the tracks of an album or several versions of one track. Add tracks, then choose what may differ from sheet to sheet: colours, layout, typefaces, artwork, form, settings or chance. The rest stays the same on all of them. Save them together in a ZIP, or as one contact sheet. A series holds up to 200 sheets.
+
+## Export
+
+Say where the file is going, or choose everything yourself.
+
+| File | What it is good for                                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------- |
+| PDF  | Printing. Shapes and letters stay shapes, at the real size of the sheet, with bleed and crop marks if you want them |
+| SVG  | Drawing programs. One named group for each object and each ink, letters as outlines                                 |
+| PNG  | Exact pixels, up to 12,000 on the longer side, with or without the paper                                            |
+| JPEG | Small files that open everywhere                                                                                    |
+| WebP | The smallest files, for websites, where the browser can write them                                                  |
+
+Colours are RGB in every file. A print shop converts them to its own inks, and strong colours can lose some of their force. Ask for a proof when it matters. Textures and pictures stay pixels in a PDF and an SVG. The export panel says so when a sheet has some.
+
+## Where your work is kept
+
+Documents are saved in this browser as you work, with their pictures and what was measured in their sounds. **Documents** lists them, and holds deleted ones for 30 days. A document that nobody has changed is not kept.
+
+A browser can clear its storage, and clears it when you ask it to delete the data of websites. **Protect them** in the list asks it not to do so by itself. For anything you care about, use **Save as a file**. The file holds the document, its pictures and what was measured in its sounds, but never the audio or the fonts. It opens again here, on any computer.
+
+**Copy a link** puts the whole sheet into an address, without pictures and sounds. The part that holds it is not sent to a server, but whoever has the link can read it.
+
+Links and saved files carry **the file name of your sound** and a number worked out from its contents. Somebody who has the same audio file could tell that it was this one. Change the name of the file before you open it if it says more than you want to pass on.
+
+## Keyboard
+
+Every control can be reached with Tab. These keys work while the sheet or the list of layers has the focus, and are listed in the studio too: press `?`. On a Mac, read Cmd for Ctrl.
+
+### Sound and document
+
+| To              | Press                      |
+| --------------- | -------------------------- |
+| Play or stop    | `Space`                    |
+| Open a file     | `Ctrl+O`                   |
+| Save as a file  | `Ctrl+S`                   |
+| Export          | `Ctrl+Shift+E`             |
+| Undo            | `Ctrl+Z`                   |
+| Redo            | `Ctrl+Shift+Z` or `Ctrl+Y` |
+| These shortcuts | `?`                        |
+
+### Tools
+
+| To            | Press |
+| ------------- | ----- |
+| Select        | `V`   |
+| Move the view | `H`   |
+| Text          | `T`   |
+| Artwork       | `A`   |
+| Rectangle     | `R`   |
+| Ellipse       | `O`   |
+| Line          | `L`   |
+
+### Selected objects
+
+| To                             | Press          |
+| ------------------------------ | -------------- |
+| Move a little                  | `Arrows`       |
+| Move ten times as far          | `Shift+Arrows` |
+| Edit words, or go into a group | `Enter`        |
+| Let go, one step out           | `Escape`       |
+| Copy                           | `Ctrl+C`       |
+| Cut                            | `Ctrl+X`       |
+| Paste                          | `Ctrl+V`       |
+| Duplicate                      | `Ctrl+D`       |
+| Delete                         | `Delete`       |
+| Select all                     | `Ctrl+A`       |
+| Group                          | `Ctrl+G`       |
+| Ungroup                        | `Ctrl+Shift+G` |
+| Clip to the lowest one         | `Ctrl+Alt+M`   |
+| Bring to front                 | `Shift+]`      |
+| Bring forward                  | `]`            |
+| Send backward                  | `[`            |
+| Send to back                   | `Shift+[`      |
+| Lock                           | `Ctrl+L`       |
+| Unlock                         | `Ctrl+Shift+L` |
+| Hide                           | `Ctrl+Shift+H` |
+| Flip across                    | `Shift+H`      |
+| Flip upside down               | `Shift+V`      |
+
+### View
+
+| To                     | Press        |
+| ---------------------- | ------------ |
+| Closer                 | `+`          |
+| Further away           | `-`          |
+| The whole sheet        | `0`          |
+| Real size              | `1`          |
+| What is selected       | `2`          |
+| Move the view          | `Space+drag` |
+| Rulers                 | `Shift+R`    |
+| Guides and grid        | `Shift+G`    |
+| Line up while dragging | `Shift+S`    |
+| Layers panel           | `Shift+L`    |
+| Settings panel         | `Shift+I`    |
+| Preview without aids   | `P`          |
+| Full screen            | `Shift+F`    |

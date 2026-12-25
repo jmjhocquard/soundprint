@@ -37,6 +37,10 @@ Ten test lines, among them small capitals, variable axes, Arabic, Hebrew, Devana
 - Text is entered in a real text field over the canvas. `EditContext` is missing in Firefox, and a caret drawn on a canvas is not accessible.
 - Characters the chosen font lacks come from Noto fonts loaded when needed. No text is left to system fonts, so every format carries outlines.
 
+## Joined outlines: Clipper
+
+Variable fonts draw letters from parts that lie over each other, and letters of a script run into their neighbours. Filled, nobody sees it. With an outline the hidden edges show. clipper2-ts 3.0.1 (BSL-1.0) unites the shapes. It works with straight lines, so each point remembers the curve it came from, and the curves are put back afterwards (`src/scene/unite.ts`). It is used only for text that has an outline: for the parts of each letter, and for whole words in scripts that run on or where “Join letters” is on.
+
 ## PDF: our own writer, extended
 
 pdf-lib has had no release since 2021 and lacks shadings and transparency groups. jsPDF has no blend modes, and svg2pdf.js loses overprint. A prototype wrote opacity, blends, clips, images with alpha, gradients, nested groups and page boxes, passed `qpdf --check` and was drawn correctly by poppler. Output is plain RGB: no CMYK, no ICC profile, no PDF/X.
