@@ -45,6 +45,7 @@ import { ObjectMenu } from './ObjectMenu.tsx';
 import { PresetBrowser } from './PresetBrowser.tsx';
 import { Layers } from './panels/Layers.tsx';
 import { PictureError } from './pictures.ts';
+import { Series } from './Series.tsx';
 import { SoundBar } from './SoundBar.tsx';
 import { Stage, type StageHandle } from './Stage.tsx';
 import { openingDoc, type Studio } from './start.ts';
@@ -75,6 +76,7 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
   const [exporting, setExporting] = useState(false);
   const [browsing, setBrowsing] = useState(false);
   const [listing, setListing] = useState(false);
+  const [lining, setLining] = useState(false);
   /** What waits until a person has decided about a document that could not be kept. */
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const keeping = useSyncExternalStore(keeper.subscribe, () => keeper.keeping);
@@ -137,6 +139,7 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
   const arrived = () => {
     setWriting(null);
     setListing(false);
+    setLining(false);
     stage.current?.fit();
   };
   /** Runs something that replaces the open document. If that is not kept, a person decides first. */
@@ -370,6 +373,9 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
                   <Menu.Item className="menu-item menu-item-plain" onClick={startNew}>
                     New document
                   </Menu.Item>
+                  <Menu.Item className="menu-item menu-item-plain" onClick={() => setLining(true)}>
+                    Series
+                  </Menu.Item>
                 </Menu.Group>
                 <Menu.Separator className="menu-separator" />
                 <Menu.Item
@@ -408,6 +414,7 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
           onRename={(name) => editor.edit('Rename', (now) => ({ ...now, name }))}
           onGone={() => keeper.start(openingDoc(), { force: true })}
         />
+        <Series {...{ session, keeper, view }} open={lining} onOpen={setLining} onPick={openKept} />
         <Unkept leaving={leaving} onStay={() => setLeaving(null)} onSave={save} />
         <input
           ref={picker}

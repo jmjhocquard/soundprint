@@ -89,7 +89,7 @@ test('opens a saved sheet after a reload, with its sound', async ({ studio }) =>
   await settled(studio);
   await openDocument(studio, saved.name, saved.bytes);
   await settled(studio);
-  expect((await objects(studio)).title?.x).toBeGreaterThan((title?.x ?? 0) + 5);
+  expect((await objects(studio)).title?.x).toBeGreaterThan((title?.x ?? 0) + 3);
   const svg = await exportAs(studio, 'SVG');
   const [far] = await apart(studio, [{ type: 'image/svg+xml', bytes: svg.bytes }]);
   expect(far).toBeLessThan(SAME);

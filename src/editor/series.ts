@@ -13,7 +13,7 @@ import type {
   TextObject,
   Vary,
 } from '../doc/types.ts';
-import { VARIES } from '../doc/types.ts';
+import { DETAIL_FIELDS, VARIES } from '../doc/types.ts';
 import { CATALOGUE } from '../fonts/catalogue.ts';
 import { PAIRINGS } from '../fonts/collections.ts';
 import { varied } from '../studio/settings.ts';
@@ -227,3 +227,40 @@ export const setHeld = (doc: Doc, param: string, on: boolean): Doc =>
     if (on) next.push(param);
     return next.length > 0 ? { ...rest, held: next } : rest;
   });
+
+/** The details that the words of the pattern show, title first. The others would change nothing. */
+export function detailsShown(doc: Doc): (typeof DETAIL_FIELDS)[number][] {
+  const texts = [...walk(doc.objects)].flatMap(({ object }) =>
+    object.kind === 'text' && !object.hidden ? [object.text] : [],
+  );
+  // The title also names the file.
+  return DETAIL_FIELDS.filter(
+    ({ id }) => id === 'title' || texts.some((text) => text.includes(`{${id}}`)),
+  );
+}
+
+/**
+ * Works sheets out and remembers them, so that what did not change is the same
+ * object as before and need not be drawn again.
+ */
+export function sheetMaker(): (doc: Doc, sheet: SeriesSheet) => Doc {
+  let pattern: Doc | null = null;
+  let made = new WeakMap<SeriesSheet, Doc>();
+  const alike = (a: Doc, b: Doc) =>
+    a.series?.vary === b.series?.vary &&
+    (Object.keys({ ...a, ...b }) as (keyof Doc)[]).every(
+      (key) => key === 'series' || a[key] === b[key],
+    );
+  return (doc, sheet) => {
+    if (pattern !== doc) {
+      if (!pattern || !alike(pattern, doc)) made = new WeakMap();
+      pattern = doc;
+    }
+    let one = made.get(sheet);
+    if (!one) {
+      one = sheetOf(doc, sheet);
+      made.set(sheet, one);
+    }
+    return one;
+  };
+}

@@ -1,11 +1,11 @@
 import { DEMOS, type Demo } from '../audio/demos.ts';
 import { fromClassic } from '../doc/classic.ts';
 import type { Doc } from '../doc/types.ts';
-import { drawScene } from '../output/canvas.ts';
 import { PRESETS } from '../sheet/presets.ts';
 import { type KeptFile, Store, StoreError, type StoreTrouble } from '../storage/store.ts';
 import { openingSettings } from '../studio/settings.ts';
 import { keyOf, loadDemo } from '../studio/sources.ts';
+import { pictureOf } from './files.ts';
 import { Keeper, type Notes } from './keeper.ts';
 import { PresetShelf } from './presetShelf.ts';
 import { Session, type Sound } from './session.ts';
@@ -61,8 +61,6 @@ function soundFrom(store: Store | null, id: string): Promise<Sound | null> | nul
   });
 }
 
-const LOOK_LONGEST = 520;
-
 /** The open sheet as a small picture, or null while something on it is still on its way. */
 async function lookOf(session: Session): Promise<KeptFile | null> {
   const { shown } = session.editor;
@@ -73,18 +71,7 @@ async function lookOf(session: Session): Promise<KeptFile | null> {
   )
     return null;
   if (notices.some(({ kind }) => kind === 'font')) return null;
-  const scale = LOOK_LONGEST / Math.max(scene.width, scene.height);
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(scene.width * scale));
-  canvas.height = Math.max(1, Math.round(scene.height * scale));
-  const context = canvas.getContext('2d');
-  if (!context) return null;
-  drawScene(context, scene, [scale, 0, 0, scale, 0, 0], {
-    ground: true,
-    pictures: session.pictures.get,
-  });
-  const file = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
-  return file && { type: file.type, bytes: await file.arrayBuffer() };
+  return pictureOf(scene, session.pictures.get);
 }
 
 export interface Studio {

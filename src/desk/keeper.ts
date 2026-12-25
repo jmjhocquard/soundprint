@@ -207,6 +207,15 @@ export class Keeper {
     );
   }
 
+  /** Keeps another document beside the open one. Its sounds and pictures have to be in the session. */
+  async add(doc: Doc, look?: KeptFile | null): Promise<string> {
+    const { store } = this;
+    if (!store) throw new StoreError(this.#parts.why ?? 'unavailable');
+    const id = newId();
+    await store.write(id, { doc, after: null, assets: this.#assets(doc), look: look ?? undefined });
+    return id;
+  }
+
   /** For the moment a page goes away. Only this much is certain to be done in time. */
   leave(): void {
     const { notes } = this.#parts;

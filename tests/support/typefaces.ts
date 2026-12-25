@@ -51,10 +51,14 @@ export const fontFile = async (path: string): Promise<ArrayBuffer> => {
 };
 
 /** The same typefaces from the library of 2.0. */
-export async function libraryTypefaces(): Promise<Typefaces> {
+export async function libraryTypefaces(
+  styles: Parameters<FontLibrary['load']>[0] = Object.keys(FILES).map((font) => ({
+    ...{ font, italic: false, axes: {} },
+  })),
+): Promise<Typefaces> {
   const [first, ...rest] = CATALOGUE;
   if (!first) throw new Error('The catalogue is empty.');
   const library = new FontLibrary([first, ...rest], fontFile);
-  await library.load(Object.keys(FILES).map((font) => ({ font, italic: false, axes: {} })));
+  await library.load(styles);
   return library.faces;
 }

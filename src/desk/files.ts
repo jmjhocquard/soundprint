@@ -2,12 +2,14 @@ import { DEMOS } from '../audio/demos.ts';
 import type { SoundMap } from '../audio/soundmap.ts';
 import { LIMITS, type ReadResult, readDoc, readDocText } from '../doc/read.ts';
 import type { Doc, DocObject } from '../doc/types.ts';
+import { drawScene } from '../output/canvas.ts';
 import { toPdf } from '../output/pdf.ts';
 import { CanvasError, pngSize, toPng } from '../output/png.ts';
 import type { Pictures } from '../output/rasters.ts';
 import { toSvg } from '../output/svg.ts';
 import type { Scene } from '../scene/types.ts';
 import { packSoundMap, unpackSoundMap } from '../storage/sounds.ts';
+import type { KeptFile } from '../storage/store.ts';
 import { slugOf } from '../studio/messages.ts';
 
 export type FileKind = 'pdf' | 'svg' | 'png';
@@ -78,6 +80,21 @@ export async function toFile(
   if (kind === 'png') return toPng(scene, { ...how, longest });
   const text = await toSvg(scene, { ...how, unit: unit === 'px' ? 'px' : 'mm' });
   return new Blob([text], { type: 'image/svg+xml' });
+}
+
+const LOOK_LONGEST = 520;
+
+/** A small picture of a finished sheet, to be kept beside its document. */
+export async function pictureOf(scene: Scene, pictures: Pictures): Promise<KeptFile | null> {
+  const scale = LOOK_LONGEST / Math.max(scene.width, scene.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(scene.width * scale));
+  canvas.height = Math.max(1, Math.round(scene.height * scale));
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  drawScene(context, scene, [scale, 0, 0, scale, 0, 0], { ground: true, pictures });
+  const file = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
+  return file && { type: file.type, bytes: await file.arrayBuffer() };
 }
 
 export const exportFailure = (error: unknown): string =>

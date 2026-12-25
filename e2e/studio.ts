@@ -13,6 +13,8 @@ const BROWSER_NOTES = [
   /appears to use a scroll-linked positioning effect/,
   // Firefox, about small faults in a table of a font, which it puts right by itself.
   /downloadable font: [\w/]{3,4}: /,
+  // Firefox, about a page that is left while it still keeps something. The note it leaves covers that.
+  /IndexedDB transaction that was not yet complete has been aborted due to page navigation/,
 ];
 
 interface Fixtures {

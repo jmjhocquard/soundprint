@@ -3,6 +3,7 @@ import { ALL_FAMILIES, type FamilyId } from '../src/art/families.ts';
 import { reactsTo } from '../src/art/reacts.ts';
 import { DEMOS } from '../src/audio/demos.ts';
 import { soundsOf } from '../src/desk/files.ts';
+import { boardDoc } from '../src/desk/seriesFiles.ts';
 import { openingDoc } from '../src/desk/start.ts';
 import { readDoc } from '../src/doc/read.ts';
 import type { ArtObject, Doc, DocObject, SeriesSheet, TextObject, Vary } from '../src/doc/types.ts';
@@ -13,21 +14,26 @@ import { presetFrom } from '../src/editor/ownPresets.ts';
 import {
   addSounds,
   addVersion,
+  detailsShown,
   MOST_SHEETS,
   moveSheet,
   removeSheet,
   setHeld,
   setSheetDetail,
   setVary,
+  sheetMaker,
   sheetOf,
   sheetsOf,
   turnSheet,
 } from '../src/editor/series.ts';
 import { insert, rebuild, update, walk } from '../src/editor/tree.ts';
+import { cellsFor, placed } from '../src/output/contact.ts';
+import { boundsOf } from '../src/output/trace.ts';
 import { evaluate } from '../src/scene/evaluate.ts';
+import type { SceneNode } from '../src/scene/types.ts';
 import type { Typefaces } from '../src/text/layout.ts';
 import { demoMap } from './support/sounds.ts';
-import { classicTypefaces } from './support/typefaces.ts';
+import { classicTypefaces, libraryTypefaces } from './support/typefaces.ts';
 
 let faces: Typefaces;
 beforeAll(async () => {
@@ -271,5 +277,96 @@ describe('versions and order', () => {
     const doc = ['s1', 's2', 's3'].reduce(removeSheet, album());
     expect(doc).toEqual(openingDoc());
     expect(moveSheet(openingDoc(), 's1', 1)).toEqual(openingDoc());
+  });
+});
+
+describe('sheets worked out once', () => {
+  it('stay the same objects until something about them changes', () => {
+    const make = sheetMaker();
+    const doc = album('palette');
+    const [one, two] = [make(doc, nth(doc, 1)), make(doc, nth(doc, 2))];
+    const named = setSheetDetail(doc, 's2', 'title', 'Other');
+    expect(make(named, nth(named, 2))).toBe(two);
+    expect(make(named, nth(named, 1))).not.toBe(one);
+    expect(make(named, nth(named, 1)).name).toBe('Other');
+    const wide = { ...named, page: { ...named.page, margin: 3 } };
+    expect(make(wide, nth(wide, 2)).page.margin).toBe(3);
+    const free = setVary(wide, 'palette', false);
+    expect(make(free, nth(free, 2)).palette).toEqual(free.palette);
+  });
+
+  it('offers only words that something shows', () => {
+    const ids = (doc: Doc) => detailsShown(doc).map(({ id }) => id);
+    expect(ids(openingDoc())).toContain('artist');
+    expect(ids({ ...openingDoc(), objects: [] })).toEqual(['title']);
+    const doc = { ...openingDoc(), objects: [] };
+    const label = newText(doc, 9, 9, { text: 'No. {catalogue}' });
+    expect(ids(insert(doc, [label]))).toEqual(['title', 'catalogue']);
+    expect(ids(insert(doc, [{ ...label, hidden: true }]))).toEqual(['title']);
+  });
+});
+
+describe('a contact sheet', () => {
+  it('gives sheets the most room there is, without any of them meeting', () => {
+    const room = { width: 392, height: 254 };
+    for (const ratio of [0.2, Math.SQRT1_2, 1, 1.6, 5]) {
+      for (const count of [1, 2, 5, 12, 47, 200]) {
+        const cells = cellsFor(count, ratio, room, { gap: 4, words: 6 });
+        const { columns, rows, width, height, across, down } = cells;
+        expect(columns * rows).toBeGreaterThanOrEqual(count);
+        expect(width / height).toBeCloseTo(ratio);
+        expect(width).toBeGreaterThan(2);
+        expect(across - width).toBeGreaterThan(3.99);
+        expect((columns - 1) * across + width).toBeLessThan(room.width + 1e-6);
+        expect(rows * down - 4).toBeLessThan(room.height + 1e-6);
+      }
+    }
+  });
+
+  it('carries a whole sheet, with what is inside its groups', () => {
+    const doc = insert(openingDoc(), [newText(openingDoc(), 20, 20, { text: 'Mine' })]);
+    const { scene } = see(doc);
+    const leaves = (nodes: readonly SceneNode[]): SceneNode[] =>
+      nodes.flatMap((node) =>
+        node.kind === 'branch' ? leaves([...(node.mask ?? []), ...node.children]) : [node],
+      );
+    const near = (one: SceneNode, want: readonly number[]) =>
+      boundsOf(one).forEach((value, at) => {
+        expect(value).toBeCloseTo(want[at] as number, 6);
+      });
+    const node = placed(scene, 'sheet-1', 30, 40, 0.1);
+    if (node.kind !== 'branch') throw new Error(node.kind);
+    const [paper, ...rest] = leaves(node.children);
+    near(paper as SceneNode, [30, 40, 30 + scene.width / 10, 40 + scene.height / 10]);
+    const before = leaves(scene.nodes);
+    expect(rest).toHaveLength(before.length);
+    rest.forEach((leaf, i) => {
+      const [x0, y0, x1, y1] = boundsOf(before[i] as SceneNode);
+      const want = [30 + x0 / 10, 40 + y0 / 10, 30 + x1 / 10, 40 + y1 / 10];
+      near(leaf, want);
+    });
+  });
+
+  it('prints number, title and artist under every sheet, on one line each', async () => {
+    const long = `A title that goes on${' and on'.repeat(40)}`;
+    const doc = setSheetDetail(album(), 's2', 'title', long);
+    const docs = sheetsOf(doc).map((one) => sheetOf(doc, one));
+    const { doc: board, cells, spots } = boardDoc(doc, docs);
+    const words = board.objects.flatMap((one) => (one.kind === 'text' ? [one.style] : []));
+    const plex = await libraryTypefaces(words);
+    const shown = evaluate(board, { faces: plex, sound: () => null, art: () => [] });
+    const said = (id: string) => shown.blocks.get(id)?.lines.map(({ text }) => text.trim());
+    expect(said('count')).toEqual(['3 sheets']);
+    expect(said('title-0')).toEqual(['01  Ballast']);
+    expect(said('title-1')).toHaveLength(1);
+    expect(said('title-1')?.[0]).toMatch(/^02 {2}A title that .*…$/);
+    expect(said('artist-0')).toEqual(['Soundprint demo']);
+    expect(shown.objects.has('artist-1')).toBe(false);
+    expect(spots).toHaveLength(3);
+    for (const { x, y } of spots) {
+      expect(x + cells.width).toBeLessThanOrEqual(420 - 14 + 1e-6);
+      expect(y + cells.height).toBeLessThan(297 - 14);
+    }
+    expect('series' in board).toBe(false);
   });
 });

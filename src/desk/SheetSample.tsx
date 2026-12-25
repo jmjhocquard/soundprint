@@ -8,13 +8,16 @@ interface SheetSampleProps {
   /** Drawn again whenever this is another one. */
   doc: Doc;
   className: string;
+  /** Draws it again when this changes, as when something that was missing has come. */
+  again?: unknown;
 }
 
 /** A small picture of a whole sheet. It is drawn when it comes into sight. */
-export function SheetSample({ session, doc, className }: SheetSampleProps) {
+export function SheetSample({ session, doc, className, again }: SheetSampleProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<'waiting' | 'drawn' | 'failed'>('waiting');
   const { width, height } = doc.page;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `again` is there to run it once more.
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
@@ -51,7 +54,7 @@ export function SheetSample({ session, doc, className }: SheetSampleProps) {
       watch.disconnect();
       stop.abort();
     };
-  }, [session, doc]);
+  }, [session, doc, again]);
   return (
     <canvas
       ref={canvas}
