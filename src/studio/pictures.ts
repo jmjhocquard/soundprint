@@ -61,7 +61,9 @@ export class PictureStore {
   /**
    * Puts the pictures of a document back under their names, one after another
    * because each takes a lot of room while it is unpacked. One that is damaged
-   * leaves a gap that can be filled again.
+   * leaves a gap that can be filled again. The document that is still open keeps
+   * its pictures and takes no room from these: `tidy` lets go of them once it is
+   * closed.
    */
   async restore(files: Iterable<readonly [asset: string, file: Blob]>): Promise<void> {
     const mine = new Set<string>();
@@ -76,25 +78,39 @@ export class PictureStore {
     }
   }
 
+  /** Lets go of pictures that nothing needs, for as long as there are too many. */
+  tidy(): void {
+    this.#makeRoom(0, new Set());
+  }
+
+  /** With `mine`, only those count that belong to the document that is being opened. */
   #keep(asset: string, kept: Kept, mine: ReadonlySet<string>): void {
-    const sizeOf = ({ raster }: Kept) => raster.width * raster.height;
+    this.#makeRoom(sizeOf(kept), mine);
     let used = sizeOf(kept);
-    for (const one of this.#kept.values()) used += sizeOf(one);
-    if (used > MOST_KEPT) {
-      const needed = new Set([...this.#needed(), ...mine]);
-      for (const [name, one] of [...this.#kept]) {
-        if (used <= MOST_KEPT) break;
-        if (needed.has(name)) continue;
-        this.#kept.delete(name);
-        used -= sizeOf(one);
-      }
+    for (const [name, one] of this.#kept) {
+      if (mine.size === 0 || mine.has(name)) used += sizeOf(one);
     }
     if (used > MOST_KEPT) {
       throw new PictureError('This document holds too many large pictures. Take one out first.');
     }
     this.#kept.set(asset, kept);
   }
+
+  #makeRoom(more: number, mine: ReadonlySet<string>): void {
+    let used = more;
+    for (const one of this.#kept.values()) used += sizeOf(one);
+    if (used <= MOST_KEPT) return;
+    const needed = new Set([...this.#needed(), ...mine]);
+    for (const [name, one] of [...this.#kept]) {
+      if (used <= MOST_KEPT) return;
+      if (needed.has(name)) continue;
+      this.#kept.delete(name);
+      used -= sizeOf(one);
+    }
+  }
 }
+
+const sizeOf = ({ raster }: Kept) => raster.width * raster.height;
 
 /** A name made from what is in the file, so that nothing else can go by it. */
 export async function pictureName(file: Blob): Promise<string> {

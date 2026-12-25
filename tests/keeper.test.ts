@@ -58,6 +58,7 @@ async function visit(first = doc(), more: Partial<KeeperParts> = {}) {
     sound: (id: string) => sounds.get(id) ?? null,
     forgetSounds: () => {},
     pictures: {
+      tidy: () => {},
       file: (key: string) => files.get(key),
       restore: async (all: Iterable<readonly [string, Blob]>) => {
         for (const [key, file] of all) files.set(key, file);
@@ -149,6 +150,7 @@ describe('keeping the open document', () => {
     await store.write(id, { doc: odd, after: null, assets: [] });
     const text = await store.text(id);
     expect(await keeper.open(id)).toEqual({ ok: true, notes: 1 });
+    expect(keeper.origin).toBe(id);
     expect(keeper.keeping).toEqual({ state: 'untouched' });
     rename('Changed here');
     await keeper.flush();
@@ -284,6 +286,35 @@ describe('a page that goes away before everything is written', () => {
     expect(two.editor.doc.name).toBe('Only word');
   });
 
+  it('keeps the note of a newer change when an older one arrives', async () => {
+    const one = await visit();
+    one.rename('First');
+    await one.keeper.flush();
+    one.rename('Second');
+    const { write } = one.store;
+    let arrive = () => {};
+    const held = new Promise<void>((done) => {
+      arrive = done;
+    });
+    // The second change is on its way, the third never gets there.
+    const slow = vi.spyOn(one.store, 'write').mockImplementationOnce(async (...what) => {
+      await held;
+      return write.apply(one.store, what);
+    });
+    slow.mockReturnValue(new Promise(() => {}));
+    void one.keeper.flush();
+    one.rename('Third');
+    one.keeper.leave();
+    arrive();
+    await vi.waitFor(() => expect(slow).toHaveBeenCalledTimes(2));
+    expect(notes.length).toBe(1);
+    const two = await visit();
+    expect(await two.keeper.resume(one.keeper.id)).toBe('rescued');
+    expect(two.editor.doc.name).toBe('Third');
+    // It follows what had arrived, so it is no conflict and makes no second document.
+    expect(await namesIn(two.store)).toEqual(['Third']);
+  });
+
   it('does not bring back twice what did arrive', async () => {
     const one = await visit();
     one.rename('Arrived');
@@ -353,15 +384,39 @@ describe('a page that goes away before everything is written', () => {
 
 describe('a document that stops the page', () => {
   it('is left closed after two tries, and only that one', () => {
-    expect(new Opening(notes, 'a').failed).toBe(false);
-    expect(new Opening(notes, 'a').failed).toBe(false);
-    expect(new Opening(notes, 'a').failed).toBe(true);
+    let at = 0;
+    const next = (id: string | null) => {
+      at += 10_000;
+      return new Opening(notes, id, at).failed;
+    };
+    expect(next('a')).toBe(false);
+    expect(next('a')).toBe(false);
+    expect(next('a')).toBe(true);
     // It stays closed until it was opened without trouble.
-    expect(new Opening(notes, 'a').failed).toBe(true);
-    expect(new Opening(notes, null).failed).toBe(false);
-    expect(new Opening(notes, 'a').failed).toBe(true);
-    expect(new Opening(notes, 'b').failed).toBe(false);
-    expect(new Opening(notes, 'a').failed).toBe(false);
+    expect(next('a')).toBe(true);
+    expect(next(null)).toBe(false);
+    expect(next('a')).toBe(true);
+    expect(next('b')).toBe(false);
+    expect(next('a')).toBe(false);
+  });
+
+  it('counts windows that open together as one try', () => {
+    for (const at of [0, 200, 400, 600]) expect(new Opening(notes, 'a', at).failed).toBe(false);
+    expect(new Opening(notes, 'a', 10_000).failed).toBe(false);
+    expect(new Opening(notes, 'a', 20_000).failed).toBe(true);
+  });
+
+  it('is not suspected when the page was left or loaded again before it was there', () => {
+    const page = new EventTarget();
+    vi.stubGlobal('addEventListener', page.addEventListener.bind(page));
+    try {
+      for (let at = 0; at < 100_000; at += 10_000) {
+        expect(new Opening(notes, 'a', at).failed).toBe(false);
+        page.dispatchEvent(new Event('pagehide'));
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('is not suspected once it was drawn, or when the page went on for a while', () => {

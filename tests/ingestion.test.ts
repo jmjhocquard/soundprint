@@ -315,6 +315,19 @@ describe('importing', () => {
     expect(log.chunks).toBe(0);
   });
 
+  it('takes the length of an MP3 from its frames, whatever the browser says', async () => {
+    const frames = new Uint8Array(20 * 417);
+    for (let i = 0; i < 20; i++) frames.set([0xff, 0xfb, 0x90, 0], i * 417);
+    // Neither one that never answers nor one that is far off keeps it out.
+    probe = () => {};
+    expect((await load(file(frames, 'silent.mp3'))).duration).toBe(0.5);
+    probe = (audio) => {
+      audio.duration = LIMITS.seconds + 1;
+      audio.emit('loadedmetadata');
+    };
+    expect((await load(file(frames, 'long.mp3'))).duration).toBe(0.5);
+  });
+
   it('measures NaN and infinity from a decoder as silence', async () => {
     const bad = pure(0.5, 440).map((v, i) =>
       i % 3 ? v : i % 2 ? Number.NaN : Number.NEGATIVE_INFINITY,

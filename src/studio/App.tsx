@@ -195,7 +195,8 @@ export function App({ session, keeper, shelf, came }: Studio) {
     [editor, alert],
   );
 
-  const save = async () => {
+  /** Hands the document over as a file. False when none could be made. */
+  const save = async (): Promise<boolean> => {
     const { doc } = editor;
     const name = `${stemOf(doc)}${DOC_ENDING}`;
     // Those of a series are only fetched when something shows them.
@@ -208,9 +209,10 @@ export function App({ session, keeper, shelf, came }: Studio) {
       alert(error instanceof TooLargeError ? error.message : 'The file could not be made.');
       return null;
     });
-    if (!file) return;
+    if (!file) return false;
     download(file, name);
     note(`Saved ${name}.`);
+    return true;
   };
   /** After another document has taken the place of the open one. */
   const arrived = () => {
@@ -921,7 +923,8 @@ interface UnkeptProps {
   /** What goes on if the document is given up. Null when nobody is asked. */
   leaving: (() => void) | null;
   onStay(): void;
-  onSave(): Promise<void>;
+  /** False when there is no file, so that nothing may be given up yet. */
+  onSave(): Promise<boolean>;
 }
 
 /** Asks before a document that could not be kept is replaced by another. */
@@ -940,9 +943,9 @@ const Unkept = ({ leaving, onStay, onSave }: UnkeptProps) => (
             solid
             label="Save it as a file first"
             onClick={async () => {
-              await onSave();
+              const saved = await onSave();
               onStay();
-              leaving?.();
+              if (saved) leaving?.();
             }}
           />
           <Button

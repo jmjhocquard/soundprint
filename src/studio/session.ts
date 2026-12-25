@@ -1,4 +1,5 @@
 import type { Layer } from '../art/geometry.ts';
+import { abortable } from '../audio/abortable.ts';
 import { alike } from '../audio/soundmap.ts';
 import type { Doc, TextStyle } from '../doc/types.ts';
 import { Editor } from '../editor/editor.ts';
@@ -310,12 +311,12 @@ export class Session {
       });
       const styles = shownStyles(shown);
       if (styles.some((style) => ['idle', 'loading'].includes(library.state(style)))) {
-        await library.load(styles);
+        await abortable(library.load(styles), signal);
         continue;
       }
       const coming = silentIn(shown).flatMap((id) => this.#bring(id) ?? []);
       if (coming.length > 0) {
-        await Promise.all(coming);
+        await abortable(Promise.all(coming), signal);
         continue;
       }
       const why = trouble(shown);
@@ -394,7 +395,7 @@ export class Session {
       if (unset || styles.some((style) => ['idle', 'loading'].includes(library.state(style)))) {
         // One font can lead to another, but not for ever.
         if (++rounds > 8) throw new NotReadyError(UNSET);
-        await library.load(styles);
+        await (signal ? abortable(library.load(styles), signal) : library.load(styles));
         editor.refresh();
         continue;
       }

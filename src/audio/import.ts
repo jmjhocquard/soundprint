@@ -1,3 +1,4 @@
+import { abortable } from './abortable.ts';
 import { readChannelCount } from './channels.ts';
 import { measureInWorker } from './measure.ts';
 import { mp3Seconds } from './mp3.ts';
@@ -55,13 +56,9 @@ export async function importAudio(file: File, options: ImportOptions): Promise<S
 
   const bytes = await abortable(file.arrayBuffer(), signal);
   const wav = readWavInfo(bytes);
-  const seconds = wav
-    ? wav.duration
-    : Math.max(
-        await abortable(probeDuration(file, signal), signal),
-        // The browser believes the header of an MP3, which can be far too low.
-        mp3Seconds(bytes) ?? 0,
-      );
+  // The browser believes the header of an MP3, which can say anything or nothing.
+  const seconds =
+    wav?.duration ?? mp3Seconds(bytes) ?? (await abortable(probeDuration(file, signal), signal));
   if (seconds > LIMITS.seconds) throw new AudioImportError('too-long');
   // Decoders call a WAV without samples broken, but it is only empty.
   if (wav && seconds === 0) throw new AudioImportError('empty');
@@ -152,16 +149,6 @@ function probeDuration(file: File, signal: AbortSignal): Promise<number> {
     signal.addEventListener('abort', () => fail('unreadable'), options);
     audio.preload = 'metadata';
     audio.src = url;
-  });
-}
-
-/** Rejects as soon as the signal aborts. The browser may still finish the work unseen. */
-function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const stop = () => reject(signal.reason);
-    if (signal.aborted) return stop();
-    signal.addEventListener('abort', stop, { once: true });
-    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
   });
 }
 

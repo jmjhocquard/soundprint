@@ -83,6 +83,8 @@ function isDrawn(session: Session): boolean {
 }
 
 const OPENING = 'soundprint-opening';
+/** Windows that are opened together, as after a restart, are one try. A page that hangs takes longer. */
+const TOGETHER = 3000;
 
 /**
  * Counts how often opening a document has ended the page. A sheet that hangs
@@ -94,24 +96,34 @@ export class Opening {
   readonly failed: boolean;
   readonly #notes: Notes | null;
 
-  constructor(notes: Notes | null, id: string | null) {
+  constructor(notes: Notes | null, id: string | null, now = Date.now()) {
     this.#notes = notes;
-    const [last, times] = (read(notes, OPENING) ?? '').split(' ');
+    const [last, times, at] = (read(notes, OPENING) ?? '').split(' ');
     const tries = id && last === id ? Number(times) || 0 : 0;
-    this.failed = tries >= 2;
-    if (id && !this.failed) write(notes, OPENING, `${id} ${tries + 1}`);
+    const beside = tries > 0 && Math.abs(now - Number(at)) < TOGETHER;
+    this.failed = tries >= 2 && !beside;
+    if (!id || this.failed) return;
+    if (!beside) write(notes, OPENING, `${id} ${tries + 1} ${now}`);
+    this.#excuse();
+  }
+
+  /**
+   * Closing the page or loading it again says nothing against the document,
+   * however early that is. A page that hangs cannot do this.
+   */
+  #excuse(): void {
+    globalThis.addEventListener?.('pagehide', () => this.done(), { once: true });
   }
 
   /** Ends the count once the sheet is drawn, or has left the page alive for a while. */
   watch(drawn: () => boolean, every = 1000): void {
+    this.#excuse();
     let left = 20;
     const timer = setInterval(() => {
       if (!drawn() && left-- > 0) return;
       clearInterval(timer);
       this.done();
     }, every);
-    // Closing the page in between says nothing against the document. A page that hangs cannot do this.
-    globalThis.addEventListener?.('pagehide', () => this.done(), { once: true });
   }
 
   done(): void {
@@ -169,7 +181,7 @@ export async function openStudio(): Promise<Studio> {
     }
     if (state === 'kept') write(notes, LAST, keeper.id);
     // Also before it is written: the page may go away first, and the note it leaves has this name.
-    write(mine, HERE, state === 'untouched' ? '' : keeper.id);
+    write(mine, HERE, state === 'untouched' ? (keeper.origin ?? '') : keeper.id);
   };
   remember();
   keeper.subscribe(remember);

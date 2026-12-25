@@ -19,6 +19,8 @@ export class ArtStore {
   readonly #last = new Map<string, DrawnArt>();
   /** Object by object, the key that is being drawn for it. */
   readonly #running = new Map<string, string>();
+  /** Goes up when a sound changes under its name. What was begun before that is of no use. */
+  #era = 0;
   readonly #failed = new Set<string>();
   readonly #changed: () => void;
   #needed = new Set<string>();
@@ -52,7 +54,9 @@ export class ArtStore {
 
   /** What was drawn from the earlier one is drawn again. */
   replaceSound(id: string, map: SoundMap): void {
+    this.#era++;
     this.#kept.clear();
+    this.#running.clear();
     this.#failed.clear();
     this.#drawing.addSound(id, map);
   }
@@ -76,20 +80,23 @@ export class ArtStore {
       }
       if (this.#failed.has(key) || this.#running.get(id) === key) continue;
       this.#running.set(id, key);
+      const era = this.#era;
+      /** False when the answer comes too late to be of use. */
       const done = () => {
+        if (this.#era !== era) return false;
         if (this.#running.get(id) === key) this.#running.delete(id);
+        return true;
       };
       this.#drawing.draw(id, sound, request).then(
         (layers) => {
-          done();
-          if (!layers) return;
+          if (!done() || !layers) return;
           this.#kept.set(key, { layers, size: pointCount(layers) });
           this.#last.set(id, { layers, box: request.box });
           this.#tidy();
           this.#changed();
         },
         () => {
-          done();
+          if (!done()) return;
           this.#failed.add(key);
           this.#changed();
         },
@@ -114,8 +121,10 @@ export class ArtStore {
     const lane = `${BEHIND}${this.#samples++}`;
     const stop = () => this.#drawing.drop(lane);
     signal.addEventListener('abort', stop, { once: true });
+    const era = this.#era;
     try {
       const layers = await this.#drawing.draw(lane, sound, request);
+      if (this.#era !== era) return this.sample(wanted, signal, keep);
       if (layers && keep) {
         this.#kept.set(key, { layers, size: pointCount(layers) });
         this.#tidy();

@@ -85,19 +85,30 @@ export function setLine(
   };
 }
 
-/** The line of a shape as it is drawn, for the words to stand on. */
+/**
+ * The line of a shape as it is drawn, for the words to stand on. A mirrored
+ * shape has a mirrored line. The words themselves are never mirrored.
+ */
 function curveOf(shape: ShapeObject): Curve | null {
-  const { width, height } = shape.place;
+  const { width, height, flipX, flipY } = shape.place;
   if (shape.shape === 'ellipse') return { kind: 'circle', at: 0, inside: false };
   const outline = shapeOutline(shape, width, height);
   const long = lineLength(outline);
   if (long === 0) return null;
   const share = (at: number, whole: number) => (whole > 0 ? (at / whole) * 1000 : 0);
-  const path = writePath(mapOutline(outline, (x, y) => [share(x, width), share(y, height)]));
+  const path = writePath(
+    mapOutline(outline, (x, y) => [
+      share(flipX ? width - x : x, width),
+      share(flipY ? height - y : y, height),
+    ]),
+  );
   // Around a ring the words start out over its top, which is where most rings start.
-  let at = path.includes('Z') ? 0 : 0.5;
+  const closed = path.includes('Z');
+  let at = closed ? 0 : 0.5;
   if (shape.shape === 'rect') at = (width / 2 - (outline[1] as number)) / long;
-  return { kind: 'path', path, at, inside: false };
+  // A mirrored ring runs the other way round, a line to the other side. Going
+  // against it keeps the words outside, and upright.
+  return { kind: 'path', path, at, inside: closed ? !!flipX !== !!flipY : !!flipX };
 }
 
 /** Puts a text onto the line of a shape. The shape stays, and can be hidden or removed. */

@@ -74,6 +74,7 @@ export class Keeper {
   /** Two windows can have the same document, and each must keep its own note. */
   readonly #note = RESCUE + newId();
   #id = newId();
+  #origin: string | null = null;
   /** The last one written. Null as long as the document is not kept. */
   #revision: number | null = null;
   /** What is kept, or what nobody has touched. */
@@ -99,6 +100,11 @@ export class Keeper {
 
   get id(): string {
     return this.#id;
+  }
+
+  /** The kept document that this one was opened from in part, under another name. */
+  get origin(): string | null {
+    return this.#origin;
   }
 
   get keeping(): Keeping {
@@ -145,7 +151,7 @@ export class Keeper {
       // Somebody can go on working while the pictures are read.
       if (!(await this.#leaveSafely(force))) return { ok: false, why: 'unsaved' };
       // Where something had to be left out, the original stays as it was written.
-      if (read.notes.length > 0) this.#take(newId(), null, read.doc, read.doc);
+      if (read.notes.length > 0) this.#take(newId(), null, read.doc, read.doc, id);
       else this.#take(id, head.revision, read.doc, read.doc);
       return { ok: true, notes: read.notes.length };
     } catch {
@@ -221,16 +227,19 @@ export class Keeper {
 
   /** For the moment a page goes away. Only this much is certain to be done in time. */
   leave(): void {
-    const { notes } = this.#parts;
-    if (!this.unsafe || !notes || !this.store) return;
+    if (!this.unsafe || !this.#parts.notes || !this.store) return;
+    this.#leaveRescue();
+    void this.flush();
+  }
+
+  #leaveRescue(): void {
     const text = JSON.stringify(this.#session.editor.doc);
     const rescue: Rescue = { id: this.#id, revision: this.#revision, at: this.#now(), text };
     try {
-      notes.setItem(this.#note, JSON.stringify(rescue));
+      this.#parts.notes?.setItem(this.#note, JSON.stringify(rescue));
     } catch {
       // It is too large. The write that is under way may still arrive.
     }
-    void this.flush();
   }
 
   /** The font file is kept until it is removed, whatever documents use it. */
@@ -257,16 +266,24 @@ export class Keeper {
     return !this.unsafe;
   }
 
-  #take(id: string, revision: number | null, doc: Doc, safe: Doc): void {
+  #take(
+    id: string,
+    revision: number | null,
+    doc: Doc,
+    safe: Doc,
+    origin: string | null = null,
+  ): void {
     clearTimeout(this.#writeTimer);
     clearTimeout(this.#lookTimer);
     this.#writeTimer = undefined;
     this.#id = id;
+    this.#origin = origin;
     this.#revision = revision;
     this.#safe = safe;
     this.#keeping = revision === null ? { state: 'untouched' } : { state: 'kept' };
     this.#session.editor.open(doc);
     this.#session.forgetSounds();
+    this.#session.pictures.tidy();
     // Another document can be as safe as the one before it. It is news all the same.
     this.#tell();
   }
@@ -342,7 +359,7 @@ export class Keeper {
       }
       this.#revision = head.revision;
       this.#safe = doc;
-      this.#dropRescue();
+      this.#settleRescue();
       if (!this.unsafe) this.#say({ state: 'kept' });
       else if (this.#keeping.state === 'failed') this.#say({ state: 'waiting' });
       this.#changed();
@@ -453,9 +470,12 @@ export class Keeper {
     }
   }
 
-  #dropRescue(): void {
+  /** After a write. A note about something newer stays, and follows what is kept now. */
+  #settleRescue(): void {
+    const { notes } = this.#parts;
     try {
-      this.#parts.notes?.removeItem(this.#note);
+      if (!this.unsafe) notes?.removeItem(this.#note);
+      else if (notes?.getItem(this.#note)) this.#leaveRescue();
     } catch {
       // Nothing was kept there either.
     }

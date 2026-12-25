@@ -159,6 +159,45 @@ describe('a text on a shape', () => {
     }
   });
 
+  it('runs along a mirrored shape as it is seen, with upright letters', () => {
+    const start = sheet();
+    const mirrored = (flipX: boolean, flipY: boolean) => {
+      const place = {
+        ...{ ...titleOf(start).place, x: 120, y: 90, width: 100, height: 100, turn: 0 },
+        ...{ flipX, flipY },
+      };
+      const line = { shape: 'path', path: 'M0 0L1000 1000' } as const;
+      const edge = { ...newShape(start, 'line', place), ...line, id: 'edge' };
+      const ready = insert(start, [edge]);
+      const put = putOnShape(ready, see(ready), 'title', 'edge');
+      const { place: words, curve } = titleOf(put);
+      expect([!!words.flipX, !!words.flipY]).toEqual([false, false]);
+      const block = see(put).blocks.get('title');
+      if (!block || curve?.kind !== 'path') throw new Error('not on the line');
+      const [xs, ys]: [number[], number[]] = [[], []];
+      eachPoint(textOutline(block), (x, y) => {
+        xs.push(x);
+        ys.push(y);
+      });
+      const mean = (all: number[]) => all.reduce((sum, one) => sum + one, 0) / all.length;
+      const [mx, my] = [mean(xs), mean(ys)];
+      const slope = mean(xs.map((x, i) => (x - mx) * ((ys[i] as number) - my)));
+      // Above the line on either diagonal, which is where the tops of upright letters are.
+      const above = slope > 0 ? mx - my : 100 - mx - my;
+      return { falls: slope > 0, above };
+    };
+    for (const [x, y] of [
+      [false, false],
+      [true, false],
+      [false, true],
+      [true, true],
+    ] as const) {
+      const { falls, above } = mirrored(x, y);
+      expect(falls, `${x} ${y}`).toBe(x === y);
+      expect(above, `${x} ${y}`).toBeGreaterThan(0);
+    }
+  });
+
   it('stays where it was when the other one is no shape', () => {
     const doc = sheet();
     expect(putOnShape(doc, see(doc), 'title', 'title')).toBe(doc);

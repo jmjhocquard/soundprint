@@ -295,6 +295,9 @@ function Colour({ view, objects, edit }: Part) {
   const { palette, page } = view.doc;
   const [first] = objects as readonly [TextObject, ...TextObject[]];
   const usual = Math.min(page.width, page.height) * 0.002;
+  const { lines = [] } = view.shown.blocks.get(first.id) ?? {};
+  // What is printed, because a field such as the title can hold any script.
+  const printed = lines.map(({ text }) => text).join(' ');
   return (
     <Section title="Fill and outline">
       <PaintField
@@ -342,7 +345,7 @@ function Colour({ view, objects, edit }: Part) {
         <Toggle
           label="Join letters"
           hint="Letters that touch share one outline. For scripts, and for words set very tight."
-          checked={first.joined ?? runsOn(first.text)}
+          checked={first.joined ?? runsOn(printed)}
           onChange={(joined) => edit('Join letters', (object) => ({ ...object, joined }))}
         />
       )}

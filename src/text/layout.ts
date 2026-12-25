@@ -61,7 +61,7 @@ const CLEARANCE = 0.035;
 /** Longer words may be broken when fitting, or one long file name would shrink the whole title. */
 const LONG_WORD = 13;
 /** Up to here every way to break a text is tried with its real widths. */
-const FEW = { words: 32, letters: 600 };
+const FEW = { words: 40, letters: 600 };
 const FEW_TO_EVEN = { words: 60, letters: 1200 };
 
 export function applyCase(text: string, mode: TextStyle['case']): string {
