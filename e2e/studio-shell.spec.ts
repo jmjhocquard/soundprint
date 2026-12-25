@@ -68,6 +68,19 @@ const wrong = (page: Page) =>
     return found;
   });
 
+/** Where the sheet does not fit its stage. Both are measured at the same moment. */
+const misfit = (page: Page, least: number) =>
+  page.evaluate((least) => {
+    const box = (name: string) => (document.querySelector(name) as Element).getBoundingClientRect();
+    const [sheet, stage] = [box('.desk-sheet'), box('.desk-stage')];
+    const found: string[] = [];
+    if (sheet.left < stage.left) found.push(`starts at ${sheet.left}, not ${stage.left}`);
+    if (sheet.bottom > stage.bottom) found.push(`ends at ${sheet.bottom}, not ${stage.bottom}`);
+    const side = Math.min(sheet.width, sheet.height);
+    if (side <= least) found.push(`is only ${side} across`);
+    return found;
+  }, least);
+
 test('shows the sheet and reaches every panel at every size of window', async ({ studio }) => {
   test.slow();
   for (const [width, height] of SIZES) {
@@ -77,13 +90,10 @@ test('shows the sheet and reaches every panel at every size of window', async ({
       await openPanel(studio, name);
       await expect(panels[name](studio), label).toBeVisible();
       await expect.poll(() => wrong(studio), { message: label }).toEqual([]);
-      const [sheet, stage] = [
-        await boxOf(studio, '.desk-sheet'),
-        await boxOf(studio, '.desk-stage'),
-      ];
-      expect(sheet.x, label).toBeGreaterThanOrEqual(stage.x);
-      expect(sheet.y + sheet.height, label).toBeLessThanOrEqual(stage.y + stage.height);
-      expect(Math.min(sheet.width, sheet.height), label).toBeGreaterThan(width < 640 ? 90 : 160);
+      // The sheet is fitted a moment after the window has changed.
+      await expect
+        .poll(() => misfit(studio, width < 640 ? 90 : 160), { message: label })
+        .toEqual([]);
     }
     const dock = studio.getByRole('navigation', { name: 'Panels' });
     if (!(await dock.isVisible())) continue;

@@ -106,8 +106,21 @@ test('takes a size and a name of one’s own', async ({ studio }) => {
   await type(studio, 'Width', '1000');
   await expect(facts(studio)).toContainText('1000 × ');
   await type(studio, 'Name', 'Élégie: 4/5');
+  const asked = studio.evaluate(
+    () =>
+      new Promise((done) => {
+        const onClick = ({ target }: Event) => {
+          if (!(target instanceof HTMLAnchorElement && target.download)) return;
+          document.removeEventListener('click', onClick, true);
+          done(target.download);
+        };
+        document.addEventListener('click', onClick, true);
+      }),
+  );
   const file = await save(studio, 'PNG');
-  expect(file.name).toBe('Élégie- 4-5.png');
+  expect(await asked).toBe('Élégie- 4-5.png');
+  // WebKit on newer systems saves a space as an underscore.
+  expect(file.name.replace('_', ' ')).toBe('Élégie- 4-5.png');
   const [width, height] = sizeOf(file);
   expect(width).toBe(1000);
   expect(height).toBe(Math.round((1000 * page.height) / page.width));
