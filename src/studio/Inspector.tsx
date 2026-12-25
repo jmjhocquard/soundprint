@@ -44,6 +44,7 @@ export function Inspector(props: InspectorProps) {
   const textures = leaves.filter((leaf) => leaf.kind === 'texture');
   const shapes = leaves.filter((leaf) => leaf.kind === 'shape');
   const all = (some: readonly Leaf[]) => some.length > 0 && some.length === leaves.length;
+  const kinds = [...new Set(leaves.map(({ kind }) => kind))].sort().join(' ');
   const [strategy, setStrategy] = useState<Strategy>('reflow');
   const title =
     objects.length > 1
@@ -60,7 +61,8 @@ export function Inspector(props: InspectorProps) {
         </h2>
         {end}
       </div>
-      <div className="inspector-body">
+      {/* Things of one kind share their place in the list. Another kind starts at the top. */}
+      <div className="inspector-body" key={kinds}>
         {objects.length === 0 ? (
           <SheetPanel
             {...{ session, editor, view, strategy, moment, onFilm }}

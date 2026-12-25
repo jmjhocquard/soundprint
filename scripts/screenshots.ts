@@ -37,7 +37,7 @@ const POSTERS: readonly Poster[] = [
   poster('pink-pages', 'Glasswork', 'Letters Unsent', 'Ines Halloran', 'For prepared piano'),
   poster('four-to-the-floor', 'Ballast', 'Totem', 'Company of Nine', 'All night, all floors'),
   poster('lilac-interview', 'Glasswork', 'Swarm', 'Aya Lindqvist', 'Issue twelve'),
-  poster('lakeside', 'Tidewater', 'North Ferry', 'Pell & Marrow', 'Studies in one tide'),
+  poster('lakeside', 'Ballast', 'North Ferry', 'Pell & Marrow', 'Crossing at six'),
 ];
 
 /** The sheet is finished, and so is every sample in sight. */
@@ -81,6 +81,13 @@ async function wear(page: Page, preset: string): Promise<void> {
   await card.click();
   await page.getByRole('dialog', { name: 'Presets' }).waitFor({ state: 'hidden' });
   await settled(page);
+}
+
+/** Closes the message that lies over the foot of the sheet. */
+async function dismiss(page: Page): Promise<void> {
+  const message = page.locator('.message').filter({ hasText: 'is on the sheet' });
+  await message.getByRole('button', { name: 'Close' }).click();
+  await message.waitFor({ state: 'hidden' });
 }
 
 async function savePng(page: Page, height: number): Promise<Buffer> {
@@ -173,6 +180,7 @@ if (wants('screens')) {
     .getByRole('button', { name: /^Ribbon/ })
     .first()
     .click();
+  await dismiss(page);
   await page.mouse.move(5, 500);
   await settled(page);
   await page.screenshot({ path: out('desktop') });

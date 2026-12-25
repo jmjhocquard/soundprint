@@ -1353,7 +1353,10 @@ input[aria-invalid="true"] {
   display: flex;
   flex: none;
   gap: 8px 28px;
+  min-width: 0;
+  margin: 0;
   padding: 2px 18px;
+  border: 0;
   border-bottom: 1px solid var(--line);
 }
 .preset-keep .toggle {

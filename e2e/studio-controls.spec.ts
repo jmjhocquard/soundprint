@@ -174,6 +174,22 @@ test('keeps drawing while a slider is dragged', async ({ studio, isMobile }) => 
   await expect(undo(studio)).toBeDisabled();
 });
 
+test('settings start at the top when another kind of thing is selected', async ({ studio }) => {
+  const list = studio.locator('.inspector-body');
+  const scrolled = () => list.evaluate((element) => element.scrollTop);
+  const select = async (name: RegExp) => {
+    await openPanel(studio, 'Layers');
+    const layers = studio.getByRole('complementary', { name: 'Layers' });
+    await layers.getByRole('button', { name }).first().click();
+    await openPanel(studio, 'Settings');
+  };
+  await select(/^Strata/);
+  await list.evaluate((element) => element.scrollTo(0, 200));
+  await expect.poll(scrolled).toBe(200);
+  await select(/^Ballast/i);
+  await expect.poll(scrolled).toBe(0);
+});
+
 test.describe('under a finger', () => {
   test.beforeEach(({ browserName, isMobile }) => {
     test.skip(browserName !== 'chromium' || !isMobile, 'Only Chromium can send real touches.');
