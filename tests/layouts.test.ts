@@ -215,9 +215,10 @@ describe('words in each other’s way', () => {
   });
 
   it('stay on one line where they were on one', () => {
-    const start = pages.setPage(laid(titled('Ballast'), 'centred'), { safe: 40 });
+    const small = pages.tuneLayout(titled('Ballast'), { artist: 1 });
+    const start = pages.setPage(laid(small, 'centred'), { safe: 40 });
     const next = tidy(start, see(start));
-    const tops = ['artist', 'length', 'channels'].map((id) => {
+    const tops = ['artist', 'length', 'pulse'].map((id) => {
       const { place } = see(next).objects.get(id) as TextObject;
       return edgesOf(place).top;
     });

@@ -1,6 +1,7 @@
 import { DEMOS, type Demo } from '../audio/demos.ts';
 import { fromClassic } from '../doc/classic.ts';
 import type { Doc } from '../doc/types.ts';
+import { inOrder } from '../editor/presets.ts';
 import { type KeptFile, Store, StoreError, type StoreTrouble } from '../storage/store.ts';
 import { PRESETS } from '../v1/presets.ts';
 import { openingSettings } from '../v1/settings.ts';
@@ -14,13 +15,15 @@ import { keyOf, loadDemo } from './sources.ts';
 /** What the studio opens with: a finished sheet of the first demo. */
 export function openingDoc(): Doc {
   const [demo] = DEMOS as readonly [Demo, ...Demo[]];
-  return fromClassic(
+  const sheet = fromClassic(
     openingSettings(
       { title: demo.title, artist: 'Soundprint demo', note: '' },
       PRESETS[1]?.id ?? '',
     ),
     { id: demo.id, name: demo.title },
   );
+  const layout = sheet.layout && { ...sheet.layout, artist: 2.2, rules: 2 };
+  return { ...sheet, layout, objects: inOrder(sheet.objects) };
 }
 
 /** What this window had open, and what any window had open last. Empty for a sheet nobody touched. */

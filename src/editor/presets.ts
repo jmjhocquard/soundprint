@@ -50,7 +50,7 @@ const ARTIST: Readonly<Record<string, number>> = {
 };
 
 /** The figures of a sheet in the order they are printed in. Everything else stays in its place. */
-function inOrder(objects: readonly DocObject[]): DocObject[] {
+export function inOrder(objects: readonly DocObject[]): DocObject[] {
   const figures = objects
     .filter(({ role }) => role === 'fact')
     .sort((a, b) => FIRST_FIGURES.indexOf(a.id) - FIRST_FIGURES.indexOf(b.id));
