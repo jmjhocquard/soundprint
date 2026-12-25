@@ -254,6 +254,20 @@ function Layout({ session, editor, view }: SheetProps) {
               )
             }
           />
+          <Fader
+            label="Artist"
+            hint="Size of the artist, in sizes of the small type. Smaller where a long name needs it."
+            value={Math.round((layout.artist ?? 1) * 100)}
+            rest={100}
+            {...{ min: 100, max: 400, step: 5, unit: '%' }}
+            onChange={(value) =>
+              editor.edit(
+                'Size the artist',
+                (now) => pages.tuneLayout(now, { artist: value / 100 }),
+                'artist',
+              )
+            }
+          />
           {loose > 0 && (
             <Button
               className="hold"

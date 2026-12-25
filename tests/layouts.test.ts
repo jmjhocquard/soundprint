@@ -95,6 +95,77 @@ describe('the layouts', () => {
   });
 });
 
+describe('the artist in a size of its own', () => {
+  const sizeOf = (doc: Doc, id: string) => {
+    const object = see(doc).objects.get(id) as TextObject;
+    return object.style.size / (0.0165 * Math.min(doc.page.width, doc.page.height));
+  };
+
+  it('is one of the small lines until a sheet asks for more', () => {
+    for (const { id } of LAYOUTS) {
+      const doc = laid(titled('Ballast'), id);
+      if (see(doc).objects.get('artist')?.hidden) continue;
+      expect(sizeOf(doc, 'artist'), id).toBeCloseTo(1, 6);
+      // Asked for the size it has anyway, nothing moves.
+      const same = see(pages.tuneLayout(doc, { artist: 1 }));
+      expect([...same.objects.values()], id).toEqual([...see(doc).objects.values()]);
+    }
+  });
+
+  it('stands out in every layout, and gets in nobody’s way', () => {
+    const names = ['Soundprint demo', 'Orquesta Sinfónica Nacional'];
+    const found: string[] = [];
+    for (const { id: layout } of LAYOUTS) {
+      for (const name of names) {
+        for (const { id } of FORMATS) {
+          for (const wide of [false, true]) {
+            for (const artist of [2.2, 4]) {
+              let doc = pages.tuneLayout(laid(titled('Ballast', name, 'Side A'), layout), {
+                artist,
+              });
+              doc = pages.setFormat(doc, see(doc), id, 'reflow');
+              if (wide) doc = pages.turnPage(doc, see(doc), 'reflow');
+              for (const { kind, ids } of problemsOf(doc, see(doc))) {
+                found.push(`${layout} ${id} ${wide ? 'wide' : 'tall'} ${artist} ${kind} ${ids}`);
+              }
+            }
+          }
+        }
+      }
+      const doc = pages.tuneLayout(laid(titled('Ballast'), layout), { artist: 2.2 });
+      if (!see(doc).objects.get('artist')?.hidden) {
+        expect(sizeOf(doc, 'artist'), layout).toBeGreaterThan(1.2);
+        expect(sizeOf(doc, 'length'), layout).toBeCloseTo(1, 6);
+      }
+    }
+    expect([...new Set(found)]).toEqual([]);
+  });
+
+  it('gives way before a name is cut', () => {
+    const name = 'Orquesta Sinfónica Nacional de la Ciudad de México';
+    const small = pages.tuneLayout(laid(titled('Ballast', name), 'columns'), { artist: 1 });
+    const large = pages.tuneLayout(small, { artist: 4 });
+    // Where the small size holds the whole name, the large one does too.
+    for (const doc of [small, large]) {
+      expect(see(doc).blocks.get('artist')?.overflows).toBe(false);
+    }
+    expect(sizeOf(large, 'artist')).toBeLessThan(4);
+    expect(sizeOf(large, 'artist')).toBeGreaterThanOrEqual(1);
+  });
+
+  it('is kept in the file, and left out where there is none', () => {
+    const plain = laid(titled('Ballast'), 'plate');
+    const large = pages.tuneLayout(plain, { artist: 2.2 });
+    for (const doc of [plain, large]) {
+      expect(readDoc(JSON.parse(JSON.stringify(doc)))).toEqual({ ok: true, doc, notes: [] });
+    }
+    const wrong = { ...large, layout: { ...large.layout, artist: 90 } };
+    const read = readDoc(JSON.parse(JSON.stringify(wrong)));
+    expect(read.ok && read.doc.layout?.artist).toBe(4);
+    expect(read.ok && read.notes).toHaveLength(1);
+  });
+});
+
 describe('words in each other’s way', () => {
   it('are found and moved apart, each as little as will do', () => {
     const doc = laid(titled('Ballast'), 'plate');

@@ -431,8 +431,9 @@ class DocReader {
     const id = fields.text('id', 60);
     const title = fields.number('title', 0.02, 4, 1);
     const caption = fields.number('caption', 0.001, 0.2, 0.0165);
+    const artist = fields.maybe('artist', () => fields.number('artist', 1, 4, 1));
     fields.done();
-    if (layoutOf(id)) return { id, title, caption };
+    if (layoutOf(id)) return { id, title, caption, ...present({ artist }) };
     fields.note('id', 'Unknown layout. Objects stay where they were last.');
     return null;
   }

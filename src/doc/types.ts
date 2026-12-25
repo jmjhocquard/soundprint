@@ -303,6 +303,8 @@ export interface LayoutChoice {
   title: number;
   /** Type size of the small lines, as a share of the page's short side. */
   caption: number;
+  /** Size of the artist, in sizes of the small lines. Sheets of 1.x have none: there it is one of them. */
+  artist?: number | undefined;
 }
 
 /** What may differ from one sheet of a series to the next. Everything else is held in common. */

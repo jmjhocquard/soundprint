@@ -113,6 +113,26 @@ describe('the presets', () => {
     }
   });
 
+  it('print what people read before what a meter shows', () => {
+    const start = openingDoc();
+    const recipes = COLLECTIONS.flatMap((collection) => collection.recipes);
+    for (const { id, layout, figures } of recipes) {
+      const doc = PRESETS.find((one) => one.id === id)?.apply(start) as Doc;
+      const facts = doc.objects.filter(({ role }) => role === 'fact');
+      const order = ['length', 'pulse', 'attacks', 'channels', 'peak', 'rms'];
+      expect(
+        facts.map((fact) => fact.id),
+        id,
+      ).toEqual(order);
+      const many = figures ?? (layout === 'index' || layout === 'column' ? 6 : 3);
+      expect(facts.filter(({ hidden }) => !hidden).length, id).toBe(many);
+      expect(doc.layout?.artist, id).toBeGreaterThanOrEqual(1);
+    }
+    // Those of the first edition stay as they were.
+    const first = PRESET_GROUPS.find(({ id }) => id === 'first')?.presets[0]?.apply(start) as Doc;
+    expect(first.layout?.artist).toBeUndefined();
+  });
+
   it('replace each other without a trace, and leave alone what a person added', () => {
     const start = openingDoc();
     const [first, second] = [PRESETS[0], PRESETS.find(({ id }) => id === 'basement')];

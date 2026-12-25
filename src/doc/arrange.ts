@@ -58,6 +58,8 @@ interface Caption {
   object: TextObject;
   /** In its own words, and as a row of a table. */
   row: string;
+  /** Its size, in sizes of the small lines, where there is room for it. */
+  scale: number;
 }
 
 /** One caption, or part of a column of them, set and ready to be put somewhere. */
@@ -66,6 +68,7 @@ interface SetCaption {
   block: TextBlock;
   sizing: Sizing;
   text?: string;
+  size: number;
   leading: number;
 }
 
@@ -129,16 +132,20 @@ export class Desk {
         object.kind === 'text' && !object.hidden && filled(object.text).trim() !== '',
     );
     this.#title = texts.find(({ role }) => role === 'title') ?? null;
+    const artist = Math.max(1, doc.layout?.artist ?? 1);
     const captions = (roles: readonly string[]) =>
       texts
         .filter(({ role }) => roles.includes(role ?? ''))
-        .map((object) => ({ object, row: asRow(object.text, doc.range) }));
+        .map((object) => ({
+          ...{ object, row: asRow(object.text, doc.range) },
+          scale: object.role === 'artist' ? artist : 1,
+        }));
     this.credits = captions(['artist', 'note']);
     this.facts = captions(['fact']);
     this.#art = objects.filter(({ role }) => role === 'art');
     this.#panels = objects.filter(({ role }) => role === 'panel' || role === 'frame');
     const first = this.credits[0]?.object ?? this.facts[0]?.object;
-    const line = first && this.natural(first);
+    const line = first && this.#natural(first, this.size);
     this.cap = line?.lines[0] ? line.lines[0].y : this.size * 0.7;
     this.step = this.size * (first?.style.leading ?? 1.45);
     // Whatever a layout does not use is not printed.
@@ -244,27 +251,79 @@ export class Desk {
     return radius;
   }
 
-  natural(object: TextObject): TextBlock {
+  #natural(object: TextObject, size: number): TextBlock {
     return this.#set(object, {
-      style: { size: this.size },
+      style: { size },
       sizing: { mode: 'natural' },
       width: 0,
       height: 0,
     });
   }
 
+  /** How long a caption is at its full size. */
+  #length({ object, scale }: Caption): number {
+    return this.#natural(object, this.size * scale).width;
+  }
+
   /** A caption on one line, or two when that saves words from being cut. */
-  wrap({ object }: Caption, width: number): SetCaption {
-    const sizing: Sizing = { mode: 'width', even: true, lines: 2 };
-    const block = this.#set(object, { style: { size: this.size }, sizing, width, height: 0 });
-    return { object, block, sizing, leading: object.style.leading };
+  wrap(caption: Caption, width: number): SetCaption {
+    return this.#within(caption, width, { mode: 'width', even: true, lines: 2 });
   }
 
   /** A caption on one line, cut where it does not fit. */
-  single({ object }: Caption, width: number): SetCaption {
-    const sizing: Sizing = { mode: 'width', lines: 1 };
-    const block = this.#set(object, { style: { size: this.size }, sizing, width, height: 0 });
-    return { object, block, sizing, leading: object.style.leading };
+  single(caption: Caption, width: number): SetCaption {
+    return this.#within(caption, width, { mode: 'width', lines: 1 });
+  }
+
+  /** A larger caption gives up its size before its name is cut, or broken without need. */
+  #within({ object, scale }: Caption, width: number, sizing: Sizing, row?: string): SetCaption {
+    const text = row === undefined ? {} : { text: row };
+    const at = (size: number): SetCaption => {
+      const leading = this.#leading(object, size);
+      // Left alone, a caption keeps the leading it has.
+      const style = size > this.size ? { size, leading } : { size: this.size };
+      const block = this.#set(object, { ...text, style, sizing, width, height: 0 });
+      return { object, block, sizing, size, leading, ...text };
+    };
+    if (scale > 1) {
+      const whole = (this.size * width) / Math.max(this.#natural(object, this.size).width, 1e-6);
+      // A hair smaller than the width allows, so that rounding does not cut it.
+      const oneLine = Math.min(this.size * scale, whole * 0.999);
+      if (oneLine >= this.size * Math.min(scale, 1.4)) return at(oneLine);
+      const least = Math.max(1, oneLine / this.size);
+      for (const share of sizing.mode === 'width' && sizing.lines === 1 ? [] : [1, 0.75, 0.5]) {
+        const size = this.size * (least + (scale - least) * share);
+        const set = at(size);
+        if (!set.block.overflows) return set;
+      }
+      if (least > 1) return at(this.size * least);
+    }
+    return at(this.size);
+  }
+
+  /** Large lines stand closer together, in proportion, than small ones. */
+  #leading(object: TextObject, size: number): number {
+    const { leading } = object.style;
+    return size > this.size ? Math.min(leading, 1.15) : leading;
+  }
+
+  /** How far the capitals of a caption reach above those of a small line. */
+  lift({ size }: Pick<SetCaption, 'size'>): number {
+    return this.cap * (size / this.size - 1);
+  }
+
+  /** From the first baseline of a caption to that of the next. */
+  #advance({ block, size, leading }: SetCaption): number {
+    if (size <= this.size) return block.lines.length * this.step;
+    return (block.lines.length - 1) * size * leading + this.step + (size - this.size) * 0.35;
+  }
+
+  /** From the first baseline of a stack to its last. */
+  #drop(set: readonly SetCaption[]): number {
+    const last = set.at(-1);
+    if (!last) return 0;
+    const whole = set.reduce((sum, caption) => sum + this.#advance(caption), 0);
+    return whole - this.step - Math.max(0, last.size - this.size) * 0.35;
   }
 
   /** Puts a set caption where its first baseline starts. */
@@ -274,48 +333,63 @@ export class Desk {
     baseline: number,
     change: { fill?: Paint; up?: boolean; align?: Align } = {},
   ) {
-    const { object, block, sizing, text, leading } = caption;
+    const { object, block, sizing, text, size, leading } = caption;
     const { width } = block.box;
     const height = Math.max(block.height, this.cap);
     const top = baseline - (block.lines[0]?.y ?? this.cap);
     this.patches.set(object.id, {
       place: change.up ? readingUp(top, x, width, height) : boxAt({ x, y: top, width, height }),
       sizing,
-      style: { size: this.size, leading, ...(change.align && { align: change.align }) },
+      style: { size, leading, ...(change.align && { align: change.align }) },
       ...(text !== undefined && { text }),
       ...(change.fill && { fill: change.fill }),
     });
   }
 
+  /** What a line of captions has room for, first to last. */
+  #line(width: number): SetCaption[] {
+    const natural = (item: Caption, size: number): SetCaption => {
+      const { object } = item;
+      const block = this.#natural(object, size);
+      const sizing: Sizing = { mode: 'natural' };
+      return { object, block, sizing, size, leading: this.#leading(object, size) };
+    };
+    // The first three figures, whatever would fit, so sheets of one series match.
+    let items = [...this.credits, ...this.facts.slice(0, 3)];
+    let set = items.map((item) => natural(item, this.size * item.scale));
+    const spare = () =>
+      width -
+      set.reduce((sum, { block }) => sum + block.width, 0) -
+      (set.length - 1) * this.size * 1.6;
+    const shorten = () => {
+      [items, set] = [items.slice(0, -1), set.slice(0, -1)];
+    };
+    // Figures give way before names do, and a name is made smaller before the next one goes.
+    while (items.length > Math.max(1, this.credits.length) && spare() < 0) shorten();
+    const [first] = items;
+    if (first && first.scale > 1 && items.length > 1 && spare() < 0) {
+      const { width: long } = (set[0] as SetCaption).block;
+      const size = (this.size * first.scale * (long + spare())) / long;
+      set[0] = natural(first, Math.max(this.size, size * 0.999));
+    }
+    while (items.length > 1 && spare() < 0) shorten();
+    return first && items.length === 1 ? [this.single(first, width)] : set;
+  }
+
+  /** How far a line of captions reaches above small capitals, where it holds a larger name. */
+  rowLift(width: number): number {
+    return this.#line(width).reduce((most, caption) => Math.max(most, this.lift(caption)), 0);
+  }
+
   /** One line of captions, first flush left and last flush right. */
   row(x: number, baseline: number, width: number, change: { fill?: Paint } = {}): void {
-    // Length, channels and peak, whatever would fit, so sheets of one series match.
-    let items = [...this.credits, ...this.facts.slice(0, 3)].map((item) => ({
-      item,
-      block: this.natural(item.object),
-    }));
-    const used = (list: typeof items) => list.reduce((sum, { block }) => sum + block.width, 0);
-    // Figures give way before names do.
-    while (items.length > 1 && used(items) + (items.length - 1) * this.size * 1.6 > width) {
-      items = items.slice(0, -1);
-    }
-    const [only] = items;
-    if (!only) return;
-    if (items.length === 1) {
-      this.put(this.single(only.item, width), x, baseline, change);
-      return;
-    }
-    const gap = (width - used(items)) / (items.length - 1);
+    const set = this.#line(width);
+    const used = set.reduce((sum, { block }) => sum + block.width, 0);
+    const gap = (width - used) / Math.max(1, set.length - 1);
     let at = x;
-    for (const { item, block } of items) {
-      const { object } = item;
-      this.put(
-        { object, block, sizing: { mode: 'natural' }, leading: object.style.leading },
-        at,
-        baseline,
-        change,
-      );
-      at += block.width + gap;
+    for (const caption of set) {
+      this.put(caption, at, baseline, change);
+      at += caption.block.width + gap;
     }
   }
 
@@ -342,7 +416,7 @@ export class Desk {
     const gap = this.size * CLUSTER_GAP;
     const rows: { items: { item: Caption; wide: number }[]; used: number }[] = [];
     for (const item of this.captions) {
-      const wide = Math.min(width, this.natural(item.object).width);
+      const wide = Math.min(width, this.#length(item));
       const row = rows.at(-1);
       if (row && row.used + gap + wide <= width) {
         row.items.push({ item, wide });
@@ -357,10 +431,18 @@ export class Desk {
     return rows.slice(0, alone ? 1 : 2);
   }
 
+  /** The same as `rowLift`, for the first line of a cluster. */
+  clusterLift(width: number): number {
+    const [first] = this.#clusters(width);
+    const sizes = first?.items.map(({ item }) => this.size * item.scale) ?? [];
+    return sizes.reduce((most, size) => Math.max(most, this.lift({ size })), 0);
+  }
+
   /** The height of a stack, from the top of its first capitals to its last baseline. */
   stackHeight(items: readonly Caption[], width: number): number {
-    const lines = items.reduce((sum, item) => sum + this.wrap(item, width).block.lines.length, 0);
-    return lines ? this.cap + (lines - 1) * this.step : 0;
+    const set = items.map((item) => this.wrap(item, width));
+    const [first] = set;
+    return first ? this.cap + this.lift(first) + this.#drop(set) : 0;
   }
 
   /** As many of the captions as a height has room for. */
@@ -370,53 +452,112 @@ export class Desk {
     return items.slice(0, count);
   }
 
-  /** Captions one under another. Returns the baseline after the last. */
+  /** Captions one under another, the first where small capitals would stand on the baseline. */
   stack(
     items: readonly Caption[],
     x: number,
     baseline: number,
     width: number,
     change: { fill?: Paint; from?: 'top' | 'bottom'; align?: Align } = {},
-  ): number {
+  ): void {
     const set = items.map((item) => this.wrap(item, width));
-    const lines = set.reduce((sum, { block }) => sum + block.lines.length, 0);
-    let at = change.from === 'bottom' ? baseline - (lines - 1) * this.step : baseline;
+    const [first] = set;
+    if (!first) return;
+    const start = change.from === 'bottom' ? -this.#drop(set) : this.lift(first);
+    this.#pile(set, x, baseline + start, change);
+  }
+
+  #pile(
+    set: readonly SetCaption[],
+    x: number,
+    from: number,
+    change: { fill?: Paint; align?: Align },
+  ): void {
+    let at = from;
     for (const caption of set) {
       this.put(caption, x, at, change);
-      at += caption.block.lines.length * this.step;
+      at += this.#advance(caption);
     }
-    return at;
+  }
+
+  /** Stacks side by side, their first lines on one baseline. Returns the height of the tallest. */
+  beside(parts: readonly (readonly Caption[])[], xs: readonly number[], y: number, width: number) {
+    const sets = parts.map((part) => part.map((item) => this.wrap(item, width)));
+    const lift = Math.max(0, ...sets.map(([first]) => (first ? this.lift(first) : 0)));
+    const baseline = y + this.cap + lift;
+    sets.forEach((set, i) => {
+      this.#pile(set, xs[i] ?? 0, baseline, {});
+    });
+    if (sets.every((set) => set.length === 0)) return 0;
+    return this.cap + lift + Math.max(...sets.map((set) => this.#drop(set)));
+  }
+
+  /** Captions that read upwards, one beside another. `x` is the top of the first small capitals. */
+  upright(
+    items: readonly Caption[],
+    x: number,
+    y: number,
+    length: number,
+    change: { fill?: Paint } = {},
+  ): void {
+    let at = x + this.cap;
+    items.forEach((item, i) => {
+      const caption = this.single(item, length);
+      if (i === 0) at += this.lift(caption);
+      this.put(caption, y, at, { ...change, up: true });
+      at += this.#advance(caption);
+    });
   }
 
   /** Names, then figures with their labels on the left and values on the right. */
   table(x: number, y: number, width: number, from: 'top' | 'bottom'): void {
     const set = this.#rows(width);
-    const step = this.step * TABLE_STEP;
-    const lines = set.reduce((sum, { block }) => sum + rowsOf(block), 0);
-    let at = from === 'bottom' ? y - (lines - 1) * step : y;
+    const [first] = set;
+    if (!first) return;
+    let at = from === 'bottom' ? y - this.#fall(set) : y + this.lift(first);
     for (const caption of set) {
       this.put(caption, x, at);
-      at += rowsOf(caption.block) * step;
+      at += this.#advanceRow(caption);
     }
   }
 
   tableHeight(width: number): number {
-    const lines = this.#rows(width).reduce((sum, { block }) => sum + rowsOf(block), 0);
-    return lines ? this.cap + (lines - 1) * this.step * TABLE_STEP : 0;
+    const set = this.#rows(width);
+    const [first] = set;
+    return first ? this.cap + this.lift(first) + this.#fall(set) : 0;
+  }
+
+  /** From the first baseline of a table to its last. */
+  #fall(set: readonly SetCaption[]): number {
+    const whole = set.reduce((sum, caption) => sum + this.#advanceRow(caption), 0);
+    const last = set.at(-1);
+    return whole - this.step * TABLE_STEP - Math.max(0, (last?.size ?? 0) - this.size) * 0.35;
+  }
+
+  #advanceRow(caption: SetCaption): number {
+    const { block, size, leading } = caption;
+    const step = this.step * TABLE_STEP;
+    if (size <= this.size) return rowsOf(block) * step;
+    return (rowsOf(block) - 1) * size * leading + step + (size - this.size) * 0.35;
   }
 
   #rows(width: number): SetCaption[] {
-    return this.captions.map(({ object, row }) => {
+    return this.captions.map((caption) => {
+      const { object, row, scale } = caption;
       const sizing: Sizing = { mode: 'width', even: true, lines: 2 };
+      if (scale > 1) {
+        const large = this.#within(caption, width, sizing, row);
+        if (large.size > this.size) return large;
+      }
       const leading = object.style.leading * TABLE_STEP;
       const style = { size: this.size, leading };
       const block = this.#set(object, { text: row, style, sizing, width, height: 0 });
-      return { object, block, sizing, text: row, leading };
+      return { object, block, sizing, text: row, size: this.size, leading };
     });
   }
 
   longest(items: readonly Caption[]): number {
-    return items.reduce((most, { object }) => Math.max(most, this.natural(object).width), 0);
+    return items.reduce((most, item) => Math.max(most, this.#length(item)), 0);
   }
 
   /** A solid area that runs off the sheet wherever it reaches an edge. */

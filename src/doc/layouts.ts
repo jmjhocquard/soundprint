@@ -35,7 +35,8 @@ const CLASSIC: readonly LayoutSpec[] = [
         ? height - margin - title.height - Math.max(0, title.depth - margin * 0.45)
         : height - margin;
       const line = titleTop - (title ? short * 0.036 : 0);
-      const foot = captions ? line - size * 1.7 : titleTop - (title ? short * 0.04 : 0);
+      const lift = desk.rowLift(width - margin * 2);
+      const foot = captions ? line - lift - size * 1.7 : titleTop - (title ? short * 0.04 : 0);
       desk.art({ x: margin, y: margin, width: width - margin * 2, height: foot - margin });
       desk.row(margin, line, width - margin * 2);
       if (title) desk.title(title, margin, titleTop);
@@ -46,15 +47,14 @@ const CLASSIC: readonly LayoutSpec[] = [
     name: 'Masthead',
     hint: 'Title across the top, art running off the sheet.',
     arrange(desk) {
-      const { width, height, margin, wide, short, size, cap, step } = desk;
+      const { width, height, margin, wide, short, size, cap } = desk;
       if (wide) {
         const items = desk.captions.slice(0, 6);
         // The captions take the corner at the end of the title's line.
         const column = items.length > 0 ? Math.min(desk.longest(items), width * 0.2) : 0;
         const room = width - margin * 2 - (column ? column + margin * 1.5 : 0);
         const title = desk.fit({ width: room, height: height * 0.2, lines: 2 });
-        const lines = items.reduce((n, item) => n + desk.wrap(item, column).block.lines.length, 0);
-        const block = lines ? cap + (lines - 1) * step : 0;
+        const block = desk.stackHeight(items, column);
         const top =
           margin + Math.max(title ? title.height + title.depth : 0, block) + short * 0.045;
         desk.art({ x: 0, y: top, width, height: height - top });
@@ -65,7 +65,7 @@ const CLASSIC: readonly LayoutSpec[] = [
       const title = desk.fit({ width: width - margin * 2, height: height * 0.22, lines: 3 });
       const captions = desk.captions.length > 0;
       const under = title ? margin + title.height + title.depth : margin * 0.6;
-      const line = under + short * 0.03 + cap;
+      const line = under + short * 0.03 + cap + desk.rowLift(width - margin * 2);
       const top = captions ? line + size * 1.4 : under + short * 0.03;
       desk.art({ x: 0, y: top, width, height: height - top });
       if (title) desk.title(title, margin, margin);
@@ -77,7 +77,7 @@ const CLASSIC: readonly LayoutSpec[] = [
     name: 'Spine',
     hint: 'Title up the left edge.',
     arrange(desk) {
-      const { width, height, margin, wide, cap, step } = desk;
+      const { width, height, margin, wide } = desk;
       const rail = width * (wide ? 0.14 : 0.2);
       const items = desk.captions.slice(0, 5);
       // Captions sit at the foot of the rail and read the same way as the title.
@@ -86,9 +86,7 @@ const CLASSIC: readonly LayoutSpec[] = [
       const from = height - inset - (items.length ? block + margin : 0);
       const title = desk.fit({ width: from - inset, height: rail - inset * 1.7, lines: 2 });
       desk.art({ x: rail, y: 0, width: width - rail, height });
-      items.forEach((item, i) => {
-        desk.put(desk.single(item, block), height - inset, inset + cap + i * step, { up: true });
-      });
+      desk.upright(items, inset, height - inset, block);
       if (title) desk.title(title, inset, from, { up: true });
     },
   },
@@ -109,8 +107,10 @@ const CLASSIC: readonly LayoutSpec[] = [
       });
       const beside = wide ? room : x - margin * 1.5;
       desk.art({ x, y, width: side, height: side });
-      if (!wide && beside < size * 12) desk.row(margin, margin + cap, width - margin * 2);
-      else desk.stack(desk.captions, margin, (wide ? margin : y) + cap, beside);
+      const across = width - margin * 2;
+      if (!wide && beside < size * 12) {
+        desk.row(margin, margin + cap + desk.rowLift(across), across);
+      } else desk.stack(desk.captions, margin, (wide ? margin : y) + cap, beside);
       if (title) desk.title(title, margin, height - margin - title.height);
     },
   },
@@ -120,7 +120,7 @@ const CLASSIC: readonly LayoutSpec[] = [
     hint: 'Art over the whole sheet, title on a label.',
     needs: ['frame', 'panel'],
     arrange(desk) {
-      const { width, height, margin, wide, short, cap, step } = desk;
+      const { width, height, margin, wide, short, cap } = desk;
       desk.art({ x: 0, y: 0, width, height });
       const pad = short * 0.032;
       const most = width * (wide ? 0.34 : 0.56);
@@ -129,11 +129,11 @@ const CLASSIC: readonly LayoutSpec[] = [
       // Five lines at most, so a name on two of them costs a figure.
       const items = desk.captions.slice(0, 5);
       const set = items.map((item) => desk.wrap(item, room).block);
-      const lines = set.reduce((sum, { lines: own }) => sum + own.length, 0);
-      if (!title && lines === 0) return;
+      const words = desk.stackHeight(items, room);
+      if (!title && words === 0) return;
       const heading = title ? title.height + title.depth : 0;
-      const between = title && lines ? pad * 0.8 : 0;
-      const labelHeight = pad * 2 + heading + between + (lines ? (lines - 1) * step + cap : 0);
+      const between = title && words ? pad * 0.8 : 0;
+      const labelHeight = pad * 2 + heading + between + words;
       const labelWidth = Math.min(
         most,
         pad * 2 + Math.max(title?.width ?? 0, ...set.map((block) => block.width)),
