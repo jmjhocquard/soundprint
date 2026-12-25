@@ -45,6 +45,8 @@ export class ArtStore {
   }
 
   addSound(id: string, map: SoundMap): void {
+    // One that was let go can have been the reason why something was not drawn.
+    this.#failed.clear();
     this.#drawing.addSound(id, map);
   }
 

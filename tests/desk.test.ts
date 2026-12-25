@@ -679,6 +679,7 @@ describe('an export', () => {
         wanted = [...list];
       },
       addSound: vi.fn(),
+      forgetSound: vi.fn(),
       sample: async ({ key }: ArtWanted) => {
         sampled.push(key);
         if (refusing) throw new Error('not drawn');
@@ -759,6 +760,36 @@ describe('an export', () => {
     const { doc, shown } = await result;
     expect(doc.details.title).toBe('Later');
     expect(shown.scene).toStrictEqual(session.editor.shown.scene);
+  });
+
+  it('lets go of audio that no step of the document needs, and gets it again', async () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const file = new Blob(['audio']);
+    const fetched = vi.fn(async (id: string) => ({
+      name: id,
+      map: map(),
+      file,
+      url: `blob:${id}`,
+    }));
+    const own = (id: string): Doc => ({ ...sheet(), sound: { id, name: id } });
+    const { session } = made(own('s-1'), fetched);
+    await tick();
+    session.addSound('s-own', { name: 'own', map: map(), url: 'blob:s-own', file });
+    session.editor.edit('Change sound', () => own('s-2'));
+    await tick();
+    session.forgetSounds();
+    expect(session.sound('s-1')).not.toBeNull();
+    session.editor.open(own('s-2'));
+    session.forgetSounds();
+    expect(session.sound('s-1')).toBeNull();
+    expect(revoke.mock.calls).toEqual([['blob:s-1']]);
+    // It is not kept yet, so nobody could bring it back.
+    expect(session.sound('s-own')).not.toBeNull();
+    session.editor.open(own('s-1'));
+    await tick();
+    expect(session.sound('s-1')?.url).toBe('blob:s-1');
+    expect(fetched.mock.calls).toEqual([['s-1'], ['s-2'], ['s-1']]);
+    revoke.mockRestore();
   });
 
   it('says why it cannot be made instead of waiting for ever', async () => {

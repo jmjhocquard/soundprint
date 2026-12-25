@@ -10,7 +10,7 @@ import { type Evaluated, evaluate, type Resources } from '../scene/evaluate.ts';
 import type { SceneNode } from '../scene/types.ts';
 import type { Source } from '../studio/sources.ts';
 import { ArtStore } from './artwork.ts';
-import { assetsOf } from './files.ts';
+import { assetsOf, soundsOf } from './files.ts';
 import { PictureStore } from './pictures.ts';
 
 /** Said to a person as it stands. */
@@ -69,6 +69,8 @@ export class Session {
   readonly #sounds = new Map<string, Sound>();
   readonly #loading = new Map<string, Promise<void>>();
   readonly #failed = new Set<string>();
+  /** Sounds whose audio came from the store, which can give it again. */
+  readonly #fetched = new Set<string>();
   /** Sounds that were looked for and are not here. */
   readonly #gone = new Set<string>();
   #waiting = false;
@@ -149,6 +151,19 @@ export class Session {
     this.#refresh();
   }
 
+  /** Lets go of audio that no state of the document names and that can be had again. */
+  forgetSounds(): void {
+    const named = new Set(this.editor.states.flatMap(soundsOf));
+    for (const id of this.#fetched) {
+      if (named.has(id)) continue;
+      const { url } = this.#sounds.get(id) ?? {};
+      if (url) URL.revokeObjectURL(url);
+      this.#sounds.delete(id);
+      this.#fetched.delete(id);
+      this.art.forgetSound(id);
+    }
+  }
+
   /** Tries again to get what could not be had. */
   retry(): void {
     this.library.retry();
@@ -170,7 +185,10 @@ export class Session {
     if (!coming) return undefined;
     const done = coming.then(
       (sound) => {
-        if (sound) return this.addSound(id, sound);
+        if (sound) {
+          if (sound.file) this.#fetched.add(id);
+          return this.addSound(id, sound);
+        }
         this.#loading.delete(id);
         this.#gone.add(id);
         this.#refresh();

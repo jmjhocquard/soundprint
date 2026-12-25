@@ -360,19 +360,18 @@ function drawPicture(surface: Surface, node: PictureNode, pictures: Pictures): v
 }
 
 const tiles = new Map<string, OffscreenCanvas>();
-const MOST_TILES = 8;
+const MOST_TILES = 16;
 
 function drawTexture({ context, view }: Surface, node: TextureNode): void {
   const { texture, grain, amount, seed, hex, width, height } = node;
   const matrix = times(view, node.matrix);
   const tile = tileFor(node, scaleOf(matrix));
   const key = [texture, grain, amount, seed, hex, tile.size].join(' ');
-  let canvas = tiles.get(key);
-  if (!canvas) {
-    canvas = canvasOf(tileRaster(tile, hex));
-    tiles.set(key, canvas);
-    if (tiles.size > MOST_TILES) tiles.delete(tiles.keys().next().value as string);
-  }
+  const canvas = tiles.get(key) ?? canvasOf(tileRaster(tile, hex));
+  // The one that was used last goes to the end, and the first one is given up.
+  tiles.delete(key);
+  tiles.set(key, canvas);
+  if (tiles.size > MOST_TILES) tiles.delete(tiles.keys().next().value as string);
   const pattern = context.createPattern(canvas, 'repeat');
   if (!pattern) return;
   const scale = tile.length / tile.size;

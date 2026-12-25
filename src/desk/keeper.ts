@@ -266,6 +266,7 @@ export class Keeper {
     this.#safe = safe;
     this.#keeping = revision === null ? { state: 'untouched' } : { state: 'kept' };
     this.#session.editor.open(doc);
+    this.#session.forgetSounds();
     // Another document can be as safe as the one before it. It is news all the same.
     this.#tell();
   }

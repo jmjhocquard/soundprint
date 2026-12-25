@@ -239,7 +239,7 @@ const GRAIN: Record<TextureKind, number> = {
 };
 
 const surfaces = new Map<string, Uint8ClampedArray>();
-const MOST_SURFACES = 6;
+const MOST_SURFACES = 16;
 
 /** The same surface for the same seed, whatever it is drawn on and how large. */
 export function tileOf({

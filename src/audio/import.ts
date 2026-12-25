@@ -1,5 +1,6 @@
 import { readChannelCount } from './channels.ts';
 import { measureInWorker } from './measure.ts';
+import { mp3Seconds } from './mp3.ts';
 import type { SoundMap } from './soundmap.ts';
 import { readWavInfo } from './wav.ts';
 
@@ -54,7 +55,13 @@ export async function importAudio(file: File, options: ImportOptions): Promise<S
 
   const bytes = await abortable(file.arrayBuffer(), signal);
   const wav = readWavInfo(bytes);
-  const seconds = wav ? wav.duration : await abortable(probeDuration(file, signal), signal);
+  const seconds = wav
+    ? wav.duration
+    : Math.max(
+        await abortable(probeDuration(file, signal), signal),
+        // The browser believes the header of an MP3, which can be far too low.
+        mp3Seconds(bytes) ?? 0,
+      );
   if (seconds > LIMITS.seconds) throw new AudioImportError('too-long');
   // Decoders call a WAV without samples broken, but it is only empty.
   if (wav && seconds === 0) throw new AudioImportError('empty');

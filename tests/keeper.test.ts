@@ -56,6 +56,7 @@ async function visit(first = doc(), more: Partial<KeeperParts> = {}) {
   const session = {
     editor,
     sound: (id: string) => sounds.get(id) ?? null,
+    forgetSounds: () => {},
     pictures: {
       file: (key: string) => files.get(key),
       restore: async (all: Iterable<readonly [string, Blob]>) => {
