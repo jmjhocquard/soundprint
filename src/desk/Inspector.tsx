@@ -50,7 +50,7 @@ export function Inspector({ session, view, onPicture }: InspectorProps) {
       </h2>
       <div className="inspector-body">
         {objects.length === 0 ? (
-          <SheetPanel {...{ editor, view, strategy }} onStrategy={setStrategy} />
+          <SheetPanel {...{ session, editor, view, strategy }} onStrategy={setStrategy} />
         ) : (
           // Another object starts with fields of its own, not with a number half typed for the last one.
           <div key={selection.join(' ')}>

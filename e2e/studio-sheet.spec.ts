@@ -97,7 +97,9 @@ test('changes the layout and the colours, and a held slider is one step', async 
   isMobile,
 }) => {
   await choose(studio, 'Spine');
+  await studio.getByRole('button', { name: /^Palette/ }).click();
   await choose(studio, 'Cobalt');
+  await studio.keyboard.press('Escape');
   const doc = await sheetOf(studio);
   expect(doc.layout.id).toBe('spine');
   expect(doc.palette).toMatchObject({ id: 'cobalt', paper: '#1f3fbf' });

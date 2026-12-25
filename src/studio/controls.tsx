@@ -89,11 +89,14 @@ interface FaderProps {
   max: number;
   step: number;
   unit?: '%' | '°' | undefined;
+  /** A CSS image of what each place on the bar stands for, instead of a filled part. */
+  scale?: string | undefined;
   onChange: (value: number) => void;
 }
 
 /** A slider and a number that are one control. The whole bar can be grabbed. */
-export function Fader({ label, hint, value, rest, min, max, step, unit, onChange }: FaderProps) {
+export function Fader(props: FaderProps) {
+  const { label, hint, value, rest, min, max, step, unit, scale, onChange } = props;
   const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
   const format: Intl.NumberFormatOptions = {
     minimumFractionDigits: digits,
@@ -122,15 +125,21 @@ export function Fader({ label, hint, value, rest, min, max, step, unit, onChange
       >
         <Slider.Control
           className="fader-control"
-          onDoubleClick={() => onChange(rest)}
+          onDoubleClick={scale ? undefined : () => onChange(rest)}
           {...touch.handlers}
         >
           <Slider.Track className="fader-track">
-            <Slider.Indicator className="fader-fill" />
-            <span
-              className="fader-rest"
-              style={{ left: `calc(${share * 100}% + ${2 - share * 4}px)` }}
-            />
+            {scale ? (
+              <span className="fader-scale" style={{ backgroundImage: scale }} />
+            ) : (
+              <>
+                <Slider.Indicator className="fader-fill" />
+                <span
+                  className="fader-rest"
+                  style={{ left: `calc(${share * 100}% + ${2 - share * 4}px)` }}
+                />
+              </>
+            )}
             <Slider.Thumb className="fader-thumb" aria-label={label} aria-describedby={about.id} />
           </Slider.Track>
         </Slider.Control>

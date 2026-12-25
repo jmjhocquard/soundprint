@@ -1,19 +1,17 @@
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { isHex } from '../doc/colour.ts';
 import { useHint } from '../studio/controls.tsx';
 
-interface ColourFieldProps {
+interface HexFieldProps {
   label: string;
   hint: string;
   /** `#rrggbb`. */
   value: string;
   onChange(hex: string): void;
-  /** Beside the value. */
-  extra?: ReactNode;
 }
 
-/** A colour to pick or to type. */
-export function ColourField({ label, hint, value, onChange, extra }: ColourFieldProps) {
+/** The name of a colour and its code, which can be typed or pasted. */
+export function HexField({ label, hint, value, onChange }: HexFieldProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const about = useHint(hint);
   const type = (text: string) => {
@@ -24,21 +22,15 @@ export function ColourField({ label, hint, value, onChange, extra }: ColourField
     if (isHex(hex) && hex.length === 7) onChange(hex.toLowerCase());
   };
   return (
-    <div className="colour" data-hint={hint}>
+    <>
       {about.note}
-      <input
-        type="color"
-        aria-label={`${label}, pick`}
-        aria-describedby={about.id}
-        value={value.slice(0, 7).toLowerCase()}
-        onChange={({ target }) => onChange(target.value.toLowerCase())}
-      />
       <span className="colour-name" aria-hidden="true">
         {label}
       </span>
       <input
         type="text"
         className="number"
+        data-hint={hint}
         aria-label={`${label}, hex value`}
         aria-describedby={about.id}
         spellCheck={false}
@@ -47,7 +39,22 @@ export function ColourField({ label, hint, value, onChange, extra }: ColourField
         onChange={({ target }) => type(target.value)}
         onBlur={() => setDraft(null)}
       />
-      {extra}
+    </>
+  );
+}
+
+/** A colour to pick with what the system has for it, or to type. */
+export function ColourField(props: HexFieldProps) {
+  const { label, value, onChange } = props;
+  return (
+    <div className="colour">
+      <input
+        type="color"
+        aria-label={`${label}, pick`}
+        value={value.slice(0, 7).toLowerCase()}
+        onChange={({ target }) => onChange(target.value.toLowerCase())}
+      />
+      <HexField {...props} />
     </div>
   );
 }

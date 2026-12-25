@@ -558,6 +558,12 @@ button:disabled {
   width: 4px;
   height: 100%;
 }
+/* What each place stands for, under the name. */
+.fader-scale {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--strip-height) + 3px);
+}
 /* The value line stays in the strip under the name, so it never crosses the letters. */
 .fader-thumb::before {
   position: absolute;

@@ -8,9 +8,11 @@ import { type ReactNode, useId, useRef, useState } from 'react';
 import { isGradient, resolveColour } from '../doc/colour.ts';
 import type { Colour, Gradient, Paint, Palette, Stop } from '../doc/types.ts';
 import * as paints from '../editor/paint.ts';
+import { RAMPS } from '../editor/palettes.ts';
 import { Button, Choice, Fader, useHint } from '../studio/controls.tsx';
 import { ColourField } from './ColourField.tsx';
 import { Num } from './fields.tsx';
+import { Mixer } from './Mixer.tsx';
 import { useBeside } from './useBeside.ts';
 
 /** `held` says that more of the same is coming, as while a slider is dragged. */
@@ -47,6 +49,11 @@ export function ColourPick({ label, value, palette, onChange }: ColourPickProps)
         value={hex}
         onChange={(next) => onChange(paints.withAlpha(next, alpha), true)}
       />
+      <Mixer
+        value={hex}
+        paper={palette.paper}
+        onChange={(next, held) => onChange(paints.withAlpha(next, alpha), held)}
+      />
       <Fader
         label="Opacity"
         hint="How solid this colour is. Below 100% it no longer follows the palette."
@@ -72,8 +79,30 @@ export function StopsField({ stops: given, palette, onChange }: StopsProps) {
   const index = Math.min(chosen, stops.length - 1);
   const stop = stops[index] as Stop;
   const bar = paints.gradientCss({ type: 'linear', angle: 0, stops }, palette);
+  const start = stops[0] as Stop;
   return (
     <div className="stops">
+      <fieldset className="ramps" aria-label="Gradients to start from">
+        {RAMPS.map((ramp) => (
+          <button
+            key={ramp.id}
+            type="button"
+            className="ramp"
+            title={`${ramp.name}. ${ramp.hint}`}
+            aria-label={ramp.name}
+            style={{
+              backgroundImage: paints.gradientCss(
+                { type: 'linear', angle: 0, stops: ramp.stops(palette, start.colour) },
+                palette,
+              ),
+            }}
+            onClick={() => {
+              setChosen(0);
+              onChange(ramp.stops(palette, start.colour), false);
+            }}
+          />
+        ))}
+      </fieldset>
       <Slider.Root
         className="stops-slider"
         aria-label="Colours of the gradient"

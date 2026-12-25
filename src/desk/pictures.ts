@@ -55,7 +55,8 @@ export class PictureStore {
   }
 }
 
-async function decode(file: Blob, own: boolean): Promise<Kept> {
+/** The pixels of a picture, made smaller if it is larger than this. */
+async function pixelsOf(file: Blob, longest: number) {
   let bitmap: ImageBitmap;
   try {
     // Turned the way the camera was held.
@@ -63,7 +64,7 @@ async function decode(file: Blob, own: boolean): Promise<Kept> {
   } catch {
     throw new PictureError('That picture could not be read. It may be damaged.');
   }
-  const scale = Math.min(1, LONGEST / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, longest / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
@@ -73,7 +74,22 @@ async function decode(file: Blob, own: boolean): Promise<Kept> {
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   const { width, height, data } = context.getImageData(0, 0, canvas.width, canvas.height);
-  const raster = { width, height, data };
+  return { raster: { width, height, data }, canvas, scale };
+}
+
+/** Enough to see which colours a picture has. */
+const GLANCE = 400;
+
+/** Only looks at a picture. Nothing of it is kept. */
+export async function readPicture(file: Blob): Promise<Raster> {
+  if (!isPicture(file) || file.size > MOST_BYTES) {
+    throw new PictureError('That is not a picture this can read. Use a PNG, JPEG or WebP.');
+  }
+  return (await pixelsOf(file, GLANCE)).raster;
+}
+
+async function decode(file: Blob, own: boolean): Promise<Kept> {
+  const { raster, canvas, scale } = await pixelsOf(file, LONGEST);
   // One that was saved before is not compressed a second time.
   if (own && scale === 1) return { raster, file };
   const type = isSolid(raster) ? 'image/jpeg' : 'image/png';

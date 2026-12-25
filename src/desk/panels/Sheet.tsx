@@ -1,22 +1,30 @@
+import { Popover } from '@base-ui/react/popover';
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise';
 import { CircleHalfIcon } from '@phosphor-icons/react/dist/csr/CircleHalf';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
+import { type ReactNode, useRef } from 'react';
 import { FORMAT_GROUPS, UNITS } from '../../doc/formats.ts';
 import { LAYOUTS } from '../../doc/layouts.ts';
 import type { Strategy } from '../../doc/page.ts';
 import { LIMITS } from '../../doc/read.ts';
 import { DETAIL_FIELDS, type Doc, type LengthUnit } from '../../doc/types.ts';
+import { FINISHES, finishOf, setFinish } from '../../editor/finish.ts';
 import { addGuide, dropGuide, guidesOf, moveGuide } from '../../editor/guides.ts';
 import * as pages from '../../editor/page.ts';
+import { makeMain, setPalette, type Tones, toned } from '../../editor/palettes.ts';
 import { find } from '../../editor/tree.ts';
 import { setDetail } from '../../editor/words.ts';
 import { leavesOf } from '../../scene/evaluate.ts';
-import { PALETTES, type TemplateId } from '../../sheet/options.ts';
+import type { TemplateId } from '../../sheet/options.ts';
 import { Button, Choice, Fader, TextField, Toggle } from '../../studio/controls.tsx';
 import { TemplatePlan } from '../../studio/icons.tsx';
-import { ColourField } from '../ColourField.tsx';
+import { HexField } from '../ColourField.tsx';
 import { Length, Num, Pick, Section } from '../fields.tsx';
+import { Mixer } from '../Mixer.tsx';
+import { PalettePicker } from '../PalettePicker.tsx';
+import type { Session } from '../session.ts';
+import { useBeside } from '../useBeside.ts';
 import type { PanelProps } from './Position.tsx';
 
 const STRATEGIES: readonly { id: Strategy; name: string; hint: string }[] = [
@@ -38,6 +46,7 @@ const STRATEGIES: readonly { id: Strategy; name: string; hint: string }[] = [
 ];
 
 interface SheetProps extends PanelProps {
+  session: Session;
   strategy: Strategy;
   onStrategy(strategy: Strategy): void;
 }
@@ -49,6 +58,7 @@ export function SheetPanel(props: SheetProps) {
       <Size {...props} />
       <Layout {...props} />
       <Colours {...props} />
+      <Finish {...props} />
       <Details {...props} />
       <GridPart {...props} />
     </>
@@ -255,7 +265,7 @@ function Layout({ editor, view }: PanelProps) {
   );
 }
 
-function Colours({ editor, view }: PanelProps) {
+function Colours({ session, editor, view }: PanelProps & { session: Session }) {
   const { palette } = view.doc;
   const { inks, paper } = palette;
   return (
@@ -278,53 +288,53 @@ function Colours({ editor, view }: PanelProps) {
         </div>
       }
     >
-      <Choice<string>
-        label="Palette"
-        className="palettes"
-        value={palette.id}
-        options={PALETTES.map((option) => ({
-          id: option.id as string,
-          name: option.name,
-          hint: option.name,
-          face: (
-            <span className="palette" style={{ background: option.paper }}>
-              {option.inks.map((ink) => (
-                <span key={ink} style={{ background: ink }} />
-              ))}
-            </span>
-          ),
-        }))}
-        onChange={(id) => {
-          const chosen = PALETTES.find((option) => option.id === id);
-          if (!chosen) return;
-          editor.edit('Change palette', (now) => ({
-            ...now,
-            palette: {
-              id,
-              paper: chosen.paper.toLowerCase(),
-              inks: chosen.inks.map((ink) => ink.toLowerCase()),
-            },
-          }));
-        }}
+      <PalettePicker
+        palette={palette}
+        sound={session.sound(view.doc.sound?.id)}
+        onChange={(next, held) =>
+          editor.edit(
+            'Change palette',
+            (now) => setPalette(now, next),
+            held ? 'palette' : undefined,
+          )
+        }
       />
       <div className="colours">
-        <ColourField
+        <PaletteColour
           label="Paper"
           hint="The colour of the sheet."
           value={paper}
-          onChange={(hex) =>
-            editor.edit('Change paper', (now) => pages.setPaper(now, hex), 'paper')
+          onChange={(hex, held) =>
+            editor.edit(
+              'Change paper',
+              (now) => pages.setPaper(now, hex),
+              held ? 'paper' : undefined,
+            )
           }
         />
         {inks.map((ink, i) => (
-          <ColourField
+          <PaletteColour
             // biome-ignore lint/suspicious/noArrayIndexKey: an ink is its place in the palette
             key={i}
             label={i === 0 ? 'Main ink' : `Ink ${i + 1}`}
             hint="Everything printed in this ink changes with it."
             value={ink}
-            onChange={(hex) =>
-              editor.edit('Change ink', (now) => pages.setInk(now, i, hex), `ink ${i}`)
+            paper={paper}
+            onChange={(hex, held) =>
+              editor.edit(
+                'Change ink',
+                (now) => pages.setInk(now, i, hex),
+                held ? `ink ${i}` : undefined,
+              )
+            }
+            more={
+              i > 0 && (
+                <Button
+                  className="hold"
+                  label="Make this the main ink"
+                  onClick={() => editor.edit('Change main ink', (now) => makeMain(now, i))}
+                />
+              )
             }
             extra={
               inks.length > 1 && (
@@ -347,7 +357,89 @@ function Colours({ editor, view }: PanelProps) {
           onClick={() => editor.edit('Add ink', pages.addInk)}
         />
       )}
+      <fieldset className="tones">
+        <legend>Print in fewer colours</legend>
+        {TONES.map(({ tones, name, hint }) => (
+          <Button
+            key={tones}
+            label={name}
+            hint={hint}
+            onClick={() =>
+              editor.edit(`Print in ${name.toLowerCase()}`, (now) =>
+                setPalette(now, { id: 'custom', ...toned(now.palette, tones) }),
+              )
+            }
+          />
+        ))}
+      </fieldset>
     </Section>
+  );
+}
+
+const NO_FINISH = { id: 'none', name: 'None', hint: 'Flat, even ink on smooth stock.' };
+
+function Finish({ editor, view }: PanelProps) {
+  const finish = finishOf(view.doc);
+  return (
+    <Section title="Print finish">
+      <Choice<string>
+        label="Print finish"
+        className="keys keys-wrap"
+        value={finish ?? ''}
+        options={[NO_FINISH, ...FINISHES].map(({ id, name, hint }) => ({ id, name, hint }))}
+        onChange={(id) => editor.edit('Change print finish', (now) => setFinish(now, id))}
+      />
+      {finish !== 'none' && (
+        <p className="quiet">
+          Its surfaces are layers of their own. Hide, change or remove any of them in the list. This
+          is a look, not a proof of a real press.
+        </p>
+      )}
+    </Section>
+  );
+}
+
+const TONES: readonly { tones: Tones; name: string; hint: string }[] = [
+  { tones: 1, name: 'One', hint: 'Every ink becomes a tint of the main ink.' },
+  { tones: 2, name: 'Two', hint: 'The first two inks, and steps between them for all others.' },
+  { tones: 3, name: 'Three', hint: 'The first three inks, and steps between them for all others.' },
+];
+
+interface PaletteColourProps {
+  label: string;
+  hint: string;
+  value: string;
+  /** What it is printed on, to say whether words can be read. */
+  paper?: string;
+  /** More that can be done with it, where it is mixed. */
+  more?: ReactNode;
+  extra?: ReactNode;
+  onChange(hex: string, held: boolean): void;
+}
+
+/** A colour of the palette: the chip opens the mixer, the code can be typed. */
+function PaletteColour({ label, hint, value, paper, more, extra, onChange }: PaletteColourProps) {
+  const beside = useBeside(22);
+  const row = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={row} className="palette-colour">
+      <Popover.Root>
+        <Popover.Trigger className="chip-button" aria-label={`Mix ${label.toLowerCase()}`}>
+          <span className="chip" style={{ background: value }} />
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner className="popup-positioner" anchor={row} {...beside}>
+            <Popover.Popup className="popup paint-popup">
+              <Popover.Title className="popup-title">{label}</Popover.Title>
+              <Mixer value={value} paper={paper} onChange={onChange} />
+              {more}
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+      <HexField {...{ label, hint, value }} onChange={(hex) => onChange(hex, true)} />
+      {extra}
+    </div>
   );
 }
 
