@@ -106,7 +106,7 @@ export function assetsOf(objects: readonly DocObject[]): string[] {
 }
 
 /** Sounds that a document is drawn from and that cannot be made again, each once. */
-export function soundsOf({ sound, objects }: Doc): string[] {
+export function soundsOf({ sound, objects, series }: Doc): string[] {
   const inside = (all: readonly DocObject[]): string[] =>
     all.flatMap((object) =>
       object.kind === 'group'
@@ -115,7 +115,8 @@ export function soundsOf({ sound, objects }: Doc): string[] {
           ? [object.sound]
           : [],
     );
-  const all = [...(sound ? [sound.id] : []), ...inside(objects)];
+  const sheets = series?.sheets.map((sheet) => sheet.sound.id) ?? [];
+  const all = [...(sound ? [sound.id] : []), ...inside(objects), ...sheets];
   return [...new Set(all)].filter((id) => !DEMOS.some((demo) => demo.id === id));
 }
 

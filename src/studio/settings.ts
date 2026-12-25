@@ -74,7 +74,13 @@ export function applyVariation(settings: Settings, seed: number): Settings {
   };
 }
 
-function varied(params: Params, specs: readonly ParamSpec[], form: string, seed: number): Params {
+/** The settings of a form, moved a little. The same number always moves them the same way. */
+export function varied(
+  params: Params,
+  specs: readonly ParamSpec[],
+  form: string,
+  seed: number,
+): Params {
   if (seed === 0) return params;
   const random = createRandom(Math.imul(seed, 0x5bd1e995));
   const out: Record<string, number> = { ...params };

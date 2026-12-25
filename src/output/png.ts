@@ -29,17 +29,20 @@ const CRC = Uint32Array.from({ length: 256 }, (_, n) => {
   return value;
 });
 
+/** The checksum of PNG and ZIP. Give the last result to go on with more bytes. */
+export function crcOf(bytes: Uint8Array, before = 0): number {
+  let crc = ~before;
+  for (const byte of bytes) crc = (CRC[(crc ^ byte) & 0xff] as number) ^ (crc >>> 8);
+  return ~crc >>> 0;
+}
+
 function chunk(name: string, data: Uint8Array): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(data.length + 12);
   const view = new DataView(out.buffer);
   view.setUint32(0, data.length);
   for (let i = 0; i < 4; i++) out[4 + i] = name.charCodeAt(i);
   out.set(data, 8);
-  let crc = 0xffffffff;
-  for (let i = 4; i < data.length + 8; i++) {
-    crc = (CRC[(crc ^ (out[i] as number)) & 0xff] as number) ^ (crc >>> 8);
-  }
-  view.setUint32(data.length + 8, (crc ^ 0xffffffff) >>> 0);
+  view.setUint32(data.length + 8, crcOf(out.subarray(4, data.length + 8)));
   return out;
 }
 

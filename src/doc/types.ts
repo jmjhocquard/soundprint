@@ -297,6 +297,33 @@ export interface LayoutChoice {
   caption: number;
 }
 
+/** What may differ from one sheet of a series to the next. Everything else is held in common. */
+export const VARIES = [
+  { id: 'palette', name: 'Colours', hint: 'Other palettes of the same group.' },
+  { id: 'layout', name: 'Layout', hint: 'Other layouts of the same kind.' },
+  { id: 'type', name: 'Typefaces', hint: 'Another pair of fonts for each sheet.' },
+  { id: 'family', name: 'Artwork', hint: 'Another family of drawings for each sheet.' },
+  { id: 'form', name: 'Form', hint: 'Other forms of the same family.' },
+  { id: 'params', name: 'Settings', hint: 'The sliders of the artwork move a little.' },
+  { id: 'seed', name: 'Chance', hint: 'For drawings that scatter their marks.' },
+] as const;
+export type Vary = (typeof VARIES)[number]['id'];
+
+/** One sheet of a series: what it does not share with the document it belongs to. */
+export interface SeriesSheet {
+  id: string;
+  sound: { id: string; name: string };
+  /** Its own words. What is missing comes from the document or the name of the sound. */
+  details: Details;
+  /** Everything that varies follows from this number, never from the place in the list. */
+  turn: number;
+}
+
+export interface Series {
+  vary: readonly Vary[];
+  sheets: readonly SeriesSheet[];
+}
+
 export interface Doc {
   version: typeof DOC_VERSION;
   name: string;
@@ -314,4 +341,6 @@ export interface Doc {
   guides: Guides;
   /** Back to front. */
   objects: readonly DocObject[];
+  /** The document is the pattern of these sheets. */
+  series?: Series | undefined;
 }

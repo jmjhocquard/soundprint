@@ -19,7 +19,8 @@ export function presetFrom(doc: Doc, name: string): Doc {
     const { sound: ___, ...art } = rest;
     return art;
   });
-  return { ...bare, name, details: {}, sound: null, range: { from: 0, to: 1 } };
+  const { series: ____, ...look } = bare;
+  return { ...look, name, details: {}, sound: null, range: { from: 0, to: 1 } };
 }
 
 /**

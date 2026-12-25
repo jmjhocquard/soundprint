@@ -5,7 +5,7 @@ import { titleFromFile } from '../studio/messages.ts';
 import { setDetail } from './words.ts';
 
 /** Words that come with a sound, until somebody writes their own. */
-function wordsOf(sound: Doc['sound']): Pick<Details, 'title' | 'artist'> {
+export function wordsOf(sound: Doc['sound']): Pick<Details, 'title' | 'artist'> {
   if (!sound) return {};
   const demo = DEMOS.find(({ id }) => id === sound.id);
   if (demo) return { title: demo.title, artist: 'Soundprint demo' };

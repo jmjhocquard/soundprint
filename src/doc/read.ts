@@ -37,6 +37,8 @@ import {
   type Paint,
   type Palette,
   type Role,
+  type Series,
+  type SeriesSheet,
   type ShapeKind,
   type ShapeObject,
   type Sizing,
@@ -46,6 +48,7 @@ import {
   type TextObject,
   type TextStyle,
   type TextureObject,
+  VARIES,
 } from './types.ts';
 
 export const LIMITS = {
@@ -62,6 +65,8 @@ export const LIMITS = {
   length: 100_000,
   /** Line units along an artwork. A sheet is about 1000 wide. */
   units: 25_000,
+  /** Sheets of a series. */
+  sheets: 200,
   notes: 200,
 } as const;
 
@@ -298,9 +303,45 @@ class DocReader {
       grid: this.#grid(fields.record('grid')),
       guides: this.#guides(fields.record('guides')),
       objects: this.#objects(fields, 'objects', 0),
+      ...present({
+        series: fields.maybe('series', () => this.#series(fields.record('series'))),
+      }),
     };
     fields.done();
     return doc;
+  }
+
+  #series(fields: Fields): Series | undefined {
+    const wanted = fields.list('vary', 20);
+    const vary = VARIES.map(({ id }) => id).filter((id) => wanted.includes(id));
+    if (vary.length !== wanted.length) fields.note('vary', 'What is not known is left out.');
+    const ids = new Set<string>();
+    const sheets = fields.list('sheets', LIMITS.sheets).flatMap((value, i): SeriesSheet[] => {
+      const path = `sheets.${i}`;
+      if (!isRecord(value)) {
+        fields.note(path, 'Left out: damaged.');
+        return [];
+      }
+      const one = new Fields(value, fields.at(path), this);
+      const sheet = {
+        id: one.text('id', 60),
+        sound: this.#sound(one.record('sound')),
+        details: this.#details(one.record('details')),
+        turn: one.whole('turn', 0, 1_000_000, 0),
+      };
+      one.done();
+      const { id, sound } = sheet;
+      if (!id || ids.has(id) || !sound) {
+        fields.note(path, 'Left out: it has no sound, or no name of its own.');
+        return [];
+      }
+      ids.add(id);
+      return [{ ...sheet, sound }];
+    });
+    fields.done();
+    if (sheets.length > 0) return { vary, sheets };
+    fields.note('sheets', 'The series has no sheet, so there is none.');
+    return undefined;
   }
 
   #readPage(fields: Fields): Page {
