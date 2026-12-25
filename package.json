@@ -33,6 +33,7 @@
     "@fontsource/unbounded": "5.3.1",
     "@phosphor-icons/react": "2.1.10",
     "bidi-js": "1.1.0",
+    "clipper2-ts": "3.0.1",
     "d3-contour": "4.0.3",
     "fft.js": "4.0.4",
     "harfbuzzjs": "1.6.4",
