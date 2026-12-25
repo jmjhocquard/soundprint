@@ -150,7 +150,7 @@ describe('keys', () => {
     host = {
       ...{ editor, busy: () => busy, cancel: vi.fn(), enter: vi.fn(), leave: () => false },
       ...{ tool: vi.fn(), fit: vi.fn(), zoomBy: vi.fn(), zoomTo: vi.fn(), look: vi.fn() },
-      ...{ save: vi.fn(), open: vi.fn(), export: vi.fn() },
+      ...{ save: vi.fn(), open: vi.fn(), export: vi.fn(), help: vi.fn() },
       ...{ toggle: vi.fn(), previewing: () => previewing },
       ...{ play: vi.fn(), glide: vi.fn(), moves: () => moves },
     };
@@ -205,6 +205,13 @@ describe('keys', () => {
     expect(ids(editor)).toStrictEqual(['a', 'b']);
     expect(down('Escape')).toBe(true);
     expect(host.cancel).toHaveBeenCalledOnce();
+  });
+
+  it('list themselves, but not while somebody types', () => {
+    expect(down('?', 'typing')).toBe(false);
+    expect(host.help).not.toHaveBeenCalled();
+    expect(down('?')).toBe(true);
+    expect(host.help).toHaveBeenCalledOnce();
   });
 
   it('belong to whoever types, and single ones to the control that has the focus', () => {

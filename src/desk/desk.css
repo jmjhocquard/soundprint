@@ -1769,6 +1769,58 @@
   padding: 10px 16px;
   border-top: 1px solid var(--line);
 }
+.help {
+  width: min(680px, 100vw - 16px);
+}
+.help-body {
+  padding: 14px 16px 16px;
+  columns: 280px 2;
+  column-gap: 28px;
+}
+.help-body > p {
+  color: var(--soft);
+  line-height: 1.45;
+}
+.help-body > section {
+  margin: 14px 0 0;
+}
+.help-body h3 {
+  margin: 0 0 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  break-after: avoid;
+}
+.help-body dl {
+  margin: 0;
+}
+.help-body dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+  break-inside: avoid;
+}
+.help-body dd {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin: 0;
+}
+.help-body kbd {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+.help-foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.help-foot a {
+  color: inherit;
+}
 .film-facts {
   margin: 0;
   font-variant-numeric: tabular-nums;

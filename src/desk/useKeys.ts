@@ -31,6 +31,7 @@ export function useKeys(host: KeyHost): void {
       save: () => now().save(),
       open: () => now().open(),
       export: () => now().export(),
+      help: () => now().help(),
     });
     const stop = new AbortController();
     const { signal } = stop;

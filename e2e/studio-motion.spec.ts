@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import type { Doc } from '../src/doc/types.ts';
 import { sine } from '../tests/support/wav.ts';
-import { wavFile } from './app.ts';
+import { wavFile } from './sound.ts';
 import {
   documentIn,
   expect,

@@ -51,6 +51,7 @@ import {
   TooLargeError,
   type Unpacked,
 } from './files.ts';
+import { Help } from './Help.tsx';
 import { areaOf, type Drawable, type Point, type Tool } from './hand.ts';
 import { Inspector } from './Inspector.tsx';
 import type { Keeper } from './keeper.ts';
@@ -107,6 +108,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
   const [listing, setListing] = useState(false);
   const [lining, setLining] = useState(false);
   const [filming, setFilming] = useState(false);
+  const [helping, setHelping] = useState(false);
   /** What waits until a person has decided about a document that could not be kept. */
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const keeping = useSyncExternalStore(keeper.subscribe, () => keeper.keeping);
@@ -435,6 +437,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
     save,
     open: () => picker.current?.click(),
     export: () => setExporting(true),
+    help: () => setHelping(true),
   });
   useClipboard(
     editor,
@@ -512,6 +515,11 @@ export function App({ session, keeper, shelf, came }: Studio) {
                 <Menu.Item className="menu-item menu-item-plain" onClick={copyLink}>
                   Copy a link
                 </Menu.Item>
+                <Menu.Separator className="menu-separator" />
+                <Menu.Item className="menu-item menu-item-plain" onClick={() => setHelping(true)}>
+                  Help and shortcuts
+                  <span>?</span>
+                </Menu.Item>
               </Menu.Popup>
             </Menu.Positioner>
           </Menu.Portal>
@@ -533,6 +541,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
         />
         <Series {...{ session, keeper, view }} open={lining} onOpen={setLining} onPick={openKept} />
         <Film {...{ session, view }} open={filming} onOpen={setFilming} />
+        <Help open={helping} onOpen={setHelping} />
         <Unkept leaving={leaving} onStay={() => setLeaving(null)} onSave={save} />
         <input
           ref={picker}

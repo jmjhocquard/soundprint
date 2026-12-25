@@ -41,6 +41,8 @@ export interface KeyHost {
   save(): void;
   open(): void;
   export(): void;
+  /** Lists the shortcuts. */
+  help(): void;
 }
 
 export interface KeyPress extends Press {
@@ -99,6 +101,10 @@ export class Keys {
       return true;
     }
     if (press.mod && !press.alt && this.#file(press)) return true;
+    if (press.key === '?' && focus === 'sheet' && !press.mod) {
+      if (!press.repeat) this.#host.help();
+      return true;
+    }
     if (this.#host.previewing()) return this.#look(press);
     // Escape lets go of an object from its settings too. Lists and menus keep it for themselves.
     if (focus === 'control' && !press.mod && press.key !== 'Escape') return false;

@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
-import type { Doc } from '../src/doc/types.ts';
 import { sine } from '../tests/support/wav.ts';
-import { toneFile, type Upload, wavFile } from './app.ts';
+import { bar, choice, clock, documentOf, drop, openAudio, toneFile, wavFile } from './sound.ts';
 import {
   asSomebodyElse,
   documentIn,
@@ -17,42 +16,6 @@ import {
 } from './studio.ts';
 
 test.use({ panel: 'Sound' });
-
-const bar = (page: Page) => page.getByRole('region', { name: 'Playback and passage' });
-const choice = (page: Page, name: string) =>
-  bar(page).getByRole('button', { name: `Sound: ${name}` });
-const documentOf = async (page: Page): Promise<Doc> => documentIn(await saveDocument(page));
-const clock = async (page: Page) => {
-  const said = (await bar(page).locator('.clock span').first().textContent()) ?? '';
-  const [minutes = 0, seconds = 0] = said.split(':').map(Number);
-  return minutes * 60 + seconds;
-};
-
-/** Through the menu, as a person does it. */
-async function openAudio(page: Page, file: Upload): Promise<void> {
-  await bar(page)
-    .getByRole('button', { name: /^Sound: / })
-    .click();
-  const picker = page.waitForEvent('filechooser');
-  await page.getByRole('menuitem', { name: /^Open an audio file/ }).click();
-  await (await picker).setFiles(file);
-}
-
-async function drop(page: Page, { buffer, name, mimeType }: Upload): Promise<void> {
-  const dataTransfer = await page.evaluateHandle(
-    ({ base64, name, mimeType }) => {
-      const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
-      const data = new DataTransfer();
-      data.items.add(new File([bytes], name, { type: mimeType }));
-      return data;
-    },
-    { base64: buffer.toString('base64'), name, mimeType },
-  );
-  await page.dispatchEvent('main', 'dragenter', { dataTransfer });
-  await expect(page.getByText('Drop a sound, a picture or a document')).toBeVisible();
-  await page.dispatchEvent('main', 'drop', { dataTransfer });
-  await expect(page.getByText('Drop a sound, a picture or a document')).toBeHidden();
-}
 
 test('draws the sheet from a file, and goes back in one step', async ({ studio }) => {
   const before = await documentOf(studio);

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import type { Doc } from '../src/doc/types.ts';
-import { toneFile } from './app.ts';
+import { toneFile } from './sound.ts';
 import { expect, openDocument, saveDocument, settled, stage, test } from './studio.ts';
 
 const FONTS = fileURLToPath(new URL('../public/fonts/', import.meta.url));

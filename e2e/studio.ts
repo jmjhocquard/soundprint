@@ -23,6 +23,9 @@ const BROWSER_NOTES = [
 export const LEFT_EARLY =
   /IndexedDB transaction that was not yet complete has been aborted due to page navigation/;
 
+/** Where the studio is, seen from the address of the site. */
+export const HOME = './studio.html';
+
 interface Fixtures {
   /** The studio, open on its first sheet. Fails any test that leaves a problem in the console. */
   studio: Page;
@@ -58,7 +61,7 @@ export const test = base.extend<Fixtures>({
     page.on('requestfailed', (request) => {
       if (!request.url().startsWith('blob:')) add(`Failed request: ${request.url()}`);
     });
-    await page.goto('./studio.html');
+    await page.goto(HOME);
     await settled(page);
     await openPanel(page, panel);
     await settled(page);
