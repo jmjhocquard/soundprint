@@ -108,13 +108,16 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
     }
     setDrop(find(event));
   };
-  const release = () => {
+  const release = (event: PointerEvent) => {
     clearTimeout(rest.current);
     const { current } = held;
     held.current = null;
     setDrop(null);
-    if (!current?.moving || !drop) return;
-    editor.edit('Reorder', (now) => moveTo(now, current.ids, drop.parent, drop.under));
+    if (!current?.moving) return;
+    // The mark in the list can be late when a hand is quick. Where it lets go is what counts.
+    const onto = find(event);
+    if (!onto) return;
+    editor.edit('Reorder', (now) => moveTo(now, current.ids, onto.parent, onto.under));
   };
 
   const walk = (event: KeyboardEvent, at: number) => {

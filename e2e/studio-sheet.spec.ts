@@ -228,4 +228,27 @@ test('drags a layer out of its group and back in, in the list', async ({ studio,
   await take(0, 1, 0.5);
   await expect(inner.getByRole('listitem')).toHaveCount(2);
   await expect(names.nth(1)).toHaveText(name);
+
+  // A hand so quick that nothing is drawn between the first move and the release.
+  await list.evaluate((element) => {
+    const [to, from] = [...element.querySelectorAll('.layer')] as [Element, Element];
+    const [a, b] = [from.getBoundingClientRect(), to.getBoundingClientRect()];
+    const send = (type: string, target: Element, clientX: number, clientY: number) =>
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          ...{ bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse' },
+          ...{ isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 },
+          ...{ clientX, clientY },
+        }),
+      );
+    // There is no real pointer that could be held.
+    element.setPointerCapture = () => {};
+    const across = a.x + a.width / 2;
+    send('pointerdown', from.querySelector('.layer-name') ?? from, across, a.y + a.height / 2);
+    send('pointermove', element, across, a.y);
+    send('pointermove', element, across, b.y + b.height * 0.1);
+    send('pointerup', element, across, b.y + b.height * 0.1);
+  });
+  await expect(inner.getByRole('listitem')).toHaveCount(1);
+  await expect(names.nth(0)).toHaveText(name);
 });
