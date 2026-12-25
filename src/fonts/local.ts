@@ -42,6 +42,18 @@ function classOf(bytes: ArrayBuffer): { weight: number; width: number; italic: b
   return { weight: 400, width: 100, italic: false };
 }
 
+/** Whether everything that the font lists as its contents is in the file. */
+function isWhole(bytes: ArrayBuffer): boolean {
+  const view = new DataView(bytes);
+  const count = view.getUint16(4);
+  if (count === 0 || 12 + count * 16 > view.byteLength) return false;
+  for (let i = 0; i < count; i++) {
+    const at = 12 + i * 16;
+    if (view.getUint32(at + 8) + view.getUint32(at + 12) > view.byteLength) return false;
+  }
+  return true;
+}
+
 /** Letters by which a script is known to be there. */
 const SCRIPTS: Readonly<Record<string, string>> = {
   latin: 'AZaz09',
@@ -73,6 +85,8 @@ export interface LocalFont {
 export async function readLocalFont(file: File): Promise<LocalFont> {
   if (file.size > MOST_FONT_BYTES) throw new FontError('This font is too large.');
   const bytes = await unpackFont(await file.arrayBuffer());
+  // HarfBuzz would open one that was cut short, and print its last letters as nothing.
+  if (!isWhole(bytes)) throw new FontError('This font file is damaged.');
   let font: OpenFont;
   try {
     font = new OpenFont(bytes);
@@ -111,6 +125,7 @@ export async function readLocalFont(file: File): Promise<LocalFont> {
     tags: [],
     licence: font.name(NAME.licence).slice(0, 600),
     sourceUrl: '',
+    show: { italic, axes: {} },
     scripts: Object.keys(SCRIPTS).filter((script) => covers(SCRIPTS[script] as string)),
     missingWestern: '',
     symbols: !covers('AZaz'),

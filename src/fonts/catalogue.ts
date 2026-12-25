@@ -31,6 +31,8 @@ export interface CatalogueFamily extends FontFamily {
   tags: readonly string[];
   licence: string;
   sourceUrl: string;
+  /** The cut its name is drawn in: the one that shows best what it is. */
+  show: { italic: boolean; axes: Readonly<Record<string, number>> };
   scripts: readonly string[];
   /** Letters and signs of Western Europe that some face of it lacks. */
   missingWestern: string;
@@ -54,6 +56,7 @@ interface Row {
   tags: string[];
   licence: string;
   sourceUrl: string;
+  show?: Record<string, number>;
   scripts: string;
   alphabet?: boolean;
   missingWestern?: string;
@@ -70,8 +73,9 @@ const words = (line = '') => line.split(' ').filter(Boolean);
 
 /** Paths of files are relative to `fonts/`. */
 export const CATALOGUE: readonly CatalogueFamily[] = (data as unknown as Row[]).map(
-  ({ alphabet, foundry, tier, loose, ...row }) => ({
+  ({ alphabet, foundry, tier, loose, show: { italic = 0, ...axes } = {}, ...row }) => ({
     ...row,
+    show: { italic: italic === 1, axes },
     faces: row.faces as [CatalogueFace, ...CatalogueFace[]],
     foundry: foundry ?? undefined,
     independent: tier === 'independent',

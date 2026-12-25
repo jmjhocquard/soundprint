@@ -36,6 +36,91 @@ export const SCRIPT_NAMES: Readonly<Record<string, string>> = {
   'chinese-simplified': 'Chinese, simplified',
 };
 
+/** Short lists put together by hand, each for one job on a poster or a sleeve. */
+export interface Collection {
+  id: string;
+  name: string;
+  says: string;
+  fonts: readonly string[];
+}
+
+export const COLLECTIONS: readonly Collection[] = [
+  {
+    id: 'one-word',
+    name: 'One large word',
+    says: 'Letters that carry a sheet alone.',
+    fonts: [
+      ...['pilowlava', 'le-murmure', 'basteleur', 'mourier', 'gulax', 'ouroboros', 'kablammo'],
+      ...['climate-crisis', 'nemoy', 'picaflor', 'tanklager', 'syne', 'mattone', 'girlworld'],
+    ],
+  },
+  {
+    id: 'wall',
+    name: 'Read across the street',
+    says: 'Tall and heavy, for names and dates.',
+    fonts: [
+      ...['anton', 'big-shoulders', 'league-gothic', 'bebas-neue', 'six-caps', 'antonio', 'teko'],
+      ...['special-gothic-condensed-one', 'sofia-sans-extra-condensed', 'commune-nuit-debout'],
+      ...['barlow-condensed', 'oswald'],
+    ],
+  },
+  {
+    id: 'small-print',
+    name: 'Small print',
+    says: 'Clear at the size of a credit line.',
+    fonts: [
+      ...['inter', 'ibm-plex-sans', 'ibm-plex-mono', 'work-sans', 'dm-mono', 'geist-mono'],
+      ...['fragment-mono', 'instrument-sans', 'atkinson-hyperlegible-next', 'archivo', 'ronzino'],
+      ...['spectral'],
+    ],
+  },
+  {
+    id: 'liner-notes',
+    name: 'Liner notes',
+    says: 'For words that are read, not looked at.',
+    fonts: [
+      ...['eb-garamond', 'spectral', 'newsreader', 'source-serif-4', 'sorts-mill-goudy', 'fanwood'],
+      ...['linden-hill', 'cormorant', 'goudy-bookletter-1911', 'ibm-plex-serif', 'minipax'],
+    ],
+  },
+  {
+    id: 'recital',
+    name: 'Recital',
+    says: 'Fine strokes and high contrast.',
+    fonts: [
+      ...['bodoni', 'gloock', 'italiana', 'cormorant', 'imbue', 'playfair-display', 'forum'],
+      ...['mazius-display', 'instrument-serif', 'bluu-next', 'nyght-serif', 'ballet'],
+    ],
+  },
+  {
+    id: 'club-night',
+    name: 'Club night',
+    says: 'Flyers, screens and machines.',
+    fonts: [
+      ...['orbitron', 'departure-mono', 'tektur', 'rubik-glitch', 'jgs', 'vg5000', 'doto'],
+      ...['banquise', 'anthony', 'michroma', 'audiowide', 'monaspace-krypton', 'handjet'],
+    ],
+  },
+  {
+    id: 'old-sleeves',
+    name: 'Old sleeves',
+    says: 'Shop signs and record racks.',
+    fonts: [
+      ...['cooper', 'shrikhand', 'monoton', 'limelight', 'chunk', 'abril-fatface', 'knewave'],
+      ...['bungee-shade', 'gravitas-one', 'alfa-slab-one', 'special-elite', 'amakan'],
+    ],
+  },
+  {
+    id: 'dark',
+    name: 'Dark and broken',
+    says: 'Blackletter and its descendants.',
+    fonts: [
+      ...['grenze-gotisch', 'unifrakturcook', 'chomsky', 'manufacturing-consent', 'trickster'],
+      ...['texturina', 'jacquard-24', 'unormative-fraktur', 'uncial-antiqua', 'punk-nova'],
+    ],
+  },
+];
+
 /** Two families that go together: one for titles, one for the small print. */
 export interface Pairing {
   title: string;
@@ -107,9 +192,13 @@ export interface Wish {
   tag: string | null;
   foundry: string | null;
   script: string | null;
+  /** One of the short lists, or none. It keeps the order it was put in. */
+  collection: string | null;
 }
 
-export const NO_WISH: Wish = { query: '', shelf: 'all', tag: null, foundry: null, script: null };
+export const NO_WISH: Wish = {
+  ...{ query: '', shelf: 'all', tag: null, foundry: null, script: null, collection: null },
+};
 
 export interface Taste {
   liked: readonly string[];
@@ -119,10 +208,10 @@ export interface Taste {
 
 const PAIRED = new Set(PAIRINGS.flatMap(({ title, text }) => [title, text]));
 
-/** Families that fit a wish. All keep the order they are given in, except the ones used last. */
+/** Families that fit a wish, in the order they are given, or in that of the list they are chosen from. */
 export function choose(
   families: readonly CatalogueFamily[],
-  { query, shelf, tag, foundry, script }: Wish,
+  { query, shelf, tag, foundry, script, collection }: Wish,
   { liked, recent }: Taste,
 ): CatalogueFamily[] {
   const on: Record<Shelf, (family: CatalogueFamily) => boolean> = {
@@ -134,18 +223,25 @@ export function choose(
     variable: ({ axes, faces }) => axes.length > 0 || faces.some((face) => face.axes?.length),
     pairs: ({ id }) => PAIRED.has(id),
   };
+  const list = COLLECTIONS.find(({ id }) => id === collection)?.fonts;
   const found = families.filter(
     (family) =>
       on[shelf](family) &&
+      (!list || list.includes(family.id)) &&
       (tag === null || family.tags.includes(tag)) &&
       (foundry === null || family.foundry === foundry) &&
       (script === null || family.scripts.includes(script)) &&
       matches(family, query),
   );
-  return shelf === 'recent'
-    ? found.sort((a, b) => recent.indexOf(a.id) - recent.indexOf(b.id))
-    : found;
+  const order = list ?? (shelf === 'recent' ? recent : null);
+  return order ? found.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)) : found;
 }
+
+/** Languages that some of these families can be set in, by their name. */
+export const scriptsOf = (families: readonly CatalogueFamily[]) =>
+  Object.entries(SCRIPT_NAMES)
+    .filter(([id]) => families.some(({ scripts }) => scripts.includes(id)))
+    .map(([id, name]) => ({ id, name }));
 
 /** Foundries with several families, by name. */
 export function foundriesOf(families: readonly CatalogueFamily[], least = 2) {

@@ -10,6 +10,8 @@ const BROWSER_NOTES = [
   /microtask/i,
   // Firefox gives this advice when an open popup stays beside its button while the settings scroll.
   /appears to use a scroll-linked positioning effect/,
+  // Firefox, about small faults in a table of a font, which it puts right by itself.
+  /downloadable font: [\w/]{3,4}: /,
 ];
 
 interface Fixtures {

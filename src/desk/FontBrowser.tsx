@@ -17,6 +17,7 @@ import type { TextObject, TextStyle } from '../doc/types.ts';
 import * as type from '../editor/type.ts';
 import { type CatalogueFamily, specimenOf } from '../fonts/catalogue.ts';
 import {
+  COLLECTIONS,
   choose,
   foundriesOf,
   NO_WISH,
@@ -25,6 +26,7 @@ import {
   SCRIPT_NAMES,
   type Shelf,
   STYLES,
+  scriptsOf,
   type Wish,
 } from '../fonts/collections.ts';
 import { isLocal } from '../fonts/local.ts';
@@ -98,8 +100,12 @@ function Browser({ session, like, onUse, onPair, search, onClose }: BrowserProps
   const all = useMemo(() => [...ownFonts, ...LISTED], [ownFonts]);
   const found = useMemo(() => choose(all, wish, taste), [all, wish, taste]);
   const foundries = useMemo(() => foundriesOf(all), [all]);
+  const languages = useMemo(() => scriptsOf(all), [all]);
   const chosen = session.family(id);
   const want = (part: Partial<Wish>) => setWish((now) => ({ ...now, ...part }));
+  /** One place on the rail. Search, foundry and language stay as they are. */
+  const go = (part: Partial<Wish>) => want({ shelf: 'all', tag: null, collection: null, ...part });
+  const plainShelf = wish.tag === null && wish.collection === null;
   const show = (next: string) => {
     if (!found.some((family) => family.id === next)) setWish(NO_WISH);
     setId(next);
@@ -128,7 +134,7 @@ function Browser({ session, like, onUse, onPair, search, onClose }: BrowserProps
           type="search"
           className="browser-search"
           aria-label="Search fonts"
-          placeholder="Name, designer, foundry or style"
+          placeholder="Name, maker or style"
           spellCheck={false}
           value={wish.query}
           onChange={({ target }) => want({ query: target.value })}
@@ -180,10 +186,23 @@ function Browser({ session, like, onUse, onPair, search, onClose }: BrowserProps
             key={shelf.id}
             type="button"
             className="browser-shelf"
-            aria-pressed={wish.shelf === shelf.id && wish.tag === null}
-            onClick={() => want({ shelf: shelf.id, tag: null })}
+            aria-pressed={wish.shelf === shelf.id && plainShelf}
+            onClick={() => go({ shelf: shelf.id })}
           >
             {shelf.name}
+          </button>
+        ))}
+        <h3>For a job</h3>
+        {COLLECTIONS.map(({ id: own, name, says }) => (
+          <button
+            key={own}
+            type="button"
+            className="browser-shelf"
+            title={says}
+            aria-pressed={wish.collection === own}
+            onClick={() => go({ collection: own })}
+          >
+            {name}
           </button>
         ))}
         <h3>Styles</h3>
@@ -194,7 +213,7 @@ function Browser({ session, like, onUse, onPair, search, onClose }: BrowserProps
             className="browser-shelf"
             title={says}
             aria-pressed={wish.tag === tag}
-            onClick={() => want({ tag: wish.tag === tag ? null : tag })}
+            onClick={() => go({ tag })}
           >
             {tag}
           </button>
@@ -214,10 +233,7 @@ function Browser({ session, like, onUse, onPair, search, onClose }: BrowserProps
           <Pick<string>
             label="Language"
             value={wish.script ?? ''}
-            groups={[
-              { options: [{ id: '', name: 'Any' }] },
-              { options: Object.entries(SCRIPT_NAMES).map(([own, name]) => ({ id: own, name })) },
-            ]}
+            groups={[{ options: [{ id: '', name: 'Any' }] }, { options: languages }]}
             onChange={(next) => want({ script: next || null })}
           />
           <p className="browser-count" role="status">
@@ -232,7 +248,7 @@ function Browser({ session, like, onUse, onPair, search, onClose }: BrowserProps
         {found.length === 0 ? (
           <div className="browser-none">
             <p>
-              {(wish.query === '' && wish.tag === null && EMPTY[wish.shelf]) ||
+              {(wish.query === '' && plainShelf && EMPTY[wish.shelf]) ||
                 'No font fits all of this.'}
             </p>
             <Button label="Show all fonts" onClick={() => setWish(NO_WISH)} />
@@ -291,12 +307,13 @@ function Rows({ session, found, words, size, id, liked, onChoose }: RowsProps) {
       element.scrollTop = end - element.clientHeight;
     }
   };
-  // Another list or another size begins with the chosen font in sight.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `reveal` is made anew each time
+  useLayoutEffect(() => reveal(at), [at]);
+  // Another list or another size begins with the chosen font in the middle.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: moving through the list is no reason
   useLayoutEffect(() => {
-    if (at < 0 && box.current) box.current.scrollTop = 0;
-    else reveal(at);
-  }, [found, tall, at, height > 0]);
+    if (box.current) box.current.scrollTop = Math.max(0, at) * tall - (height - tall) / 2;
+  }, [found, tall, height > 0]);
 
   const press = (event: KeyboardEvent) => {
     const page = Math.max(1, Math.floor(height / tall) - 1);
@@ -361,7 +378,6 @@ function Rows({ session, found, words, size, id, liked, onChoose }: RowsProps) {
 
 /** Larger files than this are not fetched only to look at a line of them. */
 const LARGE = 1_500_000;
-const PLAIN: Cut = { italic: false, axes: {} };
 
 interface SampleProps {
   session: Session;
@@ -374,7 +390,7 @@ interface SampleProps {
 
 /** Words in a font. The name comes from a small drawing, so looking through the list loads no fonts. */
 function Sample({ session, family, size, text, cut }: SampleProps) {
-  const wanted = cut ?? PLAIN;
+  const wanted = cut ?? family.show;
   const style = { font: family.id, ...wanted } as TextStyle;
   const face = type.faceFor(family, style);
   const own = session.fontFile(face);
@@ -395,13 +411,14 @@ function Sample({ session, family, size, text, cut }: SampleProps) {
           },
           () => live && setFailed(true),
         ),
-      cut ? 0 : 140,
+      // Once it is there, moving an axis shows at once.
+      names ? 0 : face.bytes > LARGE ? 500 : 140,
     );
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [drawn, family, face, own, cut]);
+  }, [drawn, family, face, own, names]);
   if (drawn) {
     return (
       <img
@@ -414,7 +431,7 @@ function Sample({ session, family, size, text, cut }: SampleProps) {
     );
   }
   const css: CSSProperties = {
-    fontSize: size,
+    ...(!failed && { fontSize: size }),
     ...(names && { fontFamily: `${names}, sans-serif` }),
     fontVariationSettings:
       type
@@ -467,7 +484,7 @@ function Details(props: DetailsProps) {
   return (
     <aside className="browser-details" aria-label={`About ${family.name}`}>
       <div className="browser-about">
-        <h3>{family.name}</h3>
+        <h3 title={family.name}>{family.name}</h3>
         <Button
           bare
           label={liked ? 'Remove from favourites' : 'Add to favourites'}
@@ -475,6 +492,7 @@ function Details(props: DetailsProps) {
           pressed={liked}
           onClick={() => onLike(!liked)}
         />
+        <Button solid label="Use this font" onClick={() => onUse(cut)} />
       </div>
       <div className="browser-large">
         <Sample {...{ session, family, cut }} size={34} text={words || family.name} />
@@ -506,7 +524,6 @@ function Details(props: DetailsProps) {
           />
         );
       })}
-      <Button solid className="hold" label={`Use ${family.name}`} onClick={() => onUse(cut)} />
       {partners.length > 0 && (
         <section className="browser-pairs">
           <h4>Goes well with</h4>

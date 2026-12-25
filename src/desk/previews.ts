@@ -1,4 +1,5 @@
 import type { CatalogueFace, CatalogueFamily } from '../fonts/catalogue.ts';
+import { isLocal } from '../fonts/local.ts';
 
 /**
  * Fonts as the browser itself draws them, for lists and samples. What is
@@ -23,6 +24,8 @@ export async function previewOf(
   face: CatalogueFace,
   own?: ArrayBuffer,
 ): Promise<string> {
+  // The name of a person's own file must never become an address.
+  if (isLocal(family.id) && !own) throw new Error(`The file of ${family.name} is not here.`);
   let preview = open.get(face);
   if (preview) open.delete(face);
   else {

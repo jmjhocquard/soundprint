@@ -42,6 +42,7 @@
     "tags": ["Modern grotesque", "Techno", "Extended"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/Isosceles/Achieve",
+    "show": { "wght": 800 },
     "scripts": "latin latin-western latin-central cyrillic",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 300, "default": 300, "max": 800 }],
     "weights": {
@@ -64,6 +65,7 @@
     "tags": ["Geometric", "Modernist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/pietrogregorini/aldone",
+    "show": { "wght": 800 },
     "scripts": "latin",
     "missingWestern": "¡«»¿ÀÁÂÃÄÅÆÇÈÉÊËÍÎÏÑÓÔÕÖØÙÚÛÜßâãäåæçêëíîïñôõöøûüÿŒœŸ",
     "weights": { "Light": 300, "Regular": 400, "Medium": 500, "SemiBold": 600, "Bold": 800 },
@@ -100,6 +102,7 @@
     "tags": ["Modernist", "Geometric"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://osp.kitchen/foundry/alfphabet/",
+    "show": { "wdth": 100 },
     "scripts": "latin",
     "missingWestern": "¡¿Øßø",
     "weights": { "I": 400 },
@@ -136,6 +139,7 @@
     "tags": ["Experimental display", "Retro"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.tunera.xyz/fonts/amakan/",
+    "show": { "wght": 400 },
     "scripts": "latin",
     "missingWestern": "¡«»¿ÃÄÅÆÇÏÕÖØÜßãäåæçïõöøüÿŒœŸ",
     "weights": { "Stripes": 300, "Strips": 400, "Sheet": 700 },
@@ -214,6 +218,7 @@
     "tags": ["Condensed"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Antonio",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 700 }],
     "weights": { "Thin": 100, "Light": 300, "Regular": 400, "SemiBold": 600, "Bold": 700 },
@@ -246,6 +251,7 @@
     "tags": ["Extended", "Condensed", "Experimental display"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Anybody",
+    "show": { "wght": 900, "wdth": 150 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [
       { "tag": "wdth", "name": "Width", "min": 50, "default": 100, "max": 150 },
@@ -278,6 +284,7 @@
     "tags": ["Modern grotesque", "Swiss typography"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.collletttivo.it/typefaces/apfel-grotezk",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central",
     "weights": { "Regular": 400, "Mittel": 500, "Fett": 700, "Satt": 900 },
     "features": "frac liga",
@@ -328,6 +335,7 @@
     "tags": ["Modern grotesque", "Swiss typography"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Archivo",
+    "show": { "wght": 800, "wdth": 125 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 600, "max": 900 },
@@ -365,6 +373,7 @@
     "tags": ["Modern grotesque", "Swiss typography"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Atkinson+Hyperlegible+Next",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 200, "default": 400, "max": 800 }],
     "weights": {
@@ -411,6 +420,7 @@
     "tags": ["Editorial serif", "Experimental display", "Extended", "Condensed"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.collletttivo.it/typefaces/aujournuit",
+    "show": { "wdth": 175 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wdth", "name": "Width", "min": 50, "default": 50, "max": 200 }],
     "features": "dlig frac liga ss01",
@@ -521,6 +531,7 @@
     "tags": ["Modern grotesque", "Modernist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Barlow",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central vietnamese",
     "weights": { "Thin": 100, "Regular": 400, "Bold": 700, "Black": 900 },
     "features": "c2sc frac liga pnum smcp tnum",
@@ -559,6 +570,7 @@
     "tags": ["Condensed", "Modern grotesque"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Barlow+Condensed",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central vietnamese",
     "weights": { "Thin": 100, "Regular": 400, "Bold": 700, "Black": 900 },
     "features": "c2sc frac liga pnum smcp tnum",
@@ -606,6 +618,7 @@
     "tags": ["Organic", "Art Nouveau"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://gitlab.com/velvetyne/basteleur",
+    "show": { "wght": 400 },
     "scripts": "latin latin-western latin-central greek",
     "weights": { "Moonlight": 300, "Bold": 400 },
     "features": "case liga ss01 ss02",
@@ -651,6 +664,7 @@
     "tags": ["Geometric", "Modernist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://osp.kitchen/foundry/belgica-belgika/",
+    "show": { "wght": 700 },
     "scripts": "latin",
     "missingWestern": "ŒœŸ",
     "weights": { "40th": 300, "16th": 400, "8th": 600, "5th": 700 },
@@ -685,6 +699,7 @@
     "tags": ["Editorial serif", "Retro"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://indestructibletype.com/Besley.html",
+    "show": { "wght": 900 },
     "scripts": "latin latin-western latin-central cyrillic greek",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 400, "default": 400, "max": 900 },
@@ -713,6 +728,7 @@
     "tags": ["Condensed", "Brutalist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Big+Shoulders",
+    "show": { "wght": 800 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 900 },
@@ -742,6 +758,7 @@
     "tags": ["Stencil", "Condensed", "Brutalist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Big+Shoulders+Stencil",
+    "show": { "wght": 800 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 900 },
@@ -773,6 +790,7 @@
     "tags": ["Bitmap", "Monospace", "Techno"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Bitcount+Single",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 900 },
@@ -892,6 +910,7 @@
     "tags": ["Editorial serif", "Experimental display"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/velvetyne/BluuNext",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western",
     "weights": { "Titling": 600, "Bold": 700 },
     "features": "case dlig frac liga lnum onum salt zero ss01",
@@ -921,6 +940,7 @@
     "tags": ["Editorial serif"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://indestructibletype.com/Bodoni.html",
+    "show": { "wght": 800, "opsz": 28 },
     "scripts": "latin latin-western latin-central",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 400, "default": 400, "max": 900 },
@@ -992,6 +1012,7 @@
     "tags": ["Modern grotesque", "Brutalist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Bricolage+Grotesque",
+    "show": { "wght": 800, "opsz": 96 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [
       { "tag": "opsz", "name": "Optical size", "min": 12, "default": 96, "max": 96 },
@@ -1076,6 +1097,7 @@
     "tags": ["Organic", "Retro"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.tunera.xyz/fonts/canarina/",
+    "show": { "wght": 110 },
     "scripts": "latin latin-western latin-central tifinagh",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 90, "default": 90, "max": 130 }],
     "weights": { "Chica": 90, "Mediana": 110, "Grande": 130 },
@@ -1159,6 +1181,7 @@
     "tags": ["Handwritten", "Organic"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Caveat",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central cyrillic",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 400, "default": 400, "max": 700 }],
     "weights": { "Regular": 400, "Bold": 700 },
@@ -1175,6 +1198,7 @@
     "tags": ["Techno"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Chakra+Petch",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central vietnamese thai",
     "weights": { "Light": 300, "Regular": 400, "SemiBold": 600, "Bold": 700 },
     "features": "frac liga",
@@ -1218,6 +1242,7 @@
     "tags": ["Modern grotesque", "Swiss typography"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Chivo",
+    "show": { "wght": 800 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 500, "max": 900 }],
     "weights": {
@@ -1286,6 +1311,7 @@
     "tags": ["Experimental display", "Organic"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Climate+Crisis",
+    "show": { "YEAR": 1979 },
     "scripts": "latin latin-western latin-central cyrillic korean",
     "axes": [{ "tag": "YEAR", "name": "Year", "min": 1979, "default": 1979, "max": 2050 }],
     "features": "calt case dlig frac liga",
@@ -1300,6 +1326,7 @@
     "tags": ["Editorial serif", "Art Nouveau", "Extended"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.collletttivo.it/typefaces/coconat",
+    "show": { "wght": 900 },
     "scripts": "latin latin-western latin-central",
     "weights": { "Regular": 400, "Demi": 600, "Bold Extended": 900 },
     "features": "frac liga",
@@ -1363,6 +1390,7 @@
     "tags": ["Monospace", "Retro"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://gitlab.com/velvetyne/compagnon",
+    "show": { "wght": 400 },
     "scripts": "latin latin-western",
     "weights": { "Light": 300, "Roman": 400, "Medium": 500, "Bold": 700 },
     "features": "frac liga onum salt ss01",
@@ -1406,6 +1434,7 @@
     "tags": ["Retro", "Organic"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/indestructible-type/Cooper",
+    "show": { "wght": 900 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 400, "default": 400, "max": 900 }],
     "weights": {
@@ -1432,6 +1461,7 @@
     "tags": ["Editorial serif"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Cormorant",
+    "show": { "wght": 500, "italic": 1 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 300, "default": 300, "max": 700 }],
     "weights": { "Light": 300, "Regular": 400, "Medium": 500, "SemiBold": 600, "Bold": 700 },
@@ -1563,6 +1593,7 @@
     "tags": ["Geometric", "Minimalist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/DM+Sans",
+    "show": { "wght": 600, "opsz": 40 },
     "scripts": "latin latin-western latin-central",
     "axes": [
       { "tag": "opsz", "name": "Optical size", "min": 9, "default": 9, "max": 40 },
@@ -1641,6 +1672,7 @@
     "tags": ["Bitmap", "Monospace", "Techno"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Doto",
+    "show": { "wght": 900, "ROND": 100 },
     "scripts": "latin latin-western latin-central",
     "axes": [
       { "tag": "ROND", "name": "Roundness", "min": 0, "default": 0, "max": 100 },
@@ -1668,6 +1700,7 @@
     "tags": ["Monospace", "Retro"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/indestructible-type/Drafting",
+    "show": { "wght": 400, "italic": 1 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 700 }],
     "weights": {
@@ -1699,6 +1732,7 @@
     "tags": ["Editorial serif"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/EB+Garamond",
+    "show": { "wght": 500 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic greek",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 400, "default": 400, "max": 800 }],
     "weights": { "Regular": 400, "Medium": 500, "SemiBold": 600, "Bold": 700, "ExtraBold": 800 },
@@ -1731,6 +1765,7 @@
     "tags": ["Experimental display", "Stencil", "Condensed"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://gitlab.com/velvetyne/Facade-font",
+    "show": { "wght": 700 },
     "scripts": "latin",
     "missingWestern": "Øø",
     "axes": [
@@ -1782,6 +1817,7 @@
     "tags": ["Geometric", "Minimalist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Figtree",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 300, "default": 300, "max": 900 }],
     "weights": {
@@ -1809,6 +1845,7 @@
     "tags": ["Modern grotesque", "Swiss typography"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Fira+Sans",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic greek",
     "weights": { "Thin": 100, "Regular": 400, "Bold": 700, "Black": 900 },
     "features": "c2sc calt case dlig frac liga lnum onum pnum salt smcp tnum zero ss01 ss02 ss03 ss04",
@@ -1852,6 +1889,7 @@
     "tags": ["Monospace"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/PavelLaptev/Fliege-mono",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central cyrillic",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 900 }],
     "weights": {
@@ -1876,6 +1914,7 @@
     "tags": ["Organic", "Experimental display"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://gitlab.com/velvetyne/flor-des-ruina",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central",
     "weights": { "Germen": 300, "Semilla": 400, "Flor": 500, "Ruina": 600, "Fractura": 700 },
     "features": "frac liga ss01",
@@ -1928,6 +1967,7 @@
     "tags": ["Modern grotesque", "Monospace", "Experimental display"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://osp.kitchen/foundry/fluxisch-else/",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western",
     "missingWestern": "Ÿ",
     "weights": { "Light": 200, "Regular": 400, "Bold": 700 },
@@ -2015,6 +2055,7 @@
     "tags": ["Editorial serif", "Organic"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Fraunces",
+    "show": { "wght": 800, "opsz": 144, "SOFT": 50, "WONK": 1 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [
       { "tag": "opsz", "name": "Optical size", "min": 9, "default": 9, "max": 144 },
@@ -2075,6 +2116,7 @@
     "tags": ["Swiss typography", "Modern grotesque", "Minimalist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Geist",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 900 }],
     "weights": {
@@ -2123,6 +2165,7 @@
     "tags": ["Monospace", "Minimalist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Geist+Mono",
+    "show": { "wght": 500 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 900 }],
     "weights": {
@@ -2211,6 +2254,7 @@
     "tags": ["Organic", "Retro", "Handwritten"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Grandstander",
+    "show": { "wght": 800 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 900 }],
     "weights": {
@@ -2252,6 +2296,7 @@
     "tags": ["Blackletter", "Experimental display"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Grenze+Gotisch",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 900 }],
     "weights": {
@@ -2290,6 +2335,7 @@
     "tags": ["Geometric", "Modernist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://gitlab.com/velvetyne/grotesk",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central cyrillic tifinagh",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 120, "default": 120, "max": 600 }],
     "weights": { "Extrafin": 120, "Mince": 310, "Regular": 500, "Gras": 600 },
@@ -2355,6 +2401,7 @@
     "tags": ["Editorial serif", "Extended", "Condensed"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.collletttivo.it/typefaces/halibut",
+    "show": { "wght": 100, "wdth": 200 },
     "scripts": "latin latin-western latin-central",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 20, "default": 20, "max": 100 },
@@ -2373,6 +2420,7 @@
     "tags": ["Bitmap", "Condensed"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Handjet",
+    "show": { "wght": 700, "ELSH": 2 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic greek hebrew arabic armenian",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 900 },
@@ -2524,6 +2572,7 @@
     "tags": ["Swiss typography", "Modern grotesque"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/IBM+Plex+Sans",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic greek",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 700 },
@@ -2615,6 +2664,7 @@
     "tags": ["Editorial serif", "Condensed"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Imbue",
+    "show": { "wght": 500, "opsz": 100 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 900 },
@@ -2643,6 +2693,7 @@
     "tags": ["Monospace"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Inconsolata",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 200, "default": 400, "max": 900 },
@@ -2670,6 +2721,7 @@
     "tags": ["Modern grotesque", "Minimalist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Instrument+Sans",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central",
     "axes": [
       { "tag": "wdth", "name": "Width", "min": 75, "default": 100, "max": 100 },
@@ -2736,6 +2788,7 @@
     "tags": ["Swiss typography", "Modern grotesque", "Minimalist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Inter",
+    "show": { "wght": 700, "opsz": 32 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic greek",
     "axes": [
       { "tag": "opsz", "name": "Optical size", "min": 14, "default": 14, "max": 32 },
@@ -2840,6 +2893,7 @@
     "tags": ["Monospace"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/JetBrains+Mono",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic greek",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 800 }],
     "weights": {
@@ -2883,6 +2937,7 @@
     "tags": ["Geometric", "Modernist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Josefin+Sans",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 700 }],
     "weights": {
@@ -2909,6 +2964,7 @@
     "tags": ["Geometric", "Modernist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://indestructibletype.com/Jost.html",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central cyrillic",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 900 }],
     "weights": {
@@ -2937,6 +2993,7 @@
     "tags": ["Modern grotesque", "Minimalist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.theleagueofmoveabletype.com/junction",
+    "show": { "wght": 700 },
     "scripts": "latin",
     "missingWestern": "«»",
     "weights": { "Light": 300, "Medium": 500, "Bold": 700 },
@@ -2990,6 +3047,7 @@
     "tags": ["Japanese-inspired", "Editorial serif"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Kaisei+Decol",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western cyrillic japanese",
     "features": "dlig frac",
     "faces": [{ "weight": 700, "files": ["kaisei-decol/KaiseiDecol-Bold.woff2"], "bytes": 1989080 }]
@@ -3019,6 +3077,7 @@
     "tags": ["Modern grotesque"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/FungiType/Kecal",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 200, "default": 200, "max": 800 }],
     "weights": {
@@ -3095,6 +3154,7 @@
     "tags": ["Experimental display", "Geometric"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.tunera.xyz/fonts/kobata/",
+    "show": { "wght": 125 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 150 }],
     "weights": { "Regular": 100, "Bold": 150 },
@@ -3110,6 +3170,7 @@
     "tags": ["Monospace", "Techno"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Kode+Mono",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 400, "default": 400, "max": 700 },
@@ -3187,6 +3248,7 @@
     "tags": ["Condensed", "Retro"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.theleagueofmoveabletype.com/league-gothic",
+    "show": { "wdth": 100 },
     "scripts": "latin latin-central",
     "missingWestern": "«»",
     "weights": { "Regular": 400 },
@@ -3228,6 +3290,7 @@
     "tags": ["Monospace", "Extended"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.theleagueofmoveabletype.com/league-mono",
+    "show": { "wght": 700, "wdth": 200 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 800 },
@@ -3275,6 +3338,7 @@
     "tags": ["Geometric", "Modernist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.theleagueofmoveabletype.com/league-spartan",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 900 }],
     "weights": {
@@ -3313,6 +3377,7 @@
     "tags": ["Experimental display", "Stencil"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/noirblancrouge/LibertineSuper",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 900 }],
     "weights": {
@@ -3339,6 +3404,7 @@
     "tags": ["Modern grotesque", "Swiss typography"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/noirblancrouge/LilGrotesk",
+    "show": { "wght": 800 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 900 }],
     "weights": {
@@ -3400,6 +3466,7 @@
     "tags": ["Modern grotesque", "Geometric"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://gitlab.com/velvetyne/lineal",
+    "show": { "wght": 800 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 0, "default": 0, "max": 1500 }],
     "weights": {
@@ -3440,6 +3507,7 @@
     "tags": ["Monospace", "Organic"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/ninabelikova/lotion",
+    "show": { "wght": 700 },
     "scripts": "latin",
     "missingWestern": "¡«»¿ÅÆØßåæøÿŒœŸ",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 400, "default": 400, "max": 900 }],
@@ -3464,6 +3532,7 @@
     "tags": ["Art Nouveau", "Experimental display", "Editorial serif"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.tunera.xyz/fonts/luperca/",
+    "show": { "opsz": 90 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "opsz", "name": "Optical size", "min": 12, "default": 90, "max": 90 }],
     "features": "calt dlig ss01 ss02 ss03 ss04 ss05 ss06",
@@ -3505,6 +3574,7 @@
     "tags": ["Modern grotesque", "Experimental display"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/Interstices-/Manifont-Grotesk",
+    "show": { "wght": 400 },
     "scripts": "latin cyrillic",
     "missingWestern": "ÀÈáï",
     "weights": { "Book": 400, "Bold": 700 },
@@ -3557,6 +3627,7 @@
     "tags": ["Geometric", "Minimalist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Manrope",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic greek",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 200, "default": 200, "max": 800 }],
     "weights": {
@@ -3599,6 +3670,7 @@
     "tags": ["Monospace", "Extended"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Martian+Mono",
+    "show": { "wght": 600, "wdth": 112.5 },
     "scripts": "latin latin-western latin-central cyrillic",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 800 },
@@ -3626,6 +3698,7 @@
     "tags": ["Brutalist", "Extended"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.collletttivo.it/typefaces/mattone",
+    "show": { "wght": 900 },
     "scripts": "latin latin-western latin-central",
     "weights": { "Regular": 400, "Bold": 700, "Black": 900 },
     "features": "case dlig frac liga ss01",
@@ -3645,6 +3718,7 @@
     "tags": ["Editorial serif", "Experimental display"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.collletttivo.it/typefaces/mazius-display",
+    "show": { "wght": 400, "italic": 1 },
     "scripts": "latin latin-western latin-central",
     "weights": { "Regular": 400, "Bold": 700 },
     "features": "frac liga ss01",
@@ -3688,6 +3762,7 @@
     "tags": ["Extended", "Experimental display", "Editorial serif"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.collletttivo.it/typefaces/messapia",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central",
     "weights": { "Regular": 400, "Bold": 700 },
     "features": "dlig frac liga",
@@ -3743,6 +3818,7 @@
     "tags": ["Modern grotesque"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/indestructible-type/MFEK-Sans",
+    "show": { "wght": 800 },
     "scripts": "latin latin-western latin-central",
     "axes": [
       { "tag": "TRMA", "name": "Rounded", "min": 0, "default": 0, "max": 1000 },
@@ -3806,6 +3882,7 @@
     "tags": ["Geometric", "Modernist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://gitlab.com/StudioTriple/Millimetre",
+    "show": { "wght": 800 },
     "scripts": "latin latin-western",
     "weights": { "Light": 200, "Medium": 500, "Bold": 800, "Extrablack": 900 },
     "features": "c2sc case frac liga pnum salt smcp swsh tnum zero ss01 ss02",
@@ -3825,6 +3902,7 @@
     "tags": ["Editorial serif"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/ronotypo/Minipax",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 600 }],
     "weights": { "Regular": 100, "Medium": 200, "Semi Bold": 400, "Bold": 600 },
@@ -3840,6 +3918,7 @@
     "tags": ["Organic", "Geometric"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/FungiType/Mluvka",
+    "show": { "wght": 800 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 200, "default": 200, "max": 900 }],
     "weights": {
@@ -3900,6 +3979,7 @@
     "tags": ["Modern grotesque", "Swiss typography"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Mona+Sans",
+    "show": { "wght": 800, "wdth": 125 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [
       { "tag": "wdth", "name": "Width", "min": 75, "default": 100, "max": 125 },
@@ -3940,6 +4020,7 @@
     "tags": ["Monospace", "Techno"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://monaspace.githubnext.com/",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic greek",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 200, "default": 200, "max": 800 },
@@ -3979,6 +4060,7 @@
     "tags": ["Monospace", "Organic"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://monaspace.githubnext.com/",
+    "show": { "wght": 500 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic greek",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 200, "default": 200, "max": 800 },
@@ -4031,6 +4113,7 @@
     "tags": ["Geometric", "Modernist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Montserrat",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 900 }],
     "weights": {
@@ -4080,6 +4163,7 @@
     "tags": ["Modern grotesque", "Condensed"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Mozilla+Headline",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 200, "default": 200, "max": 700 },
@@ -4124,6 +4208,7 @@
     "tags": ["Geometric", "Futuristic", "Experimental display"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/noirblancrouge/Nemoy",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 300, "default": 300, "max": 900 }],
     "weights": {
@@ -4148,6 +4233,7 @@
     "tags": ["Editorial serif"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Newsreader",
+    "show": { "wght": 500, "opsz": 72 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 200, "default": 400, "max": 800 },
@@ -4177,6 +4263,7 @@
     "tags": ["Fallback"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/noto/specimen/Noto+Emoji",
+    "show": { "wght": 700 },
     "scripts": "",
     "alphabet": false,
     "axes": [{ "tag": "wght", "name": "Weight", "min": 300, "default": 400, "max": 700 }],
@@ -4192,6 +4279,7 @@
     "tags": ["Fallback"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Noto+Sans",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic greek devanagari",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 900 },
@@ -4231,6 +4319,7 @@
     "tags": ["Fallback"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Noto+Sans+Arabic",
+    "show": { "wght": 400 },
     "scripts": "latin latin-western latin-central arabic",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 900 },
@@ -4259,6 +4348,7 @@
     "tags": ["Fallback"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Noto+Sans+Armenian",
+    "show": { "wght": 400 },
     "scripts": "latin latin-western latin-central armenian",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 900 },
@@ -4287,6 +4377,7 @@
     "tags": ["Fallback"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Noto+Sans+Bengali",
+    "show": { "wght": 400 },
     "scripts": "latin latin-western latin-central bengali",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 900 },
@@ -4317,6 +4408,7 @@
     "tags": ["Fallback"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Noto+Sans+Devanagari",
+    "show": { "wght": 400 },
     "scripts": "latin latin-western latin-central devanagari",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 900 },
@@ -4349,6 +4441,7 @@
     "tags": ["Fallback"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Noto+Sans+Georgian",
+    "show": { "wght": 400 },
     "scripts": "latin latin-western latin-central georgian",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 900 },
@@ -4377,6 +4470,7 @@
     "tags": ["Fallback"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Noto+Sans+Hebrew",
+    "show": { "wght": 400 },
     "scripts": "latin latin-western latin-central hebrew",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 900 },
@@ -4405,6 +4499,7 @@
     "tags": ["Japanese-inspired", "Fallback"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Noto+Sans+JP",
+    "show": { "wght": 400 },
     "scripts": "latin latin-western vietnamese cyrillic japanese",
     "missingWestern": "Ÿ",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 900 }],
@@ -4431,6 +4526,7 @@
     "tags": ["Fallback"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Noto+Sans+KR",
+    "show": { "wght": 400 },
     "scripts": "latin latin-western vietnamese cyrillic japanese korean",
     "missingWestern": "Ÿ",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 900 }],
@@ -4457,6 +4553,7 @@
     "tags": ["Fallback"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Noto+Sans+SC",
+    "show": { "wght": 400 },
     "scripts": "latin latin-western vietnamese cyrillic japanese chinese-simplified",
     "missingWestern": "Ÿ",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 900 }],
@@ -4483,6 +4580,7 @@
     "tags": ["Fallback"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Noto+Sans+Tamil",
+    "show": { "wght": 400 },
     "scripts": "latin latin-western latin-central tamil",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 900 },
@@ -4510,6 +4608,7 @@
     "tags": ["Fallback"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Noto+Sans+Thai",
+    "show": { "wght": 400 },
     "scripts": "latin latin-western latin-central thai",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 900 },
@@ -4539,6 +4638,7 @@
     "tags": ["Editorial serif"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.tunera.xyz/fonts/nyght-serif/",
+    "show": { "wght": 400, "italic": 1 },
     "scripts": "latin latin-western latin-central",
     "weights": { "Light": 300, "Regular": 400, "Bold": 700, "Dark": 800 },
     "features": "case dlig frac liga zero ss01 ss02",
@@ -4606,6 +4706,7 @@
     "tags": ["Futuristic", "Techno"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Orbitron",
+    "show": { "wght": 700 },
     "scripts": "latin",
     "missingWestern": "«»Øø",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 400, "default": 400, "max": 900 }],
@@ -4646,6 +4747,7 @@
     "tags": ["Editorial serif", "Experimental display"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.collletttivo.it/typefaces/ortica",
+    "show": { "wght": 300 },
     "scripts": "latin latin-western latin-central",
     "weights": { "Light": 300, "Regular": 400, "Bold": 700 },
     "features": "case dlig frac liga lnum onum",
@@ -4665,6 +4767,7 @@
     "tags": ["Condensed", "Retro"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.theleagueofmoveabletype.com/ostrich-sans",
+    "show": { "wght": 900 },
     "scripts": "latin",
     "missingWestern": "¡«»¿ÀÁÂÃÄÅÆÇÈÉÊËÍÎÏÑÓÔÕÖØÙÚÛÜßàáâãäåæçèéêëíîïñóôõöøùúûüÿŒœŸ",
     "weights": { "Light": 300, "Medium": 500, "Heavy": 800, "Black": 900 },
@@ -4750,6 +4853,7 @@
     "tags": ["Condensed", "Modern grotesque"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Oswald",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 200, "default": 400, "max": 700 }],
     "weights": {
@@ -4786,6 +4890,7 @@
     "tags": ["Geometric", "Minimalist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Outfit",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 900 }],
     "weights": {
@@ -4861,6 +4966,7 @@
     "tags": ["Modern grotesque", "Swiss typography"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/RandomMaerks/Overused-Grotesk",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 200, "default": 200, "max": 900 }],
     "weights": {
@@ -4899,6 +5005,7 @@
     "tags": ["Futuristic", "Techno"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Oxanium",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 200, "default": 200, "max": 800 }],
     "weights": {
@@ -4922,6 +5029,7 @@
     "tags": ["Geometric", "Extended"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/noirblancrouge/Panamera",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 900 }],
     "weights": {
@@ -5001,6 +5109,7 @@
     "tags": ["Condensed", "Experimental display", "Retro"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.tunera.xyz/fonts/picaflor/",
+    "show": { "wght": 160 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 40, "default": 40, "max": 300 }],
     "weights": {
@@ -5069,6 +5178,7 @@
     "tags": ["Bitmap", "Monospace"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/qwerasd205/PixelCode",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central cyrillic greek hebrew",
     "weights": { "Thin": 100, "Regular": 400, "Bold": 700, "ExtraBlack": 950 },
     "features": "calt liga onum ss01 ss20",
@@ -5114,6 +5224,7 @@
     "tags": ["Bitmap", "Organic"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Pixelify+Sans",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 400, "default": 400, "max": 700 }],
     "weights": { "Regular": 400, "Medium": 500, "SemiBold": 600, "Bold": 700 },
@@ -5142,6 +5253,7 @@
     "tags": ["Editorial serif"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Playfair+Display",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 400, "default": 400, "max": 900 }],
     "weights": {
@@ -5184,6 +5296,7 @@
     "tags": ["Geometric", "Minimalist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Poppins",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central devanagari",
     "weights": { "Thin": 100, "Regular": 400, "Bold": 700, "Black": 900 },
     "features": "ss01 ss02 ss03 ss04",
@@ -5264,6 +5377,7 @@
     "tags": ["Retro", "Monospace"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://gitlab.com/manufacturaind/propcourier-sans",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic",
     "weights": { "Regular": 400, "Medium": 500, "Bold": 700 },
     "faces": [
@@ -5285,6 +5399,7 @@
     "tags": ["Handwritten", "Experimental display", "Brutalist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/aliftype/punk-otf",
+    "show": { "wght": 700 },
     "scripts": "latin",
     "missingWestern": "«»ÀÁÂÃÄÅÇÈÉÊËÍÎÏÑÓÔÕÖÙÚÛÜàáâãäåçèéêëíîïñóôõöùúûüÿŸ",
     "weights": { "Regular": 400, "Bold": 700 },
@@ -5315,6 +5430,7 @@
     "tags": ["Techno", "Condensed"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Rajdhani",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central devanagari",
     "weights": { "Light": 300, "Regular": 400, "Medium": 500, "SemiBold": 600, "Bold": 700 },
     "faces": [
@@ -5334,6 +5450,7 @@
     "tags": ["Geometric", "Modernist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Raleway",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 900 }],
     "weights": {
@@ -5378,6 +5495,7 @@
     "tags": ["Monospace", "Modern grotesque"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Recursive",
+    "show": { "wght": 800, "CASL": 1 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [
       { "tag": "MONO", "name": "Monospace", "min": 0, "default": 0, "max": 1 },
@@ -5423,6 +5541,7 @@
     "tags": ["Geometric", "Modern grotesque"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Red+Hat+Display",
+    "show": { "wght": 800 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 300, "default": 400, "max": 900 }],
     "weights": {
@@ -5507,6 +5626,7 @@
     "tags": ["Modern grotesque", "Brutalist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.collletttivo.it/typefaces/ribes",
+    "show": { "wght": 900 },
     "scripts": "latin latin-western latin-central",
     "weights": { "Light": 200, "Regular": 400, "Black": 900 },
     "features": "frac liga",
@@ -5525,6 +5645,7 @@
     "tags": ["Brutalist", "Experimental display"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/marcogoranromano/riottosa",
+    "show": { "wght": 100 },
     "scripts": "latin latin-western",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 0, "default": 0, "max": 100 },
@@ -5550,6 +5671,7 @@
     "tags": ["Modern grotesque", "Swiss typography"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Roboto+Flex",
+    "show": { "wght": 900, "wdth": 151 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic greek",
     "axes": [
       { "tag": "opsz", "name": "Optical size", "min": 8, "default": 14, "max": 144 },
@@ -5616,6 +5738,7 @@
     "tags": ["Modern grotesque", "Swiss typography"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.collletttivo.it/typefaces/ronzino",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central",
     "weights": { "Regular": 400, "Medium": 500, "Bold": 700 },
     "features": "c2sc case dlig frac liga lnum onum pnum smcp tnum ss01 ss02 ss03 ss04",
@@ -5653,6 +5776,7 @@
     "tags": ["Brutalist", "Modernist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.tunera.xyz/fonts/roubaix-industrielle/",
+    "show": { "opsz": 144 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "opsz", "name": "Optical size", "min": 12, "default": 12, "max": 84 }],
     "faces": [
@@ -5780,6 +5904,7 @@
     "tags": ["Techno", "Extended"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Saira",
+    "show": { "wght": 700, "wdth": 125 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 900 },
@@ -5830,6 +5955,7 @@
     "tags": ["Experimental display", "Modern grotesque"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Savate",
+    "show": { "wght": 800 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 200, "default": 200, "max": 900 }],
     "weights": {
@@ -5858,6 +5984,7 @@
     "tags": ["Modern grotesque", "Swiss typography"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Schibsted+Grotesk",
+    "show": { "wght": 900 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 400, "default": 400, "max": 900 }],
     "weights": {
@@ -5888,6 +6015,7 @@
     "tags": ["Modern grotesque", "Extended"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Science+Gothic",
+    "show": { "wght": 800, "wdth": 200 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic",
     "axes": [
       { "tag": "CTRS", "name": "Contrast", "min": 0, "default": 0, "max": 85 },
@@ -5924,6 +6052,7 @@
     "tags": ["Modern grotesque", "Condensed"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/defharo/secuela-variable",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 300, "default": 300, "max": 800 }],
     "weights": { "Light": 300, "Regular": 400, "Medium": 500, "Bold": 700, "Extra Bold": 800 },
@@ -6047,6 +6176,7 @@
     "tags": ["Bitmap", "Retro"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Silkscreen",
+    "show": { "wght": 400 },
     "scripts": "latin latin-western",
     "weights": { "Regular": 400, "Bold": 700 },
     "features": "frac",
@@ -6065,6 +6195,7 @@
     "tags": ["Editorial serif", "Experimental display", "Art Nouveau"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.collletttivo.it/typefaces/sinistre",
+    "show": { "wght": 673 },
     "scripts": "latin latin-western latin-central cyrillic",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 400, "default": 400, "max": 900 }],
     "weights": { "Regular": 400, "Bold": 673, "Dark": 900 },
@@ -6130,6 +6261,7 @@
     "tags": ["Monospace", "Modern grotesque"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://gitlab.com/velvetyne/sligoil",
+    "show": { "wght": 110 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 90, "default": 90, "max": 120 }],
     "weights": { "Micro": 90, "Micro Medium": 110, "Micro Bold": 120 },
@@ -6178,6 +6310,7 @@
     "tags": ["Condensed"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Sofia+Sans+Extra+Condensed",
+    "show": { "wght": 800 },
     "scripts": "latin latin-western latin-central cyrillic greek",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 1, "default": 400, "max": 1000 }],
     "weights": {
@@ -6247,6 +6380,7 @@
     "tags": ["Geometric", "Futuristic"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Sora",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 800 }],
     "weights": {
@@ -6293,6 +6427,7 @@
     "tags": ["Editorial serif"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Source+Serif+4",
+    "show": { "wght": 600, "opsz": 60 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic greek",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 200, "default": 400, "max": 900 },
@@ -6331,6 +6466,7 @@
     "tags": ["Modern grotesque", "Techno"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Space+Grotesk",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 300, "default": 300, "max": 700 }],
     "weights": { "Light": 300, "Regular": 400, "Medium": 500, "Bold": 700 },
@@ -6346,6 +6482,7 @@
     "tags": ["Monospace", "Retro", "Techno"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Space+Mono",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central vietnamese",
     "weights": { "Regular": 400, "Bold": 700 },
     "features": "case dlig frac liga onum ss01 ss02",
@@ -6432,6 +6569,7 @@
     "tags": ["Editorial serif"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Spectral",
+    "show": { "wght": 400, "italic": 1 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic",
     "weights": { "ExtraLight": 200, "Regular": 400, "Bold": 700, "ExtraBold": 800 },
     "features": "c2sc case dlig frac liga lnum onum pnum smcp tnum zero ss01 ss02 ss03 ss04 ss05 ss06",
@@ -6483,6 +6621,7 @@
     "tags": ["Extended", "Modern grotesque", "Brutalist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://gitlab.com/velvetyne/Sporting-Grotesque",
+    "show": { "wght": 700 },
     "scripts": "latin greek",
     "missingWestern": "Õõ",
     "weights": { "Regular": 400, "Bold": 700 },
@@ -6509,6 +6648,7 @@
     "tags": ["Editorial serif", "Art Nouveau"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.collletttivo.it/typefaces/sprat",
+    "show": { "wght": 200, "wdth": 200 },
     "scripts": "latin latin-western latin-central",
     "axes": [
       { "tag": "wdth", "name": "Width", "min": 100, "default": 100, "max": 200 },
@@ -6547,6 +6687,7 @@
     "tags": ["Stencil", "Retro"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Stardos+Stencil",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western",
     "weights": { "Regular": 400, "Bold": 700 },
     "faces": [
@@ -6598,6 +6739,7 @@
     "tags": ["Extended", "Experimental display"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://gitlab.com/bonjour-monde/fonderie/syne-typeface",
+    "show": { "wght": 800 },
     "scripts": "latin latin-western latin-central greek",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 400, "default": 400, "max": 800 }],
     "weights": { "Regular": 400, "Medium": 500, "SemiBold": 600, "Bold": 700, "ExtraBold": 800 },
@@ -6648,6 +6790,7 @@
     "tags": ["Brutalist", "Techno", "Condensed"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://www.tunera.xyz/fonts/tanklager/",
+    "show": { "wdth": 100 },
     "scripts": "latin latin-western latin-central",
     "axes": [{ "tag": "wdth", "name": "Width", "min": 80, "default": 80, "max": 100 }],
     "faces": [{ "files": ["tanklager/TanklagerVF.woff2"], "bytes": 17796 }]
@@ -6675,6 +6818,7 @@
     "tags": ["Condensed", "Techno"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Teko",
+    "show": { "wght": 600 },
     "scripts": "latin latin-western latin-central devanagari",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 300, "default": 300, "max": 700 }],
     "weights": { "Light": 300, "Regular": 400, "Medium": 500, "SemiBold": 600, "Bold": 700 },
@@ -6690,6 +6834,7 @@
     "tags": ["Techno", "Bitmap"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Tektur",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic greek",
     "axes": [
       { "tag": "wdth", "name": "Width", "min": 75, "default": 100, "max": 100 },
@@ -6723,6 +6868,7 @@
     "tags": ["Modern grotesque", "Retro"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/sammularczyk/television-sans",
+    "show": { "wght": 500 },
     "scripts": "latin",
     "missingWestern": "ÀÁÂÃÄÅÆÇÈÉÊËÍÎÏÑÓÔÕÖØÙÚÛÜßàáâãäåæçèéêëíîïñóôõöøùúûüÿŒœŸ",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 200, "default": 600, "max": 600 }],
@@ -6754,6 +6900,7 @@
     "tags": ["Editorial serif", "Blackletter"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Texturina",
+    "show": { "wght": 700, "opsz": 72 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 500, "max": 900 },
@@ -6785,6 +6932,7 @@
     "tags": ["Bitmap", "Minimalist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Tiny5",
+    "show": { "wght": 400 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic greek armenian",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 900 },
@@ -6822,6 +6970,7 @@
     "tags": ["Techno", "Retro"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Tourney",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 900 },
@@ -6888,6 +7037,7 @@
     "tags": ["Monospace", "Techno"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Trispace",
+    "show": { "wght": 700, "wdth": 125 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [
       { "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 800 },
@@ -6915,6 +7065,7 @@
     "tags": ["Extended", "Futuristic"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Unbounded",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 200, "default": 400, "max": 900 }],
     "weights": {
@@ -7019,6 +7170,7 @@
     "tags": ["Monospace"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Victor+Mono",
+    "show": { "wght": 500, "italic": 1 },
     "scripts": "latin latin-western latin-central vietnamese cyrillic greek",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 100, "max": 700 }],
     "weights": {
@@ -7081,6 +7233,7 @@
     "tags": ["Modern grotesque", "Swiss typography"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Work+Sans",
+    "show": { "wght": 800 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 100, "default": 400, "max": 900 }],
     "weights": {
@@ -7109,6 +7262,7 @@
     "tags": ["Editorial serif"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://github.com/noirblancrouge/YoungSerif",
+    "show": { "wght": 500 },
     "scripts": "latin latin-western latin-central vietnamese",
     "axes": [{ "tag": "wght", "name": "Weight", "min": 300, "default": 300, "max": 700 }],
     "weights": { "Light": 300, "Regular": 400, "Medium": 500, "SemiBold": 600, "Bold": 700 },
@@ -7191,6 +7345,7 @@
     "tags": ["Editorial serif", "Modernist"],
     "licence": "OFL-1.1",
     "sourceUrl": "https://fonts.google.com/specimen/Zilla+Slab",
+    "show": { "wght": 700 },
     "scripts": "latin latin-western latin-central",
     "weights": { "Light": 300, "Regular": 400, "SemiBold": 600, "Bold": 700 },
     "features": "c2sc case frac liga lnum onum pnum smcp tnum zero",

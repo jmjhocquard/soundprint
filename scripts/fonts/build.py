@@ -108,6 +108,8 @@ def catalogue_entry(made: dict) -> dict:
         entry[key] = family[key]
     entry["licence"] = family["licence"]["id"]
     entry["sourceUrl"] = family["sourceUrl"]
+    if "show" in family:
+        entry["show"] = family["show"]
     # Lists of plain words are kept as one line: this file is part of the app.
     entry["scripts"] = " ".join(common([reading.scripts for reading in readings]))
     if family.get("alphabet") is False:

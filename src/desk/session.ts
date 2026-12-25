@@ -3,7 +3,7 @@ import type { Doc, TextStyle } from '../doc/types.ts';
 import { Editor } from '../editor/editor.ts';
 import { type CatalogueFace, type CatalogueFamily, FAMILIES } from '../fonts/catalogue.ts';
 import { FontLibrary, fetchFile } from '../fonts/library.ts';
-import { joined, readLocalFont } from '../fonts/local.ts';
+import { joined, LOCAL, readLocalFont } from '../fonts/local.ts';
 import { type Evaluated, evaluate, type Resources } from '../scene/evaluate.ts';
 import type { SceneNode } from '../scene/types.ts';
 import type { Source } from '../studio/sources.ts';
@@ -187,6 +187,13 @@ export class Session {
       signal?.throwIfAborted();
       const { doc, shown } = editor;
       const styles = shownStyles(shown);
+      const strange = styles.find((style) => library.state(style) === 'unknown');
+      if (strange) {
+        const name = strange.font.replace(LOCAL, '');
+        throw new NotReadyError(
+          `The font ${name} is not here. Add its file under “Browse all fonts”, or choose another font.`,
+        );
+      }
       const failed = styles.find((style) => library.state(style) === 'failed');
       if (failed) {
         const name = this.family(failed.font)?.name ?? failed.font;

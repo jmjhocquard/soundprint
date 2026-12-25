@@ -598,6 +598,382 @@
   background: #fff;
 }
 
+/* ------------------------------------------------------- The font browser */
+
+.shade {
+  position: fixed;
+  z-index: 8;
+  inset: 0;
+  background: rgb(18 20 19 / 45%);
+}
+.browser {
+  position: fixed;
+  z-index: 9;
+  inset: 24px;
+  display: grid;
+  grid-template: "top top top" auto "rail main about" minmax(0, 1fr) / 196px minmax(0, 1fr) 336px;
+  max-width: 1480px;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 24px 60px -16px rgb(18 20 19 / 55%);
+}
+.browser :is(h3, h4, dl, dd) {
+  margin: 0;
+}
+.browser h4 {
+  font-size: 13px;
+}
+.browser-top {
+  display: grid;
+  grid-area: top;
+  grid-template-columns: 172px minmax(0, 1fr) minmax(0, 1fr) 236px auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 8px 8px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.browser-title {
+  font-size: 17px;
+  font-weight: 600;
+}
+.browser-top > input {
+  width: 100%;
+  min-width: 0;
+  height: var(--row);
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--well);
+  box-shadow: inset 0 -1px 0 #6a6f6b;
+}
+.browser-top > input::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+.browser-top > input:focus-visible {
+  outline-offset: 0;
+  background: #fff;
+}
+.browser-rail {
+  grid-area: rail;
+  padding: 8px 6px 16px;
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.browser-rail h3 {
+  padding: 16px 8px 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.browser-shelf {
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  text-align: left;
+  white-space: nowrap;
+  background: none;
+}
+.browser-shelf[aria-pressed="true"] {
+  color: var(--panel);
+  background: var(--ink);
+}
+.browser-shelf:focus-visible {
+  outline-offset: -2px;
+}
+.browser-shelf[aria-pressed="true"]:focus-visible {
+  outline-offset: 1px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .browser-shelf:hover:not([aria-pressed="true"]) {
+    background: var(--well);
+  }
+}
+.browser-main {
+  display: flex;
+  flex-direction: column;
+  grid-area: main;
+  min-width: 0;
+  min-height: 0;
+}
+.browser-filters {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 260px) minmax(0, 260px) 1fr;
+  gap: 16px;
+  align-items: center;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.browser-filters .pick {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+.browser-count {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--soft);
+}
+.browser-main > .caution {
+  margin: 8px 14px;
+}
+.browser-none {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 24px 14px;
+}
+.browser-none .button {
+  background: var(--well);
+}
+.browser-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.browser-list:focus-visible {
+  outline-offset: -2px;
+}
+.browser-list > div {
+  position: relative;
+}
+.browser-row {
+  position: absolute;
+  inset-inline: 0;
+  display: grid;
+  grid-template-rows: 20px minmax(0, 1fr);
+  align-items: center;
+  padding: 7px 14px 5px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--well);
+  cursor: default;
+}
+.browser-row[aria-selected="true"] {
+  background: var(--well);
+  box-shadow: inset 4px 0 0 var(--ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .browser-row:hover:not([aria-selected="true"]) {
+    background: #eef0ec;
+  }
+}
+.browser-says {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+}
+.browser-says strong {
+  flex: none;
+  font-weight: 600;
+}
+.browser-says span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--soft);
+}
+.browser-says svg {
+  flex: none;
+}
+.browser-name {
+  display: block;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: left;
+}
+.browser-sample {
+  overflow: hidden;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+.browser-sample[data-state="loading"] {
+  visibility: hidden;
+}
+.browser-sample[data-state="failed"] {
+  color: var(--soft);
+}
+.browser-details {
+  display: grid;
+  grid-area: about;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+  padding: 0 14px 18px;
+  border-left: 1px solid var(--line);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.browser-about {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 4px;
+  align-items: center;
+  margin-inline: -14px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.browser-about h3 {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.browser-about .button[aria-pressed="true"] {
+  color: var(--ink);
+  background: none;
+}
+.browser-large {
+  display: grid;
+  gap: 12px;
+  min-height: 176px;
+  padding-block: 4px;
+  overflow: hidden;
+}
+.browser-large .browser-sample {
+  line-height: 1.25;
+  white-space: pre-line;
+}
+.browser-pairs {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.browser-pairs > div {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+}
+.browser-pairs .text-button {
+  font-weight: 600;
+}
+.browser-pairs .button {
+  margin-top: 4px;
+  background: var(--well);
+}
+.browser-facts {
+  display: grid;
+  gap: 5px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.browser-facts > div {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+}
+.browser-facts dt {
+  color: var(--soft);
+}
+.browser-facts dd {
+  overflow-wrap: anywhere;
+}
+.browser-facts a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 1099px) {
+  .browser {
+    inset: 8px;
+    grid-template-columns: 172px minmax(0, 1fr) 288px;
+  }
+  .browser-top {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) 180px auto auto;
+  }
+}
+@media (max-width: 899px) {
+  .browser {
+    inset: 0;
+    grid-template: "top" auto "rail" auto "main" minmax(0, 1fr) "about" minmax(0, 32%) / minmax(
+        0,
+        1fr
+      );
+    border: 0;
+    border-radius: 0;
+  }
+  .browser-top {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    padding: 6px 8px 8px 12px;
+  }
+  .browser-top > .browser-search,
+  .browser-top > .browser-words {
+    grid-row: 2;
+  }
+  .browser-top > input {
+    text-overflow: ellipsis;
+  }
+  .browser-top > .browser-search {
+    grid-column: 1;
+  }
+  .browser-top > .browser-words {
+    grid-column: 2 / 4;
+  }
+  /* Two fingers of sheet are worth more here than another size. */
+  .browser-top > .fader {
+    display: none;
+  }
+  .browser-rail {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    padding: 6px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+  }
+  .browser-rail h3 {
+    flex: none;
+    padding: 0 2px 0 10px;
+  }
+  .browser-shelf {
+    flex: none;
+    width: auto;
+    min-height: 36px;
+    background: var(--well);
+  }
+  .browser-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 4px 10px;
+    padding: 6px 12px;
+  }
+  .browser-count {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .browser-row {
+    padding-inline: 12px;
+  }
+  .browser-details {
+    padding-inline: 12px;
+    border-top: 1px solid var(--ink);
+    border-left: 0;
+  }
+  .browser-about {
+    margin-inline: -12px;
+    padding-inline: 12px;
+  }
+}
+@media (pointer: coarse) {
+  .browser-top > input {
+    font-size: 16px;
+  }
+}
+
 /* ------------------------------------------------------------------ Tools */
 
 .tools {
