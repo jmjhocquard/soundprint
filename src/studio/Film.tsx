@@ -5,7 +5,7 @@ import { formatDuration } from '../doc/figures.ts';
 import type { View } from '../editor/editor.ts';
 import { type Way, wayFor } from '../output/film.ts';
 import { ZipError } from '../output/zip.ts';
-import { Button, Choice, onSinglePress, Toggle } from './controls.tsx';
+import { Button, Choice, Choices, onSinglePress, Toggle } from './controls.tsx';
 import { sizeOf } from './Documents.tsx';
 import { download } from './download.ts';
 import { Pick } from './fields.tsx';
@@ -162,7 +162,7 @@ function Settings({ session, view, close, onClose, onStop }: SettingsProps) {
         <Button ref={close} bare label="Close" icon={<XIcon size={16} />} onClick={onClose} />
       </div>
       <div className="film-body">
-        <fieldset disabled={busy}>
+        <Choices disabled={busy}>
           <Choice<FilmChoice['kind']>
             label="File"
             value={kind}
@@ -229,7 +229,7 @@ function Settings({ session, view, close, onClose, onStop }: SettingsProps) {
               silent.
             </p>
           )}
-        </fieldset>
+        </Choices>
       </div>
       <div className="film-foot">
         <p className="film-facts">{facts}</p>

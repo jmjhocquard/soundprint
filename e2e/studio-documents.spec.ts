@@ -7,6 +7,7 @@ import {
   expect,
   kept as handedOver,
   openDocument,
+  openPanel,
   saveDocument,
   settled,
   stage,
@@ -80,12 +81,14 @@ test('opens with the first sheet as long as nothing was changed', async ({ studi
 
 test('keeps a sound of your own, with its audio', async ({ studio }) => {
   const picker = studio.getByLabel('Audio file');
+  await openPanel(studio, 'Sound');
   await picker.setInputFiles(toneFile('night_bus.wav'));
   const bar = studio.getByRole('region', { name: 'Playback and passage' });
   await expect(bar).toContainText('0:02 Mono');
   await settled(studio);
   await kept(studio);
   await reload(studio);
+  await openPanel(studio, 'Sound');
   await expect(bar).toContainText('0:02 Mono');
   await expect(bar.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   await expect(studio.getByText('which is not part of it')).toHaveCount(0);
@@ -98,6 +101,7 @@ test('keeps a sound of your own, with its audio', async ({ studio }) => {
   await page.goto(studio.url());
   await settled(page);
   await openDocument(page, file.name, file.bytes);
+  await openPanel(page, 'Sound');
   await expect(page.getByRole('button', { name: 'Open the file to hear it' })).toBeVisible();
   await settled(page);
   expect(JSON.parse((await saveDocument(page)).bytes.toString()).document).toEqual(packed.document);
@@ -217,12 +221,16 @@ async function keepNothing(page: Page): Promise<void> {
   await reload(page);
 }
 
-test('asks before it gives up what cannot be kept', async ({ studio }) => {
+test('asks before it gives up what cannot be kept', async ({ studio, isMobile }) => {
   await keepNothing(studio);
   await expect(studio.getByRole('button', { name: 'Not kept' })).toHaveCount(0);
   await change(studio);
   await expect(studio.getByRole('alert')).toContainText('This browser keeps nothing');
-  await expect(studio.getByRole('button', { name: 'Not kept' })).toBeVisible();
+  // A phone has no room for a button of its own, so the name of the document says it.
+  const sign = isMobile
+    ? menu(studio).getByText('not kept')
+    : studio.getByRole('button', { name: 'Not kept' });
+  await expect(sign).toBeVisible();
   const count = (await documentOf(studio)).objects.length;
   const startNew = async () => {
     await menu(studio).click();

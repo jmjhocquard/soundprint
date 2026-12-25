@@ -506,7 +506,12 @@ export function App({ session, keeper, shelf, came }: Studio) {
         <Menu.Root>
           <Menu.Trigger className="sound">
             <span className="header-name">{view.doc.name || 'Untitled'}</span>
-            {why && <span className="unkept-mark">!</span>}
+            {why && (
+              <span className="unkept-mark">
+                <span aria-hidden="true">!</span>
+                <span className="unseen">, not kept</span>
+              </span>
+            )}
             <CaretDownIcon size={12} />
           </Menu.Trigger>
           <Menu.Portal>

@@ -3,7 +3,34 @@ import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Slider } from '@base-ui/react/slider';
 import { Switch } from '@base-ui/react/switch';
-import { type PointerEvent, type ReactNode, type Ref, useId, useRef } from 'react';
+import {
+  createContext,
+  type PointerEvent,
+  type ReactNode,
+  type Ref,
+  useContext,
+  useId,
+  useRef,
+} from 'react';
+
+const Waiting = createContext(false);
+
+/**
+ * Choices that cannot be changed for now. A browser switches off the fields and
+ * buttons in it, but keys, switches and bars are none of those, so they are told.
+ */
+export function Choices({ disabled, className, children }: ChoicesProps) {
+  return (
+    <Waiting value={disabled}>
+      <fieldset {...{ disabled, className }}>{children}</fieldset>
+    </Waiting>
+  );
+}
+interface ChoicesProps {
+  disabled: boolean;
+  className?: string;
+  children: ReactNode;
+}
 
 /** Says what a control does to screen readers as well. `InfoLine` shows the same words. */
 export function useHint(hint: string | undefined) {
@@ -109,11 +136,13 @@ export function Fader(props: FaderProps) {
   const share = (rest - min) / (max - min);
   const about = useHint(hint);
   const touch = useTouchGuard(value, onChange);
+  const waiting = useContext(Waiting);
   return (
     <div className="fader" data-hint={hint}>
       {about.note}
       <Slider.Root
         className="fader-slider"
+        disabled={waiting}
         value={value}
         min={min}
         max={max}
@@ -125,7 +154,7 @@ export function Fader(props: FaderProps) {
       >
         <Slider.Control
           className="fader-control"
-          onDoubleClick={scale ? undefined : () => onChange(rest)}
+          onDoubleClick={scale || waiting ? undefined : () => onChange(rest)}
           {...touch.handlers}
         >
           <Slider.Track className="fader-track">
@@ -190,6 +219,7 @@ export function Choice<T extends string>({
   const notes = useId();
   return (
     <RadioGroup
+      disabled={useContext(Waiting)}
       className={className}
       aria-label={label}
       value={value}
@@ -233,6 +263,7 @@ export function Toggle({ label, hint, checked, onChange }: ToggleProps) {
       <Switch.Root
         id={id}
         className="switch"
+        disabled={useContext(Waiting)}
         aria-describedby={about.id}
         checked={checked}
         onCheckedChange={onChange}

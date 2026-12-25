@@ -5,7 +5,7 @@ import { inUnit } from '../doc/formats.ts';
 import type { View } from '../editor/editor.ts';
 import { canPack } from '../output/photo.ts';
 import { pngSize } from '../output/png.ts';
-import { Button, Choice, Fader, onSinglePress, TextField, Toggle } from './controls.tsx';
+import { Button, Choice, Choices, Fader, onSinglePress, TextField, Toggle } from './controls.tsx';
 import { sizeOf } from './Documents.tsx';
 import { download } from './download.ts';
 import {
@@ -164,7 +164,7 @@ export function Export({ session, view, open, onOpen, onEnd, onFilm }: ExportPro
         <Popover.Positioner className="popup-positioner" sideOffset={8} align="end">
           <Popover.Popup className="popup export">
             <Popover.Title className="popup-title">Export</Popover.Title>
-            <fieldset className="export-choices" disabled={busy}>
+            <Choices className="export-choices" disabled={busy}>
               <Pick<string>
                 label="Made for"
                 value={purpose?.id ?? null}
@@ -288,7 +288,7 @@ export function Export({ session, view, open, onOpen, onEnd, onFilm }: ExportPro
                 {facts}
                 {about && <span>{about}</span>}
               </p>
-            </fieldset>
+            </Choices>
             <div className="export-foot">
               {busy ? (
                 <Button

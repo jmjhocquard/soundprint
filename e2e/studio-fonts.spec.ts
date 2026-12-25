@@ -45,7 +45,7 @@ async function shown(page: Page): Promise<void> {
 
 test('finds a font, keeps it, and sets a text in the cut that was tried', async ({ studio }) => {
   await open(studio);
-  await expect(chosen(studio)).toHaveAccessibleName('Big Shoulders');
+  await expect(chosen(studio)).toHaveAccessibleName(/^Big Shoulders, by /);
   const search = browser(studio).getByRole('searchbox', { name: 'Search fonts' });
   await expect(search).toBeFocused();
   await search.fill('velvetyne murmure');
@@ -98,7 +98,7 @@ test('looks through hundreds of fonts without fetching them', async ({ studio })
   await shown(studio);
   await list(studio).focus();
   await studio.keyboard.press('Home');
-  await expect(chosen(studio)).toHaveAccessibleName('Abril Fatface');
+  await expect(chosen(studio)).toHaveAccessibleName(/^Abril Fatface, by /);
   asked.clear();
   for (let i = 0; i < 25; i++) await studio.keyboard.press('ArrowDown');
   await expect(chosen(studio)).toHaveAttribute('aria-posinset', '26');
@@ -177,7 +177,7 @@ test.describe('in the browser of somebody else', () => {
       buffer: readFileSync(`${FONTS}pilowlava/Pilowlava-Regular.woff2`),
     });
     await expect(browser(studio).getByRole('alert')).toHaveCount(0);
-    await expect(chosen(studio)).toHaveAccessibleName('Pilowlava');
+    await expect(chosen(studio)).toHaveAccessibleName(/^Pilowlava/);
     await expect(samples(studio).first()).toHaveAttribute('data-state', 'ready');
     await shown(studio);
     await browser(studio).getByRole('button', { name: 'Use this font' }).click();
