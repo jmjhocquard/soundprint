@@ -37,6 +37,24 @@ Everything above `src/studio` works without a page, apart from loading files, an
 - **Every mark knows its time.** That is what lets a drawing move with the sound, and why no form has a separate animation.
 - **Nothing leaves the computer.** The built page carries a content policy that forbids any other address.
 
+## How fast it is
+
+Measured on 2026-12-25 with version 2.0.0 in Chromium 1440 × 900, on a desktop computer with an 8-core Ryzen 7 9800X3D that was busy with other work, from a server on the same computer.
+
+| What                                                       | Took                                                       |
+| ---------------------------------------------------------- | ---------------------------------------------------------- |
+| The first visit                                            | 1.1 MB in 14 files, before they are compressed for the way |
+| Dragging the title, a slider of the artwork, zooming       | 60 frames a second, slowest frame 33 ms                    |
+| Dragging one of 132 objects                                | 60 frames a second, slowest frame 117 ms                   |
+| Dragging a slider of the artwork, processor slowed 6 times | 10 frames a second                                         |
+| Opening the presets, and drawing those in sight            | 0.1 s and 0.3 s                                            |
+| Using a preset, with fonts it has not fetched before       | 0.8 s                                                      |
+| Opening a stereo WAV of 4 and of 10 minutes                | 2.9 s and 5.1 s                                            |
+| Saving PDF, SVG, and PNG with 6,000 and 12,000 pixels      | 0.1 s, 0.1 s, 1.2 s and 4.9 s                              |
+| Memory of the scripts after 230 steps with 132 objects     | 15 MB, as before them                                      |
+
+A phone is slower than this. The browser tests only emulate its screen and its touch, not its processor.
+
 ## Decisions
 
 Each of these pages says what was chosen, what it was measured against and what was left out.
