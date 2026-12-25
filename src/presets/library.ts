@@ -180,8 +180,8 @@ export const COLLECTIONS: readonly PresetCollection[] = [
     says: 'Slow drawings, pale inks and small words.',
     recipes: [
       {
-        ...{ id: 'weather-station', name: 'Weather station', art: 'strata/cutouts', by: 'level' },
-        ...{ params: { rows: 9, relief: 60, soften: 85 }, ramp: ['light', 7], palette: 'fog' },
+        ...{ id: 'weather-station', name: 'Weather station', art: 'liquid/ripple', by: 'level' },
+        ...{ params: { drops: 9, gap: 12, weight: 5 }, ramp: ['light', 7], palette: 'fog' },
         ...{ layout: 'caption', font: 'instrument-serif', italic: true },
         ...{ text: 'instrument-sans', figures: 2, uses: WALL },
       },
@@ -191,8 +191,8 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ cut: { wght: 400 }, text: 'cormorant', small: 19, figures: 2, uses: SLEEVE },
       },
       {
-        ...{ id: 'ice-core', name: 'Ice core', art: 'strata/registers', by: 'one' },
-        ...{ params: { rows: 22, relief: 90, soften: 40, weight: 3 }, palette: 'under-ice' },
+        ...{ id: 'ice-core', name: 'Ice core', art: 'mosaic/stones', by: 'level' },
+        ...{ params: { pieces: 140, variety: 95, round: 20, fade: 20 }, palette: 'under-ice' },
         ...{ layout: 'caption', font: 'italiana', text: 'manrope', uses: WALL },
       },
       {
@@ -241,8 +241,8 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ leading: 0.98, text: 'space-mono', finish: 'copy', uses: POSTER },
       },
       {
-        ...{ id: 'formwork', name: 'Formwork', art: 'strata/moments', by: 'one' },
-        ...{ params: { rows: 14, relief: 100, lean: 0, soften: 0, weight: 8, hatch: 0 } },
+        ...{ id: 'formwork', name: 'Formwork', art: 'loom/cloth', by: 'section' },
+        ...{ params: { threads: 14, fields: 6, gap: 2, fringe: 0 } },
         ...{ palette: 'board-marks', layout: 'loud', font: 'mattone', letters: 'upper' },
         ...{ text: 'dm-mono', uses: POSTER },
       },
@@ -305,7 +305,7 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       {
         ...{ id: 'blue-disc-ballet', name: 'Disc ballet', art: 'orbit/needles', by: 'section' },
         ...{ params: { turns: 22, x: 0, y: 0, size: 100, hole: 24, weight: 90 } },
-        ...{ palette: 'blue-disc', layout: 'round' },
+        ...{ palette: 'blue-disc', layout: 'sleeve' },
         ...{ font: 'league-spartan', cut: { wght: 800 }, letters: 'lower' },
         ...{ text: 'league-spartan', uses: SLEEVE },
       },
@@ -338,9 +338,9 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ font: 'monoton', text: 'jost', uses: WALL },
       },
       {
-        ...{ id: 'slipped-grid', name: 'Slipped grid', art: 'optic/shift', by: 'one' },
-        ...{ params: { corners: 4, across: 26, slide: 45, lined: 60 }, palette: 'cobalt' },
-        ...{ layout: 'sleeve', font: 'krona-one', text: 'manrope', uses: WALL },
+        ...{ id: 'slipped-grid', name: 'Slipped grid', art: 'optic/beat', by: 'section' },
+        ...{ params: { across: 10, sources: 3, weight: 60 }, palette: 'cobalt' },
+        ...{ layout: 'flush', font: 'krona-one', text: 'manrope', uses: WALL },
       },
     ],
   },
@@ -350,14 +350,14 @@ export const COLLECTIONS: readonly PresetCollection[] = [
     says: 'The sound sorted by pitch and laid open.',
     recipes: [
       {
-        ...{ id: 'warm-spectrum', name: 'Warm spectrum', art: 'raster/halftone', by: 'level' },
-        ...{ params: { pitch: 44, angle: 0, soften: 20 }, ramp: ['embers', 9] },
+        ...{ id: 'warm-spectrum', name: 'Warm spectrum', art: 'polar/burst', by: 'level' },
+        ...{ params: { size: 150, x: 0, y: 50, rings: 16, fill: 90 }, ramp: ['embers', 9] },
         ...{ palette: 'graphite', layout: 'masthead', font: 'space-grotesk', cut: { wght: 500 } },
         ...{ tracking: -0.04, text: 'space-mono', uses: WALL },
       },
       {
-        ...{ id: 'partials', name: 'Partials', art: 'strata/registers', by: 'one' },
-        ...{ params: { rows: 20, relief: 95, soften: 30, weight: 4 }, palette: 'proof' },
+        ...{ id: 'partials', name: 'Partials', art: 'chord/nest', by: 'section' },
+        ...{ params: { moments: 40, notes: 6, weight: 80 }, palette: 'proof' },
         ...{ layout: 'index', font: 'geist', cut: { wght: 600 }, tracking: -0.05 },
         ...{ text: 'geist-mono', uses: HALL },
       },
@@ -391,8 +391,8 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ small: 13, uses: HALL },
       },
       {
-        ...{ id: 'amber-terminal', name: 'Amber terminal', art: 'phase/sheet', by: 'level' },
-        ...{ params: { count: 12, weight: 2.4 }, palette: 'amber-screen', layout: 'modules' },
+        ...{ id: 'amber-terminal', name: 'Amber terminal', art: 'raster/switch', by: 'level' },
+        ...{ params: { pitch: 34 }, palette: 'amber-screen', layout: 'modules' },
         ...{ font: 'vt323', letters: 'upper', text: 'vt323', small: 22, figures: 6 },
         ...{ uses: FLYER },
       },
@@ -426,7 +426,7 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'black-room', name: 'Black room', art: 'orbit/groove', by: 'one' },
-        ...{ palette: 'bone-on-black', layout: 'centred', title: 0.45, font: 'poiret-one' },
+        ...{ palette: 'bone-on-black', layout: 'round', title: 0.8, font: 'poiret-one' },
         ...{ text: 'raleway', figures: 1, uses: WALL },
       },
     ],
@@ -526,8 +526,14 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'side-one', name: 'Side one', art: 'orbit/groove', by: 'section' },
-        ...{ params: { turns: 26, relief: 16, size: 130, weight: 90 }, palette: 'walnut' },
-        ...{ layout: 'sleeve', font: 'limelight', letters: 'upper', text: 'josefin-sans' },
+        ...{ params: { turns: 30, relief: 16, size: 150, x: 20, y: 10, weight: 90 } },
+        ...{
+          palette: 'walnut',
+          layout: 'masthead',
+          font: 'limelight',
+          letters: 'upper',
+          text: 'josefin-sans',
+        },
         ...{ uses: SLEEVE },
       },
       {
