@@ -283,12 +283,20 @@ function drawTunnel(input: ArtInput, frame: Frame) {
     return Math.min(width / (width * cos + height * sin), height / (width * sin + height * cos));
   };
 
+  /** Moves the middle along the sides of the frame, not of the sheet, or a turned one would let it out. */
+  const move = (x: number, y: number) => {
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    cx += x * width * cos - y * height * sin;
+    cy += x * width * sin + y * height * cos;
+  };
+
   for (let i = 1; i < cuts.length; i++) {
     const [from, to] = [cuts[i - 1] as number, cuts[i] as number];
     const time = (from + to) / 2;
     const level = meanOf(loud, from, to);
-    // Long moments make broad frames.
-    const next = size - (1 - last) * (to - from);
+    // Long moments make broad frames. Turning takes room too, so what is left is shared anew each time.
+    const end = last * Math.min(1, size);
+    const next = end + ((size - end) * (1 - to)) / (1 - from);
     const inner = size - (size - next) * clamp(filled(input, time, level), 0.02, 0.98);
     const collector = shapes.of(inkOf({ time, pitch: meanOf(bright, from, to), level }));
     collector.add(time, outline(size, turn));
@@ -296,15 +304,13 @@ function drawTunnel(input: ArtInput, frame: Frame) {
     const lean = dial('depth', time) / 100;
     // The opening leans inside its frame, so one side of the frame is heavier than the other.
     const slack = ((size - inner) / 2) * lean * 0.86;
-    cx += nx * slack * width;
-    cy += ny * slack * height;
+    move(nx * slack, ny * slack);
     collector.add(time, outline(inner, turn));
     // The paper between two frames is the room for turning.
     const swing = ((dial('twist', time) * Math.PI) / 180) * (to - from) * 2 * level;
     size = Math.min(next, inner * 0.998 * shrink(swing));
-    const room = ((inner * shrink(swing) - size) / 2) * lean * 0.86;
-    cx += nx * Math.max(0, room) * width;
-    cy += ny * Math.max(0, room) * height;
+    const room = Math.max(0, ((inner * shrink(swing) - size) / 2) * lean * 0.86);
+    move(nx * room, ny * room);
     turn += swing;
     if (size < 0.004) break;
   }

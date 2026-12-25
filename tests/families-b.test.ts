@@ -323,3 +323,45 @@ describe('parts of the music', () => {
     expect(cutsOf(silence, 4)).toEqual([0, 0.25, 0.5, 0.75, 1]);
   });
 });
+
+describe('the tunnel', () => {
+  const { family, form } = FORMS.find(
+    ({ name }) => name === 'optic nest',
+  ) as (typeof FORMS)[number];
+
+  /** How far the corners of one frame are outside another, both of four corners. */
+  const beyond = (inner: ArrayLike<number>, outer: ArrayLike<number>): number => {
+    const [ax, ay, bx, by, cx, cy] = [0, 1, 2, 3, 4, 5].map((i) => outer[i] as number) as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ];
+    const side = (x: number, y: number) => {
+      // Along both sides of the outer frame, from its first corner: 0 to 1 is inside.
+      const [u, v] = [bx - ax, by - ay];
+      const [p, q] = [cx - bx, cy - by];
+      const along = ((x - ax) * u + (y - ay) * v) / (u * u + v * v);
+      const down = ((x - ax) * p + (y - ay) * q) / (p * p + q * q);
+      return Math.max(-along, along - 1, -down, down - 1);
+    };
+    return Math.max(...[0, 2, 4, 6].map((i) => side(inner[i] as number, inner[i + 1] as number)));
+  };
+
+  it.each(DEMO_IDS)('has every frame inside the one before, however it turns: %s', (id) => {
+    for (const twist of [-90, 32, 90]) {
+      for (const across of [8, 16, 30, 80]) {
+        const params = { ...form.start?.params, twist, across, depth: 100 };
+        const layers = generate(demoMap(id), request(family, form, { params }));
+        const frames = layers.flatMap(({ points }) =>
+          Array.from({ length: points.length / 8 }, (_, i) => points.slice(i * 8, i * 8 + 8)),
+        );
+        expect(frames.length).toBeGreaterThan(8);
+        const out = frames.slice(1).map((one, i) => beyond(one, frames[i] as (typeof frames)[0]));
+        expect(Math.max(...out), `${twist} ${across}`).toBeLessThan(0.001);
+      }
+    }
+  });
+});

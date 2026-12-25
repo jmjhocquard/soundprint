@@ -89,8 +89,8 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'white-cross', name: 'White on red', art: 'pulse/quarters', by: 'one' },
-        ...{ palette: 'red-ground', layout: 'plate', font: 'archivo', cut: { wght: 700 } },
-        ...{ tracking: -0.04, text: 'archivo', uses: BOTH },
+        ...{ params: { least: 80 }, palette: 'red-ground', layout: 'plate', font: 'archivo' },
+        ...{ cut: { wght: 700 }, tracking: -0.04, text: 'archivo', uses: BOTH },
       },
     ],
   },
@@ -116,8 +116,8 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'odd-voice', name: 'Odd voice', art: 'script/signs', by: 'section' },
-        ...{ palette: 'salmon-pages', layout: 'overhang', font: 'savate', text: 'work-sans' },
-        ...{ uses: POSTER },
+        ...{ params: { lines: 120 }, palette: 'salmon-pages', layout: 'overhang' },
+        ...{ font: 'savate', text: 'work-sans', uses: POSTER },
       },
     ],
   },
@@ -172,8 +172,8 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'brass-section', name: 'Brass section', art: 'pulse/moons', by: 'level' },
-        ...{ params: { merge: 2 }, palette: 'brass', layout: 'band', font: 'alfa-slab-one' },
-        ...{ text: 'zilla-slab', small: 20, finish: 'rag', uses: BOTH },
+        ...{ params: { merge: 2, least: 70 }, palette: 'brass', layout: 'band' },
+        ...{ font: 'alfa-slab-one', text: 'zilla-slab', small: 20, finish: 'rag', uses: BOTH },
       },
     ],
   },
@@ -366,7 +366,7 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'night-spectrum', name: 'Night spectrum', art: 'field/eddies', by: 'pitch' },
-        ...{ ramp: ['hues', 10], palette: 'signal', layout: 'caption', font: 'sora' },
+        ...{ ramp: ['hues', 10], palette: 'signal', layout: 'strip', font: 'sora' },
         ...{ cut: { wght: 600 }, text: 'dm-mono', uses: WALL },
       },
       {
@@ -401,7 +401,7 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'patch-list', name: 'Patch list', art: 'wave/pen', by: 'section' },
-        ...{ palette: 'patch-bay', layout: 'strip', font: 'space-mono', cut: { wght: 700 } },
+        ...{ palette: 'patch-bay', layout: 'plate', font: 'space-mono', cut: { wght: 700 } },
         ...{ tracking: -0.05, text: 'space-mono', small: 15, figures: 6, uses: BOTH },
       },
     ],
@@ -419,8 +419,8 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'red-dot', name: 'Red dot', art: 'coil/beads', by: 'level' },
-        ...{ palette: 'a-single-red', layout: 'mat', font: 'work-sans', cut: { wght: 400 } },
-        ...{ text: 'work-sans', figures: 1, uses: WALL },
+        ...{ params: { least: 60 }, palette: 'a-single-red', layout: 'mat', font: 'work-sans' },
+        ...{ cut: { wght: 400 }, text: 'work-sans', figures: 1, uses: WALL },
       },
       {
         ...{ id: 'blue-study', name: 'Blue study', art: 'field/rings', by: 'one' },
@@ -541,8 +541,8 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'import-copy', name: 'Import copy', art: 'coil/beads', by: 'section' },
-        ...{ palette: 'bottle', layout: 'obi', font: 'syne', cut: { wght: 700 } },
-        ...{ text: 'inter', uses: SLEEVE },
+        ...{ params: { least: 60 }, palette: 'bottle', layout: 'obi', font: 'syne' },
+        ...{ cut: { wght: 700 }, text: 'inter', uses: SLEEVE },
       },
       {
         ...{ id: 'white-label', name: 'White label', art: 'phase/column', by: 'one' },
