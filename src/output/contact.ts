@@ -64,7 +64,9 @@ export function cellsFor(
     const width = Math.min(most.width, most.height * ratio);
     if (width <= 0 || (best && width <= best.width)) continue;
     const height = width / ratio;
-    best = { columns, rows, width, height, across: most.width + gap, down: height + words + gap };
+    // The last column ends where the sheet does.
+    const across = columns > 1 ? (room.width - width) / (columns - 1) : room.width + gap;
+    best = { columns, rows, width, height, across, down: height + words + gap };
   }
   // Too many to be told apart. They get what there is.
   return best ?? cellsFor(count, ratio, room, { gap: gap / 2, words: words / 2 });

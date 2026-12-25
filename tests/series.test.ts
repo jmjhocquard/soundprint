@@ -26,6 +26,7 @@ import {
   sheetsOf,
   turnSheet,
 } from '../src/editor/series.ts';
+import { wordsOf } from '../src/editor/sound.ts';
 import { insert, rebuild, update, walk } from '../src/editor/tree.ts';
 import { cellsFor, placed } from '../src/output/contact.ts';
 import { boundsOf } from '../src/output/trace.ts';
@@ -129,7 +130,7 @@ describe('the words of a sheet', () => {
   it('prints the name of the file, or the title a person gave it', () => {
     const doc = album();
     expect(printed(sheet(doc, 0), 'title')).toBe('BALLAST');
-    expect(printed(sheet(doc, 1), 'title')).toBe('01 ÉLÉGIE');
+    expect(printed(sheet(doc, 1), 'title')).toBe('ÉLÉGIE');
     expect(printed(sheet(doc, 2), 'title')).toBe('SECOND TRACK');
     const named = setSheetDetail(doc, 's2', 'title', 'Élégie');
     expect(printed(sheet(named, 1), 'title')).toBe('ÉLÉGIE');
@@ -142,7 +143,7 @@ describe('the words of a sheet', () => {
     const own = { ...doc, details: { ...doc.details, title: 'My title', artist: 'Ensemble' } };
     expect([0, 1, 2].map((i) => printed(sheet(own, i), 'title'))).toEqual([
       'MY TITLE',
-      '01 ÉLÉGIE',
+      'ÉLÉGIE',
       'SECOND TRACK',
     ]);
     expect([0, 1, 2].map((i) => printed(sheet(own, i), 'artist'))).toEqual([
@@ -150,6 +151,25 @@ describe('the words of a sheet', () => {
       'Ensemble',
       'Ensemble',
     ]);
+  });
+
+  it('leaves the number of a track out of its title, and no other number', () => {
+    const titleOf = (name: string) => wordsOf({ id: 'f', name }).title;
+    for (const [name, title] of [
+      ['01_Élégie.wav', 'Élégie'],
+      ['02 - Second.mp3', 'Second'],
+      ['1-03 Third.flac', 'Third'],
+      ['7. Seventh.wav', 'Seventh'],
+      ['12 \u2013 Twelfth.wav', 'Twelfth'],
+      ['99 Luftballons.mp3', '99 Luftballons'],
+      ['7 rings.mp3', '7 rings'],
+      ['4′33″.wav', '4′33″'],
+      ['01.wav', '01'],
+      ['1-800-273.wav', '1-800-273'],
+      ['2.5 Miles.wav', '2.5 Miles'],
+    ] as const) {
+      expect(titleOf(name), name).toBe(title);
+    }
   });
 
   it('never credits the artist of a demo with the track of somebody else', () => {

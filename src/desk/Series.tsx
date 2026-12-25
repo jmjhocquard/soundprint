@@ -593,6 +593,7 @@ function Words({ label, field, own, shared, onDone }: WordsProps) {
     <input
       className="series-words"
       aria-label={label}
+      data-shared={shared !== '' || undefined}
       placeholder={shared || field}
       value={text}
       maxLength={200}
