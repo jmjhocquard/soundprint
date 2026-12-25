@@ -14,6 +14,7 @@ import { readDoc } from '../src/doc/read.ts';
 import type { Doc, DocObject, ShapeObject, TextObject } from '../src/doc/types.ts';
 import { Editor } from '../src/editor/editor.ts';
 import { addGuide, dropGuide, MOST_GUIDES } from '../src/editor/guides.ts';
+import { newImage } from '../src/editor/make.ts';
 import * as tree from '../src/editor/tree.ts';
 import { wordsOf, write } from '../src/editor/words.ts';
 import type { FontLibrary } from '../src/fonts/library.ts';
@@ -619,7 +620,11 @@ describe('an export', () => {
   type State = 'ready' | 'loading' | 'failed' | 'idle' | 'unknown';
 
   /** Fonts and artwork that arrive when a test says so. With `late`, only that font is waited for. */
-  function made(doc: Doc, sound: () => Promise<Sound> | null = () => null, late?: string) {
+  function made(
+    doc: Doc,
+    sound: (id: string) => Promise<Sound | null> | null = () => null,
+    late?: string,
+  ) {
     const isLate = ({ font }: { font: string }) => late === undefined || font === late;
     const none: Typefaces = {
       ...faces,
@@ -663,9 +668,14 @@ describe('an export', () => {
       addSound: vi.fn(),
       sample: async ({ key }: ArtWanted) => {
         sampled.push(key);
+        if (refusing) throw new Error('not drawn');
         drawn.add(key);
         return [];
       },
+    };
+    let refusing = false;
+    const refuse = () => {
+      refusing = true;
     };
     const session = new Session(doc, {
       library: library as unknown as FontLibrary,
@@ -686,7 +696,7 @@ describe('an export', () => {
       changed();
       await new Promise((resolve) => setTimeout(resolve));
     };
-    return { session, settle, draw, library, wanted: () => wanted, samples: () => sampled };
+    return { session, settle, draw, refuse, library, wanted: () => wanted, samples: () => sampled };
   }
   const map = (): SoundMap => demoMap('ballast');
   const ballast = async (): Promise<Sound> => ({ name: 'ballast', map: map() });
@@ -818,6 +828,59 @@ describe('an export', () => {
     expect(await session.sample(strange, signal)).toBeNull();
     // The sheet itself is shown with a stand-in, and so is a picture of it.
     expect(await session.sample(sheet(), signal)).not.toBeNull();
+  });
+
+  describe('with another document', () => {
+    const signal = new AbortController().signal;
+    /** The first sheet, drawn from a sound that the open one does not have. */
+    const other = (id: string): Doc => ({ ...sheet(), sound: { id, name: `${id}.wav` } });
+
+    it('gets its sounds, each only once', async () => {
+      const get = vi.fn((id: string) =>
+        id === 'gone' ? Promise.resolve(null) : Promise.resolve({ name: id, map: map() }),
+      );
+      const { session, settle } = made(sheet(), get);
+      await settle('ready');
+      const [one, two, file] = await Promise.all([
+        session.sample(other('a'), signal),
+        session.sample(other('a'), signal),
+        session.completeOf(other('a'), signal),
+      ]);
+      for (const shown of [one, two, file]) {
+        expect(shown?.notices.filter(({ kind }) => kind !== 'outside')).toHaveLength(0);
+        expect(shown?.missing).toHaveLength(0);
+      }
+      await session.bring(['a', 'b', 'gone']);
+      await session.bring(['a', 'b', 'gone']);
+      expect(get.mock.calls.map(([id]) => id)).toEqual([sheet().sound?.id, 'a', 'b', 'gone']);
+      expect(session.sound('b')?.name).toBe('b');
+    });
+
+    it('shows a picture without the sound, but makes no file of it', async () => {
+      const { session, settle } = made(sheet(), (id) => (id === 'a' ? null : ballast()));
+      await settle('ready');
+      const shown = await session.sample(other('a'), signal);
+      expect(shown?.notices.some(({ kind }) => kind === 'sound')).toBe(true);
+      await expect(session.completeOf(other('a'), signal)).rejects.toThrow('no sound');
+      const never = { ...sheet(), sound: null };
+      await expect(session.completeOf(never, signal)).rejects.toThrow('no sound');
+    });
+
+    it('makes no file with a font, a picture or an artwork missing', async () => {
+      const { session, settle, refuse } = made(sheet(), ballast);
+      await settle('failed');
+      // The open sheet is shown in the stand-in too, which is enough for a picture only.
+      expect(await session.sample(sheet(), signal)).not.toBeNull();
+      await expect(session.completeOf(sheet(), signal)).rejects.toThrow('typeface');
+      await settle('ready');
+      const image = newImage(sheet(), 'p-none', { width: 10, height: 10 });
+      const pictured = { ...sheet(), objects: [...sheet().objects, image] };
+      await expect(session.completeOf(pictured, signal)).rejects.toThrow('picture is missing');
+      refuse();
+      await expect(session.completeOf(other('b'), signal)).rejects.toThrow('could not be drawn');
+      expect(await session.sample(other('c'), signal)).toBeNull();
+      await expect(session.completeOf(sheet(), AbortSignal.abort())).rejects.toThrow(/abort/i);
+    });
   });
 
   it('fetches a font again that failed before', async () => {

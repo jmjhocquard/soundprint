@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import type { Doc, TextObject } from '../src/doc/types.ts';
 import {
+  asSomebodyElse,
   expect,
   exportAs,
   openDocument,
@@ -182,10 +183,9 @@ test('sets a text in a font from a file, and says when that file is missing', as
   expect(svg.bytes.length).toBeGreaterThan(1000);
   await studio.keyboard.press('Escape');
 
-  // Another person, or the same one tomorrow, has the document but not the file.
+  // Another person has the document but not the file.
   const { bytes } = await saveDocument(studio);
-  await studio.reload();
-  await settled(studio);
+  await asSomebodyElse(studio);
   await openDocument(studio, 'sheet.json', bytes);
   await settled(studio);
   const { x, y, width, height } = (await studio.locator('.desk-sheet').boundingBox()) as Rect;

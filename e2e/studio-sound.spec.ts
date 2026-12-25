@@ -3,6 +3,8 @@ import type { Doc } from '../src/doc/types.ts';
 import { sine } from '../tests/support/wav.ts';
 import { toneFile, type Upload, wavFile } from './app.ts';
 import {
+  asSomebodyElse,
+  documentIn,
   drag,
   expect,
   openDocument,
@@ -16,8 +18,7 @@ import {
 const bar = (page: Page) => page.getByRole('region', { name: 'Playback and passage' });
 const choice = (page: Page, name: string) =>
   bar(page).getByRole('button', { name: `Sound: ${name}`, exact: true });
-const documentOf = async (page: Page): Promise<Doc> =>
-  JSON.parse((await saveDocument(page)).bytes.toString());
+const documentOf = async (page: Page): Promise<Doc> => documentIn(await saveDocument(page));
 const clock = async (page: Page) => {
   const said = (await bar(page).locator('.clock span').first().textContent()) ?? '';
   const [minutes = 0, seconds = 0] = said.split(':').map(Number);
@@ -196,9 +197,10 @@ test('asks for the sound of a document that came without it', async ({ studio })
   await expect(choice(studio, file.name)).toBeVisible();
   await settled(studio);
   const saved = await saveDocument(studio);
-  await studio.reload();
-  await settled(studio);
-  await openDocument(studio, saved.name, saved.bytes);
+  // As a file from before measurements were packed with it.
+  const document = documentIn(saved);
+  await asSomebodyElse(studio);
+  await openDocument(studio, saved.name, Buffer.from(JSON.stringify(document)));
   await expect(bar(studio)).toContainText('drawn from night_bus.wav, which is not part of it');
 
   const picker = studio.waitForEvent('filechooser');
@@ -207,6 +209,6 @@ test('asks for the sound of a document that came without it', async ({ studio })
   await expect(bar(studio).getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   await settled(studio);
   // Nothing about the document is different, so there is nothing to undo.
-  expect(await documentOf(studio)).toEqual(JSON.parse(saved.bytes.toString()));
+  expect(await documentOf(studio)).toEqual(document);
   await expect(studio.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
 });

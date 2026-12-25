@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test as base, expect, type Page } from '@playwright/test';
+import type { Doc } from '../src/doc/types.ts';
 
 /** What the browser itself says in the console, about nothing this app did wrong. */
 const BROWSER_NOTES = [
@@ -142,6 +143,32 @@ export async function exportAs(page: Page, kind: 'PDF' | 'SVG' | 'PNG'): Promise
 export async function saveDocument(page: Page): Promise<Saved> {
   await stage(page).focus();
   return kept(page, () => page.keyboard.press('ControlOrMeta+s'));
+}
+
+/** The document in a saved file, whether or not anything is packed with it. */
+export function documentIn({ bytes }: Saved): Doc {
+  const raw = JSON.parse(bytes.toString());
+  return raw.document ?? raw;
+}
+
+/** The same browser as somebody else has it, where nothing was ever kept. */
+export async function asSomebodyElse(page: Page): Promise<void> {
+  const studio = page.url();
+  // From another page of the site, because an open studio holds on to its storage.
+  await page.goto(new URL('favicon.svg', studio).href);
+  await page.evaluate(async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    const gone = (name: string) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.deleteDatabase(name);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+      });
+    for (const { name } of await indexedDB.databases()) if (name) await gone(name);
+  });
+  await page.goto(studio);
+  await settled(page);
 }
 
 export async function openDocument(page: Page, name: string, bytes: Buffer): Promise<void> {

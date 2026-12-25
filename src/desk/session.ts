@@ -60,7 +60,7 @@ export class Session {
   readonly #outside: Outside;
   readonly #resources: Resources;
   readonly #sounds = new Map<string, Sound>();
-  readonly #loading = new Set<string>();
+  readonly #loading = new Map<string, Promise<void>>();
   readonly #failed = new Set<string>();
   /** Sounds that were looked for and are not here. */
   readonly #gone = new Set<string>();
@@ -144,40 +144,107 @@ export class Session {
     this.#want();
   }
 
+  /** Gets sounds that nothing on the open sheet asks for. It does not say which of them came. */
+  async bring(ids: Iterable<string>): Promise<void> {
+    await Promise.all([...ids].map((id) => this.#bring(id)));
+  }
+
+  /** Once for each sound, however many ask for it. Undefined when there is nothing to wait for. */
+  #bring(id: string): Promise<void> | undefined {
+    const running = this.#loading.get(id);
+    if (running) return running;
+    if (!id || this.#gone.has(id) || this.soundState(id) !== 'absent') return undefined;
+    const coming = this.#outside.fetch(id);
+    if (!coming) return undefined;
+    const done = coming.then(
+      (sound) => {
+        if (sound) return this.addSound(id, sound);
+        this.#loading.delete(id);
+        this.#gone.add(id);
+        this.#refresh();
+      },
+      () => {
+        this.#loading.delete(id);
+        this.#failed.add(id);
+        this.#refresh();
+      },
+    );
+    this.#loading.set(id, done);
+    return done;
+  }
+
   /**
-   * How another document would look, for a small picture of it. It waits for
-   * the fonts first, because they decide the frame of the artwork. Null when it
-   * was given up, or when something it needs cannot be had.
+   * How another document would look, for a small picture of it. Null when it
+   * was given up, or when something it needs cannot be had. An artwork without
+   * its sound is left out, as on the sheet itself.
    */
   async sample(doc: Doc, signal: AbortSignal): Promise<Evaluated | null> {
+    const here = new Set(shownStyles(this.editor.shown).map(({ font }) => font));
+    try {
+      return await this.#look(doc, signal, (shown) =>
+        // The sheet itself shows the stand-in for a font of its own that is not there.
+        shownStyles(shown).some(
+          (style) => this.library.state(style) !== 'ready' && !here.has(style.font),
+        )
+          ? 'It lacks a font.'
+          : null,
+      );
+    } catch (error) {
+      if (signal.aborted || error instanceof NotReadyError) return null;
+      throw error;
+    }
+  }
+
+  /** Another document with nothing missing, for a file. Throws a `NotReadyError` that says what is. */
+  completeOf(doc: Doc, signal: AbortSignal): Promise<Evaluated> {
+    return this.#look(
+      doc,
+      signal,
+      (shown) => this.#fontTrouble(shown) ?? this.#soundTrouble(shown) ?? this.#gap(shown),
+    );
+  }
+
+  /**
+   * Another document once everything has come that can come. It waits for the
+   * fonts first, because they decide the frame of the artwork.
+   */
+  async #look(
+    doc: Doc,
+    signal: AbortSignal,
+    trouble: (shown: Evaluated) => string | null,
+  ): Promise<Evaluated> {
     const drawn = new Map<string, readonly Layer[]>();
     const { library, art } = this;
     const { sound } = this.#resources;
-    // The faces are asked for each time: there is another object once a font has arrived.
-    const look = () =>
-      evaluate(doc, { faces: library.faces, sound, art: (key) => drawn.get(key) ?? art.get(key) });
-    const here = new Set(shownStyles(this.editor.shown).map(({ font }) => font));
     // One font can lead to another, and to another frame, but not for ever.
-    for (let round = 0; round < 8; round++) {
-      const shown = look();
-      if (signal.aborted) return null;
+    for (let round = 0; round < 12; round++) {
+      signal.throwIfAborted();
+      // The faces are asked for each time: there is another object once a font has arrived.
+      const shown = evaluate(doc, {
+        ...{ faces: library.faces, sound },
+        art: (key) => drawn.get(key) ?? art.get(key),
+      });
       const styles = shownStyles(shown);
       if (styles.some((style) => ['idle', 'loading'].includes(library.state(style)))) {
         await library.load(styles);
         continue;
       }
-      // The sheet itself shows the stand-in for a font of its own that is not there.
-      if (styles.some((style) => library.state(style) !== 'ready' && !here.has(style.font))) {
-        return null;
+      const coming = silentIn(shown).flatMap((id) => this.#bring(id) ?? []);
+      if (coming.length > 0) {
+        await Promise.all(coming);
+        continue;
       }
+      const why = trouble(shown);
+      if (why) throw new NotReadyError(why);
       if (shown.missing.length === 0) return shown;
       for (const wanted of shown.missing) {
-        const layers = await art.sample(wanted, signal);
-        if (!layers) return null;
+        const layers = await art.sample(wanted, signal).catch(() => null);
+        signal.throwIfAborted();
+        if (!layers) throw new NotReadyError(UNDRAWN);
         drawn.set(wanted.key, layers);
       }
     }
-    return null;
+    throw new NotReadyError(UNSET);
   }
 
   /** Several things often arrive together. One new picture is enough for all of them. */
@@ -193,26 +260,33 @@ export class Session {
   #want(): void {
     const { shown } = this.editor;
     this.art.want(shown.art.values());
-    for (const { kind, detail: id } of shown.notices) {
-      if (kind !== 'sound' || !id || this.#gone.has(id)) continue;
-      if (this.soundState(id) !== 'absent') continue;
-      const coming = this.#outside.fetch(id);
-      if (!coming) continue;
-      this.#loading.add(id);
-      coming.then(
-        (sound) => {
-          if (sound) return this.addSound(id, sound);
-          this.#loading.delete(id);
-          this.#gone.add(id);
-          this.#refresh();
-        },
-        () => {
-          this.#loading.delete(id);
-          this.#failed.add(id);
-          this.#refresh();
-        },
-      );
+    for (const id of silentIn(shown)) void this.#bring(id);
+  }
+
+  /** A font of these words that cannot be had. */
+  #fontTrouble(shown: Evaluated): string | null {
+    const styles = shownStyles(shown);
+    const strange = styles.find((style) => this.library.state(style) === 'unknown');
+    if (strange) {
+      const name = strange.font.replace(LOCAL, '');
+      return `The font ${name} is not here. Add its file under “Browse all fonts”, or choose another font.`;
     }
+    const failed = styles.find((style) => this.library.state(style) === 'failed');
+    if (!failed) return null;
+    const name = this.family(failed.font)?.name ?? failed.font;
+    return `The typeface ${name} could not be loaded. Check the connection and try again.`;
+  }
+
+  #soundTrouble(shown: Evaluated): string | null {
+    return silentIn(shown).some((id) => this.soundState(id) !== 'loading')
+      ? 'An artwork has no sound to be drawn from. Load its sound, or hide it.'
+      : null;
+  }
+
+  #gap(shown: Evaluated): string | null {
+    return assetsIn(shown.scene.nodes).some((asset) => !this.pictures.get(asset))
+      ? 'A picture is missing. Choose it again, or hide it.'
+      : null;
   }
 
   /**
@@ -230,41 +304,22 @@ export class Session {
       signal?.throwIfAborted();
       const { doc, shown } = editor;
       const styles = shownStyles(shown);
-      const strange = styles.find((style) => library.state(style) === 'unknown');
-      if (strange) {
-        const name = strange.font.replace(LOCAL, '');
-        throw new NotReadyError(
-          `The font ${name} is not here. Add its file under “Browse all fonts”, or choose another font.`,
-        );
-      }
-      const failed = styles.find((style) => library.state(style) === 'failed');
-      if (failed) {
-        const name = this.family(failed.font)?.name ?? failed.font;
-        throw new NotReadyError(
-          `The typeface ${name} could not be loaded. Check the connection and try again.`,
-        );
-      }
+      const font = this.#fontTrouble(shown);
+      if (font) throw new NotReadyError(font);
       const unset = shown.notices.some(({ kind }) => kind === 'font');
       if (unset || styles.some((style) => ['idle', 'loading'].includes(library.state(style)))) {
         // One font can lead to another, but not for ever.
-        if (++rounds > 8) throw new NotReadyError('The words could not be set in their font.');
+        if (++rounds > 8) throw new NotReadyError(UNSET);
         await library.load(styles);
         editor.refresh();
         continue;
       }
-      const silent = shown.notices.filter(({ kind }) => kind === 'sound');
-      if (silent.some(({ detail }) => this.soundState(detail) !== 'loading')) {
-        throw new NotReadyError(
-          'An artwork has no sound to be drawn from. Load its sound, or hide it.',
-        );
-      }
-      if (shown.missing.some(({ key }) => art.failed(key))) {
-        throw new NotReadyError('An artwork could not be drawn. Change one of its settings.');
-      }
-      if (assetsIn(shown.scene.nodes).some((asset) => !this.pictures.get(asset))) {
-        throw new NotReadyError('A picture is missing. Choose it again, or hide it.');
-      }
-      if (shown.missing.length === 0 && silent.length === 0) return { doc, shown };
+      const silent = this.#soundTrouble(shown);
+      if (silent) throw new NotReadyError(silent);
+      if (shown.missing.some(({ key }) => art.failed(key))) throw new NotReadyError(UNDRAWN);
+      const gap = this.#gap(shown);
+      if (gap) throw new NotReadyError(gap);
+      if (shown.missing.length === 0 && silentIn(shown).length === 0) return { doc, shown };
       this.#want();
       await this.#change(signal);
     }
@@ -285,6 +340,14 @@ export class Session {
     });
   }
 }
+
+const UNSET = 'The words could not be set in their font.';
+const UNDRAWN = 'An artwork could not be drawn. Change one of its settings.';
+
+/** Sounds that an artwork is drawn from and that are not here. Empty for one that was never given any. */
+const silentIn = ({ notices }: Evaluated): string[] => [
+  ...new Set(notices.flatMap(({ kind, detail }) => (kind === 'sound' ? [detail] : []))),
+];
 
 /** Names of the pictures that are printed. */
 const assetsIn = (nodes: readonly SceneNode[]): string[] =>

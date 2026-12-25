@@ -33,6 +33,7 @@ import {
   isDocFile,
   openFailure,
   readDocFile,
+  soundsOf,
   stemOf,
   type Unpacked,
 } from './files.ts';
@@ -120,9 +121,12 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
   );
 
   const save = async () => {
-    const name = `${stemOf(editor.doc)}${DOC_ENDING}`;
+    const { doc } = editor;
+    const name = `${stemOf(doc)}${DOC_ENDING}`;
+    // Those of a series are only fetched when something shows them.
+    await session.bring(soundsOf(doc));
     const file = await docFile(
-      editor.doc,
+      doc,
       (asset) => session.pictures.file(asset),
       (id) => session.sound(id),
     );
