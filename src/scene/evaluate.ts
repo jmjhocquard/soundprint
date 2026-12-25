@@ -30,6 +30,7 @@ import type {
   TextObject,
 } from '../doc/types.ts';
 import { layOutText, type TextBlock, type TextRequest, type Typefaces } from '../text/layout.ts';
+import { runsOn } from '../text/shape.ts';
 import { type Matrix, matrixOf, times } from './matrix.ts';
 import { shapeOutline, textOutline } from './outline.ts';
 import type { Fill, Ink, PathNode, Scene, SceneNode } from './types.ts';
@@ -429,8 +430,10 @@ function textNodes(object: TextObject, context: Context): SceneNode[] {
   }
   const { width, height } = place;
   const { doc } = context;
+  const lined = object.stroke !== 'none' && object.strokeWidth > 0;
+  const unity = (object.joined ?? runsOn(words)) ? 'words' : 'letters';
   return pathNodes(object, object.name ?? words.replace(/\s+/g, ' '), {
-    outline: textOutline(block),
+    outline: textOutline(block, lined ? unity : 'none'),
     evenOdd: false,
     fill: fillOf(object.fill, doc.palette, width, height),
     dash: [],

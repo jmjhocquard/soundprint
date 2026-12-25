@@ -788,7 +788,10 @@ class DocReader {
       sizing: this.#sizing(fields.record('sizing')),
       fill: this.#paint(fields, 'fill', 'ink1'),
       ...this.#stroke(fields),
-      ...present({ curve: fields.maybe('curve', () => this.#curve(fields.record('curve'))) }),
+      ...present({
+        curve: fields.maybe('curve', () => this.#curve(fields.record('curve')) ?? undefined),
+        joined: fields.maybe('joined', () => fields.boolean('joined')),
+      }),
     };
   }
 
@@ -859,12 +862,25 @@ class DocReader {
     return sizing;
   }
 
-  #curve(fields: Fields): Curve {
-    const kind = fields.choice('kind', ['circle', 'arc'], 'arc');
-    const curve: Curve =
-      kind === 'circle'
-        ? { kind, at: fields.number('at', -3600, 3600, 0), inside: fields.boolean('inside') }
-        : { kind, bend: fields.number('bend', -100, 100, 0) };
+  #curve(fields: Fields): Curve | null {
+    const kind = fields.choice('kind', ['circle', 'arc', 'path'], 'arc');
+    const lift = () =>
+      present({ lift: fields.maybe('lift', () => fields.number('lift', -10, 10, 0)) });
+    let curve: Curve | null;
+    if (kind === 'arc') curve = { kind, bend: fields.number('bend', -100, 100, 0) };
+    else {
+      const inside = fields.boolean('inside');
+      if (kind === 'circle') {
+        curve = { kind, at: fields.number('at', -3600, 3600, 0), inside, ...lift() };
+      } else {
+        const path = fields.text('path', LIMITS.path);
+        const at = fields.number('at', 0, 1, 0.5);
+        const fine = readPath(path) !== null;
+        // Without its line the text is a straight one.
+        if (!fine) fields.note('path', 'Damaged. The text is set straight.');
+        curve = fine ? { kind, path, at, inside, ...lift() } : null;
+      }
+    }
     fields.done();
     return curve;
   }

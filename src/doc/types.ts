@@ -209,8 +209,13 @@ export type Sizing =
 
 export type Curve =
   /** Around the ellipse of the box. `at` is where the middle of the text is, in degrees from the top. */
-  | { kind: 'circle'; at: number; inside: boolean }
-  /** Bent up or down, -100 to 100. */
+  | { kind: 'circle'; at: number; inside: boolean; lift?: number | undefined }
+  /**
+   * Along a line, written as absolute M, L, Q, C and Z in a box of 1000 by 1000, which the
+   * placement stretches. `at` is where the middle of the text is, from 0 to 1.
+   */
+  | { kind: 'path'; path: string; at: number; inside: boolean; lift?: number | undefined }
+  /** Bent up or down, -100 to 100. `lift`, in the others, is how far off the line, in ems. */
   | { kind: 'arc'; bend: number };
 
 export interface TextObject extends Base {
@@ -223,6 +228,8 @@ export interface TextObject extends Base {
   fill: Paint;
   stroke: Paint;
   strokeWidth: number;
+  /** Letters that touch share one outline. When missing, it depends on the script. */
+  joined?: boolean | undefined;
 }
 
 export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'polygon' | 'star' | 'arc' | 'path';

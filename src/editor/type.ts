@@ -239,7 +239,7 @@ export function setSize(object: TextObject, size: number): TextObject {
 
 export function setCurve(
   object: TextObject,
-  kind: Curve['kind'] | null,
+  kind: Exclude<Curve['kind'], 'path'> | null,
   block: TextBlock | undefined,
   page: Pick<Page, 'width' | 'height'>,
 ): TextObject {

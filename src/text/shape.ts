@@ -27,7 +27,10 @@ export const scriptOf = (text: string): string | undefined =>
   SCRIPTS.find(([pattern]) => pattern.test(text))?.[1];
 
 /** Letters of these join or stack, so space may not be put between them. */
-const JOINED = new Set(['Arab', 'Deva', 'Beng', 'Taml']);
+const JOINED: ReadonlySet<string> = new Set(['Arab', 'Deva', 'Beng', 'Taml']);
+/** Whether some of a text is written in letters that run into each other. */
+export const runsOn = (text: string): boolean =>
+  SCRIPTS.some(([pattern, code]) => JOINED.has(code) && pattern.test(text));
 const IGNORABLE = /^\p{Default_Ignorable_Code_Point}$/u;
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });

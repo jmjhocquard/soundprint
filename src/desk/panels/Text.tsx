@@ -16,11 +16,13 @@ import {
   type TextObject,
 } from '../../doc/types.ts';
 import { adjust } from '../../editor/adjust.ts';
+import { LINES, type Line, lineOf, setLine } from '../../editor/lines.ts';
 import * as type from '../../editor/type.ts';
 import { type Shows, setShows, showsOf, wordsOf, write } from '../../editor/words.ts';
 import { isLocal } from '../../fonts/local.ts';
 import { Button, Choice, Fader, Toggle } from '../../studio/controls.tsx';
 import type { TextBlock } from '../../text/layout.ts';
+import { runsOn } from '../../text/shape.ts';
 import { FontBrowser } from '../FontBrowser.tsx';
 import { FontPicker } from '../FontPicker.tsx';
 import { Length, Num, Pick, Section } from '../fields.tsx';
@@ -336,6 +338,14 @@ function Colour({ view, objects, edit }: Part) {
           />
         </div>
       )}
+      {first.stroke !== 'none' && (
+        <Toggle
+          label="Join letters"
+          hint="Letters that touch share one outline. For scripts, and for words set very tight."
+          checked={first.joined ?? runsOn(first.text)}
+          onChange={(joined) => edit('Join letters', (object) => ({ ...object, joined }))}
+        />
+      )}
     </Section>
   );
 }
@@ -357,6 +367,7 @@ const BENDS: readonly { id: Bend; name: string; hint: string }[] = [
   { id: 'straight', name: 'Straight', hint: 'Lines run straight.' },
   { id: 'arc', name: 'Arc', hint: 'The line bends up or down.' },
   { id: 'circle', name: 'Circle', hint: 'The line runs around the box.' },
+  { id: 'path', name: 'Path', hint: 'The words run along a wave, a spiral or a shape of yours.' },
 ];
 
 function Frame({ view, objects, edit }: Part) {
@@ -433,9 +444,12 @@ function Frame({ view, objects, edit }: Part) {
         value={curve?.kind ?? 'straight'}
         options={BENDS}
         onChange={(next) =>
-          edit('Bend text', (object, block) =>
-            type.setCurve(object, next === 'straight' ? null : next, block, view.doc.page),
-          )
+          edit('Bend text', (object, block) => {
+            const { page } = view.doc;
+            if (next === object.curve?.kind) return object;
+            if (next === 'path') return setLine(object, LINES[0] as Line, block, page);
+            return type.setCurve(object, next === 'straight' ? null : next, block, page);
+          })
         }
       />
       {curve?.kind === 'arc' && (
@@ -451,20 +465,76 @@ function Frame({ view, objects, edit }: Part) {
         />
       )}
       {curve?.kind === 'circle' && (
+        <Fader
+          label="Middle at"
+          hint="Where on the circle the middle of the words is. 0 is the top."
+          value={((((Math.round(curve.at) + 180) % 360) + 360) % 360) - 180}
+          rest={0}
+          {...{ min: -180, max: 180, step: 1, unit: '°' }}
+          onChange={(at) =>
+            edit('Bend text', (object) => ({ ...object, curve: { ...curve, at } }), 'around')
+          }
+        />
+      )}
+      {curve?.kind === 'path' && (
         <>
+          <Pick<string>
+            label="Path"
+            hint="To use a line of your own, select a text and a shape together, then “Put the text on the shape”."
+            value={lineOf(curve.path)?.id ?? 'own'}
+            groups={[
+              {
+                options: [
+                  ...LINES.map(({ id, name }) => ({ id, name })),
+                  ...(lineOf(curve.path) ? [] : [{ id: 'own', name: 'From a shape' }]),
+                ],
+              },
+            ]}
+            onChange={(id) => {
+              const line = LINES.find((one) => one.id === id);
+              if (!line) return;
+              edit('Bend text', (object, block) => setLine(object, line, block, view.doc.page));
+            }}
+          />
           <Fader
             label="Middle at"
-            hint="Where on the circle the middle of the words is. 0 is the top."
-            value={((((Math.round(curve.at) + 180) % 360) + 360) % 360) - 180}
-            rest={0}
-            {...{ min: -180, max: 180, step: 1, unit: '°' }}
+            hint="Where on the path the middle of the words is, from its start to its end."
+            value={Math.round(curve.at * 1000) / 10}
+            rest={50}
+            {...{ min: 0, max: 100, step: 0.5, unit: '%' }}
             onChange={(at) =>
-              edit('Bend text', (object) => ({ ...object, curve: { ...curve, at } }), 'around')
+              edit(
+                'Bend text',
+                (object) => ({ ...object, curve: { ...curve, at: at / 100 } }),
+                'around',
+              )
+            }
+          />
+        </>
+      )}
+      {(curve?.kind === 'circle' || curve?.kind === 'path') && (
+        <>
+          <Fader
+            label="Distance"
+            hint="How far from the line the words stand, as a share of the type size."
+            value={Math.round((curve.lift ?? 0) * 100)}
+            rest={0}
+            {...{ min: -200, max: 200, step: 1, unit: '%' }}
+            onChange={(lift) =>
+              edit(
+                'Bend text',
+                (object) => ({ ...object, curve: { ...curve, lift: lift / 100 } }),
+                'lift',
+              )
             }
           />
           <Toggle
-            label="Inside the circle"
-            hint="The words stand on the inner side of the line."
+            label={curve.kind === 'circle' ? 'Inside the circle' : 'Other side'}
+            hint={
+              curve.kind === 'circle'
+                ? 'The words stand on the inner side of the line.'
+                : 'The words stand below the line and run the other way.'
+            }
             checked={curve.inside}
             onChange={(inside) =>
               edit('Bend text', (object) => ({ ...object, curve: { ...curve, inside } }))

@@ -109,6 +109,14 @@ export function Position({ editor, view }: PanelProps) {
             <CommandKey key={command.id} {...{ editor, command, icon }} />
           ))}
       </div>
+      {COMMANDS.onLine.can?.(editor) && (
+        <Button
+          className="hold"
+          label={COMMANDS.onLine.name}
+          hint="The words run along the edge of the shape. The shape stays as it is."
+          onClick={() => COMMANDS.onLine.run(editor)}
+        />
+      )}
       <div className="nums">
         <Length
           sign="X"

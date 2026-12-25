@@ -1,5 +1,6 @@
 import * as act from '../editor/actions.ts';
 import type { Editor } from '../editor/editor.ts';
+import { putOnShape } from '../editor/lines.ts';
 import type { Alignment } from '../editor/snap.ts';
 import * as tree from '../editor/tree.ts';
 
@@ -18,6 +19,15 @@ const some = ({ view }: Editor) => view.selection.length > 0;
 const several = ({ view }: Editor) => view.selection.length > 1;
 const objects = ({ view: { doc, selection } }: Editor) =>
   selection.flatMap((id) => tree.find(doc, id) ?? []);
+/** The ids of one text and one shape, when just those are selected. */
+const textAndShape = (editor: Editor): [string, string] | null => {
+  const chosen = objects(editor);
+  const [text, shape] = [
+    chosen.find(({ kind }) => kind === 'text'),
+    chosen.find(({ kind }) => kind === 'shape'),
+  ];
+  return chosen.length === 2 && text && shape ? [text.id, shape.id] : null;
+};
 
 const order = (step: tree.Step, name: string, keys: string): Command => ({
   ...{ id: step, name, keys, can: some },
@@ -72,6 +82,17 @@ export const COMMANDS = {
     run: (editor) => {
       const { doc, id } = tree.group(editor.doc, editor.view.selection, true);
       if (id !== null) editor.put('Clip', { doc, ids: [id] });
+    },
+  },
+  onLine: {
+    ...{ id: 'on-line', name: 'Put the text on the shape' },
+    can: (editor) => textAndShape(editor) !== null,
+    run: (editor) => {
+      const pair = textAndShape(editor);
+      if (!pair) return;
+      const [text, shape] = pair;
+      editor.edit('Put text on a shape', (doc, seen) => putOnShape(doc, seen, text, shape));
+      editor.select([text]);
     },
   },
   ungroup: {
