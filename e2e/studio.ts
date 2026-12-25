@@ -8,6 +8,8 @@ import { test as base, expect, type Page } from '@playwright/test';
 const BROWSER_NOTES = [
   // Firefox, whenever a page hands a file to the person.
   /microtask/i,
+  // Firefox gives this advice when an open popup stays beside its button while the settings scroll.
+  /appears to use a scroll-linked positioning effect/,
 ];
 
 interface Fixtures {

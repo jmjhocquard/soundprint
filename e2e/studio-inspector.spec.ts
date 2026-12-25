@@ -48,7 +48,17 @@ const pick = async (page: Page, label: string | RegExp, option: string) => {
 test('draws another artwork, sets it, and undoes each step', async ({ studio }) => {
   await selectArt(studio);
   const before = await kept<ArtObject>(studio, 'art');
-  await pick(studio, 'Family', 'Wave');
+  await panel(studio)
+    .getByRole('combobox', { name: /^Drawing/ })
+    .click();
+  const samples = studio.getByRole('dialog', { name: 'Drawings' });
+  // Each picture is drawn from the sound of the sheet once it is in sight.
+  await expect(samples.locator('.forms-sample[data-state="drawn"]').nth(7)).toBeVisible();
+  await expect(samples.locator('.forms-sample[data-state="failed"]')).toHaveCount(0);
+  await samples.getByRole('combobox', { name: 'Search drawings' }).fill('wave');
+  await samples.locator('.forms-item', { hasText: 'Column' }).first().click();
+  await expect(samples).toBeHidden();
+  await settled(studio);
   await expect(panel(studio).getByRole('heading', { name: 'Wave', exact: false })).toBeVisible();
   await panel(studio).getByRole('radio', { name: 'Pen' }).click();
   await settled(studio);

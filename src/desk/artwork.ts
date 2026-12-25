@@ -1,7 +1,7 @@
 import { type Layer, pointCount } from '../art/geometry.ts';
 import type { SoundMap } from '../audio/soundmap.ts';
 import type { ArtWanted, DrawnArt } from '../scene/evaluate.ts';
-import { Drawing } from '../studio/drawing.ts';
+import { BEHIND, Drawing } from '../studio/drawing.ts';
 
 /** Points kept in memory beyond what the present document shows. About 60 MB. */
 const MOST_POINTS = 4_000_000;
@@ -84,6 +84,29 @@ export class ArtStore {
           this.#changed();
         },
       );
+    }
+  }
+
+  /**
+   * Draws something that is not on the sheet, once the sheet has all it needs.
+   * Null when it was given up before it began.
+   */
+  async sample(wanted: ArtWanted, signal: AbortSignal): Promise<readonly Layer[] | null> {
+    const { id, key, sound, request } = wanted;
+    const known = this.get(key);
+    if (known || signal.aborted) return known ?? null;
+    const lane = BEHIND + id;
+    const stop = () => this.#drawing.drop(lane);
+    signal.addEventListener('abort', stop, { once: true });
+    try {
+      const layers = await this.#drawing.draw(lane, sound, request);
+      if (layers) {
+        this.#kept.set(key, { layers, size: pointCount(layers) });
+        this.#tidy();
+      }
+      return layers;
+    } finally {
+      signal.removeEventListener('abort', stop);
     }
   }
 

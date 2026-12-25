@@ -31,6 +31,7 @@ export default defineConfig({
         'studio-sheet.spec.ts',
         'studio-inspector.spec.ts',
         'studio-sound.spec.ts',
+        'studio-steering.spec.ts',
       ],
     },
   ],

@@ -1,8 +1,9 @@
+import type { Layer } from '../art/geometry.ts';
 import type { Doc, TextStyle } from '../doc/types.ts';
 import { Editor } from '../editor/editor.ts';
 import { FAMILIES } from '../fonts/catalogue.ts';
 import { FontLibrary, fetchFile } from '../fonts/library.ts';
-import type { Evaluated } from '../scene/evaluate.ts';
+import { type Evaluated, evaluate, type Resources } from '../scene/evaluate.ts';
 import type { SceneNode } from '../scene/types.ts';
 import type { Source } from '../studio/sources.ts';
 import { ArtStore } from './artwork.ts';
@@ -41,6 +42,7 @@ export class Session {
   readonly editor: Editor;
   readonly pictures = new PictureStore();
   readonly #fetch: SessionParts['fetch'];
+  readonly #resources: Resources;
   readonly #sounds = new Map<string, Sound>();
   readonly #loading = new Set<string>();
   readonly #failed = new Set<string>();
@@ -52,14 +54,15 @@ export class Session {
     this.#fetch = get;
     this.art = makeArt(() => this.#refresh());
     const { art } = this;
-    this.editor = new Editor(doc, {
+    this.#resources = {
       get faces() {
         return library.faces;
       },
       sound: (id) => this.#sounds.get(id)?.map ?? null,
       art: (key) => art.get(key),
       earlier: (id) => art.earlier(id),
-    });
+    };
+    this.editor = new Editor(doc, this.#resources);
     library.subscribe(() => this.#refresh());
     this.editor.subscribe(() => this.#want());
     this.#want();
@@ -90,6 +93,24 @@ export class Session {
     this.library.retry();
     this.#failed.clear();
     this.#want();
+  }
+
+  /**
+   * How another document would look, for a small picture of it. Null when it
+   * was given up, or when something it needs is not there.
+   */
+  async sample(doc: Doc, signal: AbortSignal): Promise<Evaluated | null> {
+    const drawn = new Map<string, readonly Layer[]>();
+    const { faces, sound } = this.#resources;
+    const look = () =>
+      evaluate(doc, { faces, sound, art: (key) => drawn.get(key) ?? this.art.get(key) });
+    for (const wanted of look().missing) {
+      const layers = await this.art.sample(wanted, signal);
+      if (!layers) return null;
+      drawn.set(wanted.key, layers);
+    }
+    const shown = look();
+    return signal.aborted || shown.missing.length > 0 ? null : shown;
   }
 
   /** Several things often arrive together. One new picture is enough for all of them. */

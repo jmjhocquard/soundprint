@@ -2,7 +2,7 @@ import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowC
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { ShuffleIcon } from '@phosphor-icons/react/dist/csr/Shuffle';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
-import { ALL_FAMILIES, type FamilyId, familyOf } from '../../art/families.ts';
+import { familyOf } from '../../art/families.ts';
 import { FEATURE_IDS, FEATURES } from '../../art/features.ts';
 import type { InkMode } from '../../art/inks.ts';
 import { reactsTo } from '../../art/reacts.ts';
@@ -12,24 +12,25 @@ import type { ArtColours, ArtObject, Leaf } from '../../doc/types.ts';
 import { adjust } from '../../editor/adjust.ts';
 import * as art from '../../editor/artwork.ts';
 import { startOf } from '../../editor/make.ts';
+import { mappingTo } from '../../editor/mappings.ts';
 import { Button, Choice, Fader, Toggle } from '../../studio/controls.tsx';
+import { FORMS, FormPicker } from '../FormPicker.tsx';
 import { Length, Pick, Section } from '../fields.tsx';
 import { InkField, StopsField } from '../PaintField.tsx';
+import type { Session } from '../session.ts';
 import type { PanelProps } from './Position.tsx';
+import { Steering } from './Steering.tsx';
 
 interface ArtworkProps extends PanelProps {
+  session: Session;
   /** As they are seen. At least one. */
   objects: readonly ArtObject[];
 }
 
-const FAMILY_GROUPS = [
-  { options: ALL_FAMILIES.map(({ id, name }) => ({ id: id as FamilyId, name })) },
-];
-
 const isSwitch = ({ min, max, step }: ParamSpec) => min === 0 && max === 1 && step === 1;
 
 /** What an artwork draws, from which part of the sound, and in which colours. */
-export function Artwork({ editor, view, objects }: ArtworkProps) {
+export function Artwork({ session, editor, view, objects }: ArtworkProps) {
   const [first] = objects as readonly [ArtObject, ...ArtObject[]];
   const { family, form, params, reading } = first;
   const edit = (label: string, change: (object: ArtObject) => ArtObject, gesture?: string) =>
@@ -78,11 +79,14 @@ export function Artwork({ editor, view, objects }: ArtworkProps) {
           )
         }
       >
-        <Pick<FamilyId>
-          label="Family"
-          value={oneFamily ? family : null}
-          groups={FAMILY_GROUPS}
-          onChange={(next) => edit('Change artwork', (object) => art.setFamily(object, next))}
+        <FormPicker
+          {...{ session }}
+          doc={view.doc}
+          like={first}
+          value={alike ? (FORMS.find(({ id }) => id === `${family}/${form}`) ?? null) : null}
+          onChange={(next) =>
+            edit('Change artwork', (object) => art.setFamily(object, next.family, next.form))
+          }
         />
         {oneFamily && (
           <>
@@ -102,6 +106,14 @@ export function Artwork({ editor, view, objects }: ArtworkProps) {
           art.paramsOf(family, form).map((spec) => {
             const { id, label, hint: says, min, max, step, unit } = spec;
             const value = params[id] ?? min;
+            const steered = mappingTo(first, id);
+            if (steered && !steered.off) {
+              return (
+                <p key={id} className="follows">
+                  <span>{label}</span> follows {FEATURES[steered.from].name.toLowerCase()}
+                </p>
+              );
+            }
             const set = (next: number, gesture?: string) =>
               edit(`Change ${label.toLowerCase()}`, (o) => art.setParam(o, id, next), gesture);
             return isSwitch(spec) ? (
@@ -147,7 +159,13 @@ export function Artwork({ editor, view, objects }: ArtworkProps) {
           )}
         </Section>
       )}
-      <Colours {...{ editor, view, objects, edit }} />
+      {alike && (
+        <Steering
+          {...{ session, objects, edit }}
+          usual={{ sound: view.doc.sound?.id, range: view.doc.range }}
+        />
+      )}
+      <Colours {...{ view, objects, edit }} />
     </>
   );
 }
@@ -163,7 +181,7 @@ const RULES = [
   },
 ];
 
-interface ColoursProps extends ArtworkProps {
+interface ColoursProps extends Omit<ArtworkProps, 'session' | 'editor'> {
   edit(label: string, change: (object: ArtObject) => ArtObject, gesture?: string): void;
 }
 
