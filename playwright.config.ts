@@ -35,6 +35,7 @@ export default defineConfig({
         'studio-fonts.spec.ts',
         'studio-colour.spec.ts',
         'studio-layout.spec.ts',
+        'studio-presets.spec.ts',
       ],
     },
   ],

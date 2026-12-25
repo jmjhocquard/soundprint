@@ -34,7 +34,7 @@ export function PresetBrowser({ open, onOpen, ...rest }: PresetBrowserProps) {
     <Dialog.Root open={open} onOpenChange={onOpen}>
       <Dialog.Portal>
         <Dialog.Backdrop className="shade" />
-        <Dialog.Popup className="browser presets" initialFocus={search}>
+        <Dialog.Popup className="browser preset-browser" initialFocus={search}>
           <Browser {...rest} search={search} onClose={() => onOpen(false)} />
         </Dialog.Popup>
       </Dialog.Portal>
@@ -85,9 +85,9 @@ function Browser({ session, onUse, search, onClose }: BrowserProps) {
     list.current?.scrollTo({ top: 0 });
   };
   const press = (event: KeyboardEvent<HTMLElement>) => {
-    const card = (event.target as HTMLElement).closest<HTMLElement>('.preset');
+    const card = (event.target as HTMLElement).closest<HTMLElement>('.preset-card');
     if (!card || event.altKey || event.ctrlKey || event.metaKey) return;
-    const cards = [...(list.current?.querySelectorAll<HTMLElement>('.preset') ?? [])];
+    const cards = [...(list.current?.querySelectorAll<HTMLElement>('.preset-card') ?? [])];
     const next = cardFrom(card, cards, event.key);
     if (!next && !event.key.startsWith('Arrow')) return;
     event.preventDefault();
@@ -160,12 +160,12 @@ function Browser({ session, onUse, search, onClose }: BrowserProps) {
           />
         </div>
         {/* biome-ignore lint/a11y/noStaticElementInteractions: arrow keys move between the buttons in it */}
-        <div className="presets-list" ref={list} onKeyDown={press}>
+        <div className="preset-list" ref={list} onKeyDown={press}>
           {groups.map(({ id, name, says, presets }) => (
             <section key={id} aria-labelledby={`presets-${id}`}>
               <h3 id={`presets-${id}`}>{name}</h3>
               <p className="quiet">{says}</p>
-              <div className="presets-row">
+              <div className="preset-row">
                 {presets.map((preset) => (
                   <Card
                     key={preset.id}
@@ -208,7 +208,7 @@ function Card({ session, doc, preset, stop, onReach, onUse }: CardProps) {
   return (
     <button
       type="button"
-      className="preset"
+      className="preset-card"
       data-preset={preset.id}
       tabIndex={stop ? 0 : -1}
       onFocus={onReach}
@@ -218,7 +218,7 @@ function Card({ session, doc, preset, stop, onReach, onUse }: CardProps) {
         <SheetSample session={session} doc={dressed} className="preset-sample" />
         <span className="preset-failed">Cannot be shown now</span>
       </span>
-      <span className="preset-name">{preset.name}</span>
+      <span className="preset-card-name">{preset.name}</span>
       <span className="preset-says">{factsOf(preset).says}</span>
     </button>
   );
