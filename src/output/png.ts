@@ -1,5 +1,6 @@
 import type { Scene } from '../scene/types.ts';
 import { type Context, drawScene } from './canvas.ts';
+import { pauses, type Waiting } from './pause.ts';
 import type { Pictures, Raster } from './rasters.ts';
 import { sheetBounds } from './trace.ts';
 
@@ -8,7 +9,7 @@ import { sheetBounds } from './trace.ts';
  * print does not depend on how large a canvas a browser allows, and it notes
  * the real size of the sheet, which `toBlob` leaves out.
  */
-export interface PngSource {
+export interface PngSource extends Waiting {
   width: number;
   height: number;
   /** Leaves the alpha channel out. */
@@ -47,7 +48,8 @@ function chunk(name: string, data: Uint8Array): Uint8Array<ArrayBuffer> {
 }
 
 export async function encodePng(source: PngSource): Promise<Blob> {
-  const { width, height, opaque, density, band, rows } = source;
+  const { width, height, opaque, density, band, rows, signal, onStep } = source;
+  const breathe = pauses(signal);
   const size = opaque ? 3 : 4;
   const head = new Uint8Array(13);
   const view = new DataView(head.buffer);
@@ -78,6 +80,8 @@ export async function encodePng(source: PngSource): Promise<Blob> {
     let above = new Uint8Array(line);
     let here = new Uint8Array(line);
     for (let top = 0; top < height; top += band) {
+      await breathe();
+      onStep?.(top / height);
       const count = Math.min(band, height - top);
       const pixels = rows(top, count);
       const out = new Uint8Array(count * (line + 1));
@@ -143,7 +147,7 @@ export class CanvasError extends Error {
   override name = 'CanvasError';
 }
 
-export interface PngOptions {
+export interface PngOptions extends Waiting {
   /** Of the longer side of what is put out. */
   longest: number;
   ground: boolean;
@@ -165,8 +169,8 @@ export function pngSize(scene: Scene, { longest, bleed }: Pick<PngOptions, 'long
 
 const BAND = 1024;
 
-/** Draws a scene at print size, a band at a time. */
-export async function toPng(scene: Scene, options: PngOptions): Promise<Blob> {
+/** Draws a scene at print size onto one small canvas, a band at a time. */
+export function painter(scene: Scene, options: PngOptions) {
   const { width, height, scale } = pngSize(scene, options);
   const [left, top, right, bottom] = sheetBounds(scene, options.bleed);
   // Whole pixels never fit the sheet exactly. Both sides are stretched to them.
@@ -174,23 +178,39 @@ export async function toPng(scene: Scene, options: PngOptions): Promise<Blob> {
   const canvas = new OffscreenCanvas(width, Math.min(height, BAND));
   const context: Context | null = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) throw new CanvasError('This browser did not provide a canvas to draw on.');
+  const draw = (from: number): OffscreenCanvas => {
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.clearRect(0, 0, width, canvas.height);
+    drawScene(context, scene, [sx, 0, 0, sy, -left * sx, -top * sy - from], options);
+    return canvas;
+  };
+  return {
+    ...{ width, height, scale, band: BAND, draw },
+    rows(from: number, count: number): Uint8ClampedArray {
+      draw(from);
+      return context.getImageData(0, 0, width, count).data;
+    },
+    /** Gives the pixel memory back now. */
+    done(): void {
+      canvas.width = 0;
+    },
+  };
+}
+
+export async function toPng(scene: Scene, options: PngOptions): Promise<Blob> {
   const { ground } = scene;
   const opaque =
     options.ground &&
     ground !== null &&
     (ground.type === 'solid' ? ground.alpha >= 1 : ground.stops.every(({ alpha }) => alpha >= 1));
+  const { signal, onStep } = options;
+  const { width, height, scale, band, rows, done } = painter(scene, options);
   try {
     return await encodePng({
-      ...{ width, height, opaque, band: BAND, density: scale * 1000 },
-      rows: (from, count) => {
-        context.setTransform(1, 0, 0, 1, 0, 0);
-        context.clearRect(0, 0, width, canvas.height);
-        drawScene(context, scene, [sx, 0, 0, sy, -left * sx, -top * sy - from], options);
-        return context.getImageData(0, 0, width, count).data;
-      },
+      ...{ width, height, opaque, band, rows, signal, onStep },
+      density: scale * 1000,
     });
   } finally {
-    // Gives the pixel memory back now.
-    canvas.width = 0;
+    done();
   }
 }

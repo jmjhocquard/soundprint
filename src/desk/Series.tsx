@@ -32,7 +32,7 @@ import { StoreError } from '../storage/store.ts';
 import { Button, Toggle } from '../studio/controls.tsx';
 import { sizeOf, TROUBLES } from './Documents.tsx';
 import { Pick } from './fields.tsx';
-import { exportFailure, type FileKind, pngChoices, stemOf } from './files.ts';
+import { exportFailure, FILE_KINDS, type FileKind, pngChoices, stemOf } from './files.ts';
 import type { Keeper } from './keeper.ts';
 import { SheetSample } from './SheetSample.tsx';
 import { contactScene, keepSheets, type Progress, seriesZip } from './seriesFiles.ts';
@@ -177,13 +177,13 @@ function Board({ session, keeper, view, tracks, close, onClose, onPick }: BoardP
   };
   const saveAll = () =>
     run('Making sheet', async (progress) => {
-      const type = kind.slice(0, 3) as FileKind;
-      const size = sizes[Math.min(sizes.length - 1, Number(kind.slice(4)))];
+      const [type, place] = kind.split(' ') as [FileKind, string | undefined];
+      const size = sizes[Math.min(sizes.length - 1, Number(place ?? 0))];
       const file = await seriesZip(
         session,
         doc,
         {
-          ...{ kind: type, longest: size?.longest ?? 2000, bare: false },
+          ...{ kind: type, longest: size?.longest ?? 2000, quality: 92, bare: false },
           ...{ bleed: withBleed, marks: withBleed },
         },
         progress,
@@ -407,10 +407,12 @@ function Board({ session, keeper, view, tracks, close, onClose, onPick }: BoardP
               options: [
                 { id: 'pdf', name: 'PDF' },
                 { id: 'svg', name: 'SVG' },
-                ...sizes.map(({ width, height }, i) => ({
-                  id: `png-${i}`,
-                  name: `PNG, ${width} × ${height}`,
-                })),
+                ...(['png', 'jpeg'] as const).flatMap((type) =>
+                  sizes.map(({ width, height }, i) => ({
+                    id: `${type} ${i}`,
+                    name: `${FILE_KINDS[type].name}, ${width} × ${height}`,
+                  })),
+                ),
               ],
             },
           ]}

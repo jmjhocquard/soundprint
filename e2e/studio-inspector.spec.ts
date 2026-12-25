@@ -206,7 +206,7 @@ test.describe('without a connection to the fonts', () => {
     await expect(panel(studio).getByText(/could not be loaded/)).toBeVisible();
     await studio.getByRole('button', { name: 'Export' }).click();
     const dialog = studio.getByRole('dialog', { name: 'Export' });
-    await dialog.getByRole('button', { name: /^Save/ }).click();
+    await dialog.getByRole('button', { name: 'Save PNG' }).click();
     await expect(dialog.getByText('The typeface Gloock could not be loaded')).toBeVisible();
     await studio.keyboard.press('Escape');
     await expect(dialog).toBeHidden();

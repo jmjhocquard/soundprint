@@ -6,7 +6,7 @@ import { numbered, zip } from '../output/zip.ts';
 import type { Evaluated } from '../scene/evaluate.ts';
 import type { Scene } from '../scene/types.ts';
 import { slugOf } from '../studio/messages.ts';
-import { type FileOptions, pictureOf, toFile } from './files.ts';
+import { FILE_KINDS, type FileOptions, pictureOf, toFile } from './files.ts';
 import type { Keeper } from './keeper.ts';
 import { NotReadyError, type Session } from './session.ts';
 
@@ -54,15 +54,14 @@ export async function seriesZip(
 ): Promise<Blob> {
   const { get } = session.pictures;
   const files: { stem: string; data: Blob }[] = [];
+  const { signal } = progress;
   await forEach(session, pattern, progress, async (doc, { scene }) => {
-    files.push({
-      stem: slugOf(doc.name),
-      data: await toFile(scene, doc.page.unit, options, get),
-    });
+    const data = await toFile(scene, doc.page.unit, options, get, { signal });
+    files.push({ stem: slugOf(doc.name), data });
   });
   const names = numbered(
     files.map(({ stem }) => stem),
-    options.kind,
+    FILE_KINDS[options.kind].ending,
   );
   return zip(
     files.map(({ data }, i) => ({ name: names[i] as string, data })),

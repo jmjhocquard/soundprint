@@ -13,6 +13,7 @@ import type {
   TextureNode,
 } from '../scene/types.ts';
 import type { Outline } from '../text/path.ts';
+import { pauses, type Waiting } from './pause.ts';
 import { rasterPng } from './png.ts';
 import { type Pictures, printed, type Raster, tileFor, tileRaster } from './rasters.ts';
 import {
@@ -30,7 +31,7 @@ import {
   whitened,
 } from './trace.ts';
 
-export interface SvgOptions {
+export interface SvgOptions extends Pick<Waiting, 'signal'> {
   ground: boolean;
   bleed: boolean;
   /** What the size of the file is given in. A pixel is 25.4 / 96 mm. */
@@ -51,7 +52,7 @@ export async function toSvg(scene: Scene, options: SvgOptions): Promise<string> 
   const [width, height] = [right - left, bottom - top];
   const size = (value: number) =>
     options.unit === 'mm' ? `${plain(value, 4)}mm` : plain(value * PIXELS, 3);
-  const writer = new Writer(scene, options.pictures);
+  const writer = new Writer(scene, options.pictures, pauses(options.signal));
   const body: string[] = [];
   if (options.ground && scene.ground) {
     const outline = rectOutline(sheetBounds(scene, true));
@@ -94,14 +95,16 @@ class Writer {
   readonly defs: string[] = [];
   readonly #scene: Scene;
   readonly #pictures: Pictures;
+  readonly #breathe: () => Promise<void>;
   readonly #used = new Set<string>();
   /** Definitions by what they hold, so that nothing is written twice. */
   readonly #shared = new Map<string, string>();
   readonly #files = new WeakMap<Raster, Promise<string>>();
 
-  constructor(scene: Scene, pictures: Pictures) {
+  constructor(scene: Scene, pictures: Pictures, breathe: () => Promise<void>) {
     this.#scene = scene;
     this.#pictures = pictures;
+    this.#breathe = breathe;
   }
 
   /** An id that says what something is. Only letters and figures of a name get into it. */
@@ -169,7 +172,10 @@ class Writer {
 
   async nodes(nodes: readonly SceneNode[]): Promise<string> {
     const out: string[] = [];
-    for (const node of nodes) out.push(await this.#node(node));
+    for (const node of nodes) {
+      await this.#breathe();
+      out.push(await this.#node(node));
+    }
     return out.filter(Boolean).join('\n');
   }
 
@@ -235,7 +241,11 @@ class Writer {
   #file(raster: Raster): Promise<string> {
     let file = this.#files.get(raster);
     if (!file) {
-      file = rasterPng(raster).then(dataUrl);
+      file = (
+        raster.jpeg
+          ? Promise.resolve(new Blob([raster.jpeg], { type: 'image/jpeg' }))
+          : rasterPng(raster)
+      ).then(dataUrl);
       this.#files.set(raster, file);
     }
     return file;

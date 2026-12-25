@@ -3,7 +3,9 @@ import type { SoundMap } from '../audio/soundmap.ts';
 import { LIMITS, type ReadResult, readDoc, readDocText } from '../doc/read.ts';
 import type { Doc, DocObject } from '../doc/types.ts';
 import { drawScene } from '../output/canvas.ts';
+import type { Waiting } from '../output/pause.ts';
 import { toPdf } from '../output/pdf.ts';
+import { toPhoto } from '../output/photo.ts';
 import { CanvasError, pngSize, toPng } from '../output/png.ts';
 import type { Pictures } from '../output/rasters.ts';
 import { toSvg } from '../output/svg.ts';
@@ -12,12 +14,25 @@ import { packSoundMap, unpackSoundMap } from '../storage/sounds.ts';
 import type { KeptFile } from '../storage/store.ts';
 import { slugOf } from '../studio/messages.ts';
 
-export type FileKind = 'pdf' | 'svg' | 'png';
+export type FileKind = 'pdf' | 'svg' | 'png' | 'jpeg' | 'webp';
+
+export const FILE_KINDS: Record<FileKind, { name: string; ending: string; use: string }> = {
+  pdf: { name: 'PDF', ending: 'pdf', use: 'For print shops. Stays sharp at any size.' },
+  svg: { name: 'SVG', ending: 'svg', use: 'For drawing programs. One group for each ink.' },
+  png: { name: 'PNG', ending: 'png', use: 'Exact pixels, with or without the paper.' },
+  jpeg: { name: 'JPEG', ending: 'jpg', use: 'Small files that open everywhere.' },
+  webp: { name: 'WebP', ending: 'webp', use: 'The smallest files, for websites.' },
+};
+
+/** Files made of pixels, which need a size. The others are drawn anew at any size. */
+export const isPixels = (kind: FileKind): boolean => kind !== 'pdf' && kind !== 'svg';
 
 export interface FileOptions {
   kind: FileKind;
-  /** Pixels of the longer side of a PNG. */
+  /** Pixels of the longer side of a file made of pixels. */
   longest: number;
+  /** Of a JPEG or a WebP, from 0 to 100. */
+  quality: number;
   /** Leaves out the colour of the sheet. */
   bare: boolean;
   bleed: boolean;
@@ -46,7 +61,7 @@ export interface PngChoice {
   use: string;
 }
 
-/** Sizes of a PNG that make sense for a sheet, smallest first. */
+/** Sizes in pixels that make sense for a sheet, smallest first. */
 export function pngChoices(scene: Scene, unit: Doc['page']['unit'], bleed: boolean): PngChoice[] {
   const around = bleed ? scene.bleed * 2 : 0;
   const long = Math.max(scene.width, scene.height) + around;
@@ -72,12 +87,15 @@ export const stemOf = (doc: Doc): string =>
 export async function toFile(
   scene: Scene,
   unit: Doc['page']['unit'],
-  { kind, longest, bare, bleed, marks }: FileOptions,
+  { kind, longest, quality, bare, bleed, marks }: FileOptions,
   pictures: Pictures,
+  { signal, onStep }: Waiting = {},
 ): Promise<Blob> {
-  const how = { ground: !bare, bleed, pictures };
+  // A JPEG cannot be transparent.
+  const how = { ground: !bare || kind === 'jpeg', bleed, pictures, signal, onStep };
   if (kind === 'pdf') return toPdf(scene, { ...how, marks });
   if (kind === 'png') return toPng(scene, { ...how, longest });
+  if (kind !== 'svg') return toPhoto(scene, { ...how, kind, longest, quality: quality / 100 });
   const text = await toSvg(scene, { ...how, unit: unit === 'px' ? 'px' : 'mm' });
   return new Blob([text], { type: 'image/svg+xml' });
 }
@@ -99,7 +117,7 @@ export async function pictureOf(scene: Scene, pictures: Pictures): Promise<KeptF
 
 export const exportFailure = (error: unknown): string =>
   error instanceof CanvasError || error instanceof RangeError
-    ? 'This browser cannot make a PNG that large. Choose a smaller size, or save an SVG or PDF.'
+    ? 'This browser cannot make a picture that large. Choose a smaller size, or save a PDF or SVG.'
     : 'The file could not be made. Try another format.';
 
 /** `.json` at the end lets a phone's file picker find it again. */

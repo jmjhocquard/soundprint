@@ -152,13 +152,19 @@ export const kept = async (page: Page, press: () => Promise<void>): Promise<Save
   return { name: file.suggestedFilename(), bytes: readFileSync(await file.path()) };
 };
 
-export async function exportAs(page: Page, kind: 'PDF' | 'SVG' | 'PNG'): Promise<Saved> {
+/** Saves the sheet from the panel that exports it. A file made of pixels is the smallest on offer. */
+export async function exportAs(
+  page: Page,
+  kind: 'PDF' | 'SVG' | 'PNG' | 'JPEG' | 'WebP',
+): Promise<Saved> {
   const panel = page.getByRole('dialog', { name: 'Export' });
   if (!(await panel.isVisible())) await page.getByRole('button', { name: 'Export' }).click();
-  await panel
-    .getByRole('radio', { name: new RegExp(`^${kind}`) })
-    .first()
-    .click();
+  await panel.getByRole('radio', { name: kind, exact: true }).click();
+  if (kind !== 'PDF' && kind !== 'SVG') {
+    await panel.getByRole('combobox', { name: 'Size' }).click();
+    await page.getByRole('option').first().click();
+    await expect(page.getByRole('listbox')).toBeHidden();
+  }
   const file = await kept(page, () => panel.getByRole('button', { name: `Save ${kind}` }).click());
   await expect(panel.getByText(`Saved ${file.name}`)).toBeVisible();
   return file;

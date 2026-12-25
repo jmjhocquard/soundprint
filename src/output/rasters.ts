@@ -9,6 +9,8 @@ export interface Raster {
   width: number;
   height: number;
   data: Uint8ClampedArray;
+  /** The same picture as a file that can go into an SVG or a PDF as it is. */
+  jpeg?: Uint8Array<ArrayBuffer>;
 }
 
 /** The pixels of a picture, or undefined while they are not there. */

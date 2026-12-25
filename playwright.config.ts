@@ -41,6 +41,7 @@ export default defineConfig({
         'studio-shell.spec.ts',
         'studio-own-presets.spec.ts',
         'studio-motion.spec.ts',
+        'studio-export.spec.ts',
       ],
     },
   ],

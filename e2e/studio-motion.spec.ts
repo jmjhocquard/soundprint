@@ -80,8 +80,10 @@ function inFolder<T>(files: readonly Saved[], work: (paths: string[], folder: st
 }
 
 test('moves with its sound, and stands still at a moment that is kept', async ({ studio }) => {
-  const whole = await look(studio);
+  // On a phone the sheet makes room for the panel, so it is looked at beside each of them.
   await openPanel(studio, 'Sound');
+  await settled(studio);
+  const whole = await look(studio);
   await play(studio).click();
   await expect(pause(studio)).toBeVisible();
   const seen = new Set<string>();
@@ -91,17 +93,19 @@ test('moves with its sound, and stands still at a moment that is kept', async ({
   await expect.poll(() => look(studio)).toBe(whole);
 
   await openPanel(studio, 'Settings');
+  await settled(studio);
+  const finished = await look(studio);
   await studio.getByRole('button', { name: 'Keep this moment' }).click();
   await settled(studio);
   const still = await look(studio);
-  expect(still).not.toBe(whole);
+  expect(still).not.toBe(finished);
   const doc = await documentOf(studio);
   expect(doc.motion?.still).toBeGreaterThan(0);
   const one = await exportAs(studio, 'PDF');
   await closeExport(studio);
   await studio.getByRole('button', { name: 'Show the whole drawing' }).click();
   await settled(studio);
-  expect(await look(studio)).toBe(whole);
+  expect(await look(studio)).toBe(finished);
   const all = await exportAs(studio, 'PDF');
   expect(one.bytes.equals(all.bytes)).toBe(false);
 });

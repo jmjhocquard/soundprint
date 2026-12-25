@@ -1,3 +1,4 @@
+import { isPlainJpeg } from '../output/jpeg.ts';
 import type { Raster } from '../output/rasters.ts';
 
 /** Said to a person as it stands. */
@@ -91,11 +92,19 @@ export async function readPicture(file: Blob): Promise<Raster> {
 async function decode(file: Blob, own: boolean): Promise<Kept> {
   const { raster, canvas, scale } = await pixelsOf(file, LONGEST);
   // One that was saved before is not compressed a second time.
-  if (own && scale === 1) return { raster, file };
+  if (own && scale === 1) return withFile(raster, file);
   const type = isSolid(raster) ? 'image/jpeg' : 'image/png';
   const saved = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.94));
   if (!saved) throw new PictureError('This browser has no room for the picture.');
-  return { raster, file: saved };
+  return withFile(raster, saved);
+}
+
+/** Lets an SVG or a PDF take the file as it is, where any program shows it as this one does. */
+async function withFile(raster: Raster, file: Blob): Promise<Kept> {
+  if (file.type !== 'image/jpeg') return { raster, file };
+  const jpeg = new Uint8Array(await file.arrayBuffer());
+  const { width, height } = raster;
+  return { raster: isPlainJpeg(jpeg, width, height) ? { ...raster, jpeg } : raster, file };
 }
 
 function isSolid({ data }: Raster): boolean {

@@ -15,6 +15,7 @@ import type {
   TextureNode,
 } from '../scene/types.ts';
 import type { Outline } from '../text/path.ts';
+import { pauses, type Waiting } from './pause.ts';
 import { type Pictures, printed, type Raster, tileFor, tileRaster } from './rasters.ts';
 import {
   type Bounds,
@@ -40,7 +41,7 @@ const KAPPA = 0.5522847498;
 /** Pixels of a texture to a millimetre. */
 const TEXTURE_DENSITY = 12;
 
-export interface PdfOptions {
+export interface PdfOptions extends Pick<Waiting, 'signal'> {
   ground: boolean;
   bleed: boolean;
   /** Crop marks around the trimmed sheet, outside the bleed. */
@@ -66,7 +67,7 @@ export async function toPdf(scene: Scene, options: PdfOptions): Promise<Blob> {
   const base: Matrix = [POINT, 0, 0, -POINT, around * POINT, media[1] - around * POINT];
 
   const file = new PdfFile();
-  const page = new Content(file, scene, base, options.pictures);
+  const page = new Content(file, scene, base, options.pictures, pauses(options.signal));
   const { out } = page;
   if (options.marks) out.push('q', page.clip(sheetBounds(scene, options.bleed)));
   if (options.ground && scene.ground) {
@@ -109,9 +110,12 @@ class PdfFile {
     this.#objects[number - 1] = [text];
   }
   async stream(entries: string, data: string | Uint8Array): Promise<number> {
-    const packed = await deflate(data);
-    const head = `<< ${entries}${entries && ' '}/Length ${packed.length} /Filter /FlateDecode >>`;
-    return this.add(`${head}\nstream\n`, packed, '\nendstream');
+    return this.packed(entries, 'FlateDecode', await deflate(data));
+  }
+  /** Something that is packed already. */
+  packed(entries: string, filter: 'FlateDecode' | 'DCTDecode', data: Uint8Array): number {
+    const head = `<< ${entries}${entries && ' '}/Length ${data.length} /Filter /${filter} >>`;
+    return this.add(`${head}\nstream\n`, data, '\nendstream');
   }
   done(root: number, info: number): Blob {
     const encoder = new TextEncoder();
@@ -157,6 +161,7 @@ class Content {
   readonly #scene: Scene;
   readonly #base: Matrix;
   readonly #pictures: Pictures;
+  readonly #breathe: () => Promise<void>;
   readonly #names = new Map<string, { kind: (typeof RESOURCES)[number]; name: string }>();
   readonly #images: WeakMap<Raster, Promise<number>>;
 
@@ -165,16 +170,19 @@ class Content {
     scene: Scene,
     base: Matrix,
     pictures: Pictures,
+    breathe: () => Promise<void>,
     images = new WeakMap<Raster, Promise<number>>(),
   ) {
     this.#file = file;
     this.#scene = scene;
     this.#base = base;
     this.#pictures = pictures;
+    this.#breathe = breathe;
     this.#images = images;
   }
 
-  #inner = () => new Content(this.#file, this.#scene, this.#base, this.#pictures, this.#images);
+  #inner = () =>
+    new Content(this.#file, this.#scene, this.#base, this.#pictures, this.#breathe, this.#images);
 
   /** Names something for use in this content. The same thing keeps its name. */
   #use(kind: (typeof RESOURCES)[number], value: string): string {
@@ -244,7 +252,10 @@ class Content {
   }
 
   async nodes(nodes: readonly SceneNode[]): Promise<void> {
-    for (const node of nodes) await this.#node(node);
+    for (const node of nodes) {
+      await this.#breathe();
+      await this.#node(node);
+    }
   }
 
   async #node(node: SceneNode): Promise<void> {
@@ -513,7 +524,10 @@ function shading(
   return `<< /Type /Pattern /PatternType 2 /Matrix [${matrixText(matrix)}] /Shading << /ShadingType ${kind} /ColorSpace /${space} /Coords [${coords}] /Extend [true true] /Function ${ramp} >> >>`;
 }
 
-async function imageObject(file: PdfFile, { width, height, data }: Raster): Promise<number> {
+async function imageObject(file: PdfFile, { width, height, data, jpeg }: Raster): Promise<number> {
+  const head = `/Type /XObject /Subtype /Image /Width ${width} /Height ${height} /BitsPerComponent 8`;
+  // A photograph kept as a JPEG goes in as it is. Unpacked it would be ten times as large.
+  if (jpeg) return file.packed(`${head} /ColorSpace /DeviceRGB`, 'DCTDecode', jpeg);
   const count = width * height;
   const colours = new Uint8Array(count * 3);
   const alpha = new Uint8Array(count);
@@ -525,7 +539,6 @@ async function imageObject(file: PdfFile, { width, height, data }: Raster): Prom
     alpha[i] = data[i * 4 + 3] as number;
     if (alpha[i] !== 255) opaque = false;
   }
-  const head = `/Type /XObject /Subtype /Image /Width ${width} /Height ${height} /BitsPerComponent 8`;
   const mask = opaque ? 0 : await file.stream(`${head} /ColorSpace /DeviceGray`, alpha);
   return file.stream(`${head} /ColorSpace /DeviceRGB${mask ? ` /SMask ${mask} 0 R` : ''}`, colours);
 }

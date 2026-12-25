@@ -1653,6 +1653,46 @@
   }
 }
 
+/* What a file is made for, and how */
+.export-choices {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.export-choices:disabled {
+  opacity: 0.55;
+}
+.export-choices p {
+  margin: 0;
+}
+.export-choices .text-field {
+  grid-template-columns: 72px minmax(0, 1fr);
+}
+.export-choices .text-field input::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+.export-own {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+}
+.export-facts {
+  font-variant-numeric: tabular-nums;
+}
+.export-facts span {
+  display: block;
+  color: var(--soft);
+  text-wrap: pretty;
+}
+.export-foot .export-save:not(.button-solid) {
+  background: var(--well);
+}
+
 /* Saving the sheet in motion */
 .film {
   display: flex;

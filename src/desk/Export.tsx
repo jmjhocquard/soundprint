@@ -1,14 +1,35 @@
 import { Popover } from '@base-ui/react/popover';
 import { ExportIcon } from '@phosphor-icons/react/dist/csr/Export';
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { inUnit } from '../doc/formats.ts';
 import type { View } from '../editor/editor.ts';
+import { canPack } from '../output/photo.ts';
+import { pngSize } from '../output/png.ts';
 import { download } from '../render/download.ts';
-import { Button, Choice, Toggle } from '../studio/controls.tsx';
-import { exportFailure, type FileKind, pngChoices, stemOf, toFile } from './files.ts';
+import { Button, Choice, Fader, TextField, Toggle } from '../studio/controls.tsx';
+import { sizeOf } from './Documents.tsx';
+import {
+  aboutFile,
+  contentsOf,
+  type ExportChoice,
+  FIRST_CHOICE,
+  fileStem,
+  longestOf,
+  OWN_SIZE,
+  PURPOSES,
+  serves,
+} from './exporting.ts';
+import { Num, Pick } from './fields.tsx';
+import {
+  exportFailure,
+  FILE_KINDS,
+  type FileKind,
+  isPixels,
+  pngChoices,
+  stemOf,
+  toFile,
+} from './files.ts';
 import { NotReadyError, type Session } from './session.ts';
-
-type Kind = 'pdf' | 'svg' | `png-${number}`;
 
 interface ExportProps {
   session: Session;
@@ -19,71 +40,112 @@ interface ExportProps {
   onFilm(): void;
 }
 
-export function Export({ session, view, open, onOpen, onFilm }: ExportProps) {
-  const { page } = view.doc;
-  const { scene } = view.shown;
-  // By its place in the list, so that it still means the same on another page size.
-  const [kind, setKind] = useState<Kind>('png-1');
-  const [bare, setBare] = useState(false);
-  const [bleed, setBleed] = useState(true);
-  const [marks, setMarks] = useState(true);
-  const [state, setState] = useState<{ tone: 'busy' | 'done' | 'failed'; text: string } | null>(
-    null,
-  );
-  const [busy, setBusy] = useState(false);
-  const running = useRef(false);
+type Said = { tone: 'busy' | 'done' | 'failed'; text: string };
 
-  const withBleed = bleed && page.bleed > 0;
-  const sizes = pngChoices(scene, page.unit, withBleed);
-  const type = kind.slice(0, 3) as FileKind;
-  const png = Math.min(sizes.length - 1, Number(kind.slice(4)));
-  const around = withBleed ? page.bleed * 2 : 0;
+export function Export({ session, view, open, onOpen, onFilm }: ExportProps) {
+  const { doc, shown } = view;
+  const { page } = doc;
+  const { scene } = shown;
+  const [choice, setChoice] = useState<ExportChoice>(FIRST_CHOICE);
+  const [aim, setAim] = useState<string | null>(null);
+  /** A name of one's own lasts until the sheet is called something else. */
+  const [named, setNamed] = useState({ stem: '', text: '' });
+  const [webp, setWebp] = useState(false);
+  const [said, setSaid] = useState<Said | null>(null);
+  const running = useRef<AbortController | null>(null);
+  useEffect(() => () => running.current?.abort(), []);
+  useEffect(() => {
+    void canPack('webp').then(setWebp);
+  }, []);
+
+  const change = (part: Partial<ExportChoice>) => {
+    setChoice((now) => ({ ...now, ...part }));
+    if (said?.tone !== 'busy') setSaid(null);
+  };
+  const busy = said?.tone === 'busy';
+  const { kind, size } = choice;
+  const { name: type, ending, use } = FILE_KINDS[kind];
+  const pixels = isPixels(kind);
+  const purpose =
+    PURPOSES.find((one) => one.id === aim && serves(choice, one)) ??
+    PURPOSES.find((one) => serves(choice, one));
+
+  const bleed = choice.bleed && page.bleed > 0;
+  const sizes = pngChoices(scene, page.unit, bleed);
+  const longest = longestOf(choice, sizes);
+  const { width, height, scale } = pngSize(scene, { longest, bleed });
+  const own = typeof size === 'object';
+  const around = bleed ? page.bleed * 2 : 0;
   const side = (length: number) => inUnit(length + around, page.unit);
-  const size = `${side(page.width)} × ${side(page.height)} ${page.unit}`;
-  const options: { id: Kind; name: string; use: string; size: string }[] = [
-    { id: 'pdf', name: 'PDF', use: 'For the printer. Vector.', size },
-    { id: 'svg', name: 'SVG', use: 'For editing. One group per ink.', size },
-    ...sizes.map(({ width, height, use }, i) => ({
-      ...{ id: `png-${i}` as Kind, name: 'PNG', use },
-      size: `${width} × ${height} px`,
-    })),
-  ];
+  const measures = `${side(page.width)} × ${side(page.height)} ${page.unit}`;
+  const dpi = Math.round(scale * 25.4);
+  const facts = pixels
+    ? `${width} × ${height} px${page.unit === 'px' ? '' : `, ${measures} at ${dpi} dpi`}`
+    : measures;
+
+  const stem = stemOf(doc);
+  const text = named.stem === stem ? named.text : '';
+  const fileName = `${fileStem(text) || stem}.${ending}`;
+  // Only looked for while it can be read.
+  const about = useMemo(
+    () => (open ? aboutFile(kind, contentsOf(scene, session.pictures.get), page.unit) : ''),
+    [open, kind, scene, session, page.unit],
+  );
+
+  const setLongest = (value: number) =>
+    change({ size: { longest: longestOf({ size: { longest: value } }, sizes) } });
 
   const save = async () => {
     if (running.current) return;
-    running.current = true;
-    setBusy(true);
-    setState({ tone: 'busy', text: 'Waiting for fonts and artwork' });
+    const work = new AbortController();
+    running.current = work;
+    const { signal } = work;
+    setSaid({ tone: 'busy', text: 'Waiting for fonts and artwork' });
     try {
-      const { doc, shown } = await session.complete();
-      const name = `${stemOf(doc)}.${type}`;
-      setState({ tone: 'busy', text: `Making ${name}` });
-      // Lets the message paint before a large drawing blocks the page.
+      const { doc, shown } = await session.complete(signal);
+      setSaid({ tone: 'busy', text: `Making ${fileName}` });
+      // Lets the message paint before a large drawing begins.
       await new Promise((resolve) => setTimeout(resolve, 30));
-      const chosen = pngChoices(shown.scene, doc.page.unit, withBleed);
-      const longest = chosen[Math.min(chosen.length - 1, png)]?.longest ?? 2000;
-      const blob = await toFile(
+      let tenths = 0;
+      const file = await toFile(
         shown.scene,
         doc.page.unit,
-        { kind: type, longest, bare, bleed: withBleed, marks: marks && page.bleed > 0 },
+        {
+          ...choice,
+          longest: longestOf(choice, pngChoices(shown.scene, doc.page.unit, bleed)),
+          ...{ bleed, marks: choice.marks && page.bleed > 0 },
+        },
         session.pictures.get,
+        {
+          signal,
+          onStep: (share) => {
+            // Reading out every step would help nobody.
+            if (Math.floor(share * 10) <= tenths) return;
+            tenths = Math.floor(share * 10);
+            setSaid({ tone: 'busy', text: `Making ${fileName}, ${tenths * 10}%` });
+          },
+        },
       );
-      download(blob, name);
-      setState({ tone: 'done', text: `Saved ${name}, ${formatBytes(blob.size)}.` });
+      signal.throwIfAborted();
+      download(file, fileName);
+      setSaid({ tone: 'done', text: `Saved ${fileName}, ${sizeOf(file.size)}.` });
     } catch (error) {
-      const text = error instanceof NotReadyError ? error.message : exportFailure(error);
-      setState({ tone: 'failed', text });
+      if (signal.aborted) setSaid({ tone: 'done', text: 'Stopped. Nothing was saved.' });
+      else {
+        const why = error instanceof NotReadyError ? error.message : exportFailure(error);
+        setSaid({ tone: 'failed', text: why });
+      }
     } finally {
-      running.current = false;
-      setBusy(false);
+      running.current = null;
     }
   };
 
+  const kinds = (Object.keys(FILE_KINDS) as FileKind[]).filter((id) => id !== 'webp' || webp);
   return (
     <Popover.Root
       open={open}
       onOpenChange={(next) => {
-        if (next && !busy) setState(null);
+        if (next && !busy) setSaid(null);
         onOpen(next);
       }}
     >
@@ -95,58 +157,143 @@ export function Export({ session, view, open, onOpen, onFilm }: ExportProps) {
         <Popover.Positioner className="popup-positioner" sideOffset={8} align="end">
           <Popover.Popup className="popup export">
             <Popover.Title className="popup-title">Export</Popover.Title>
-            <Choice<Kind>
-              label="File"
-              className="files"
-              value={type === 'png' ? `png-${png}` : kind}
-              options={options.map(({ id, name, use, size: measures }) => ({
-                id,
-                name: `${name}, ${measures}. ${use}`,
-                face: (
-                  <>
-                    <strong>{name}</strong>
-                    <span>{use}</span>
-                    <span className="files-size">{measures}</span>
-                  </>
-                ),
-              }))}
-              onChange={(next) => {
-                setKind(next);
-                if (!busy) setState(null);
-              }}
-            />
-            <Toggle
-              label="Leave out the paper"
-              hint="The sheet colour is left transparent."
-              checked={bare}
-              onChange={setBare}
-            />
-            {page.bleed > 0 && (
-              <Toggle
-                label="With bleed"
-                hint="Keeps the picture outside the trimmed edge."
-                checked={bleed}
-                onChange={setBleed}
+            <fieldset className="export-choices" disabled={busy}>
+              <Pick<string>
+                label="Made for"
+                value={purpose?.id ?? null}
+                other="My own settings"
+                groups={[{ options: PURPOSES }]}
+                onChange={(id) => {
+                  setAim(id);
+                  change(PURPOSES.find((one) => one.id === id)?.choice ?? {});
+                }}
               />
-            )}
-            {page.bleed > 0 && type === 'pdf' && (
-              <Toggle
-                label="Crop marks"
-                hint="Lines that show the printer where to cut."
-                checked={marks}
-                onChange={setMarks}
+              <Choice<FileKind>
+                label="File"
+                value={kind}
+                options={kinds.map((id) => ({ id, name: FILE_KINDS[id].name }))}
+                onChange={(id) => change({ kind: id })}
               />
-            )}
+              <p className="quiet">{purpose?.hint ?? use}</p>
+              {pixels && (
+                <Pick<string>
+                  label="Size"
+                  value={own ? 'own' : String(Math.min(sizes.length - 1, size))}
+                  groups={[
+                    {
+                      options: [
+                        ...sizes.map((one, i) => ({
+                          id: String(i),
+                          name: `${one.width} × ${one.height}`,
+                          note: one.use,
+                        })),
+                        { id: 'own', name: 'A size of my own' },
+                      ],
+                    },
+                  ]}
+                  onChange={(id) => change({ size: id === 'own' ? { longest } : Number(id) })}
+                />
+              )}
+              {pixels && own && (
+                <div className="export-own">
+                  {(
+                    [
+                      ['Width', width],
+                      ['Height', height],
+                    ] as const
+                  ).map(([label, value]) => (
+                    <Num
+                      key={label}
+                      label={label}
+                      hint="The other side follows, so the sheet keeps its shape."
+                      value={value}
+                      unit="px"
+                      digits={0}
+                      min={1}
+                      max={OWN_SIZE.most}
+                      onCommit={(next) => setLongest((next * longest) / value)}
+                    />
+                  ))}
+                  {page.unit !== 'px' && (
+                    <Num
+                      label="To the inch"
+                      hint="Pixels to the inch when the sheet is printed at its own size."
+                      value={dpi}
+                      unit="dpi"
+                      digits={0}
+                      min={1}
+                      onCommit={(next) => setLongest((next * longest) / (scale * 25.4))}
+                    />
+                  )}
+                </div>
+              )}
+              {(kind === 'jpeg' || kind === 'webp') && (
+                <Fader
+                  label="Quality"
+                  hint="Lower makes a smaller file. The edges of strong colours suffer first."
+                  value={choice.quality}
+                  {...{ rest: FIRST_CHOICE.quality, min: 40, max: 100, step: 1, unit: '%' }}
+                  onChange={(quality) => change({ quality })}
+                />
+              )}
+              {kind !== 'jpeg' && (
+                <Toggle
+                  label="Leave out the paper"
+                  hint="The sheet colour is left transparent."
+                  checked={choice.bare}
+                  onChange={(bare) => change({ bare })}
+                />
+              )}
+              {page.bleed > 0 && (
+                <Toggle
+                  label="With bleed"
+                  hint="Keeps the picture outside the trimmed edge."
+                  checked={choice.bleed}
+                  onChange={(bleed) => change({ bleed })}
+                />
+              )}
+              {page.bleed > 0 && kind === 'pdf' && (
+                <Toggle
+                  label="Crop marks"
+                  hint="Lines that show the printer where to cut."
+                  checked={choice.marks}
+                  onChange={(marks) => change({ marks })}
+                />
+              )}
+              {page.bleed === 0 && purpose?.id === 'shop' && (
+                <p className="quiet">
+                  This sheet has no bleed. Most printers ask for 3 mm. Set it with the size of the
+                  sheet.
+                </p>
+              )}
+              <TextField
+                label="Name"
+                hint="Of the file. The ending is added."
+                value={text}
+                maxLength={120}
+                placeholder={stem}
+                onChange={(next) => {
+                  setNamed({ stem, text: next });
+                  if (!busy) setSaid(null);
+                }}
+              />
+              <p className="export-facts">
+                {facts}
+                {about && <span>{about}</span>}
+              </p>
+            </fieldset>
             <div className="export-foot">
-              <Button
-                solid
-                className="export-save"
-                label={`Save ${type.toUpperCase()}`}
-                disabled={busy}
-                onClick={save}
-              />
-              <p className="export-status" role="status" data-tone={state?.tone}>
-                {state?.text}
+              {busy ? (
+                <Button
+                  className="export-save"
+                  label="Stop"
+                  onClick={() => running.current?.abort()}
+                />
+              ) : (
+                <Button solid className="export-save" label={`Save ${type}`} onClick={save} />
+              )}
+              <p className="export-status" role="status" data-tone={said?.tone}>
+                {said?.text}
               </p>
               <Button
                 label="Save in motion"
@@ -160,10 +307,4 @@ export function Export({ session, view, open, onOpen, onFilm }: ExportProps) {
       </Popover.Portal>
     </Popover.Root>
   );
-}
-
-function formatBytes(bytes: number): string {
-  return bytes < 1024 * 1024
-    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
