@@ -208,21 +208,25 @@ export class Desk {
   }
 
   /**
-   * The title on a ring, its letters standing outside it. It is as large as
-   * `most`, or smaller where it would run into itself.
+   * The title on a ring, its letters standing outside it and inside `outer`. It is
+   * as large as `most`, or smaller where it would run into itself. Returns the
+   * radius of the ring.
    */
-  ring(x: number, y: number, radius: number, most: number): void {
+  ring(x: number, y: number, outer: number, most: number): number {
     const object = this.#title;
-    if (!object) return;
+    if (!object) return outer;
     const text = this.#set(object, {
       style: { size: most },
       sizing: { mode: 'natural' },
       width: 0,
       height: 0,
     });
-    if (text.lines.length === 0) return;
-    const round = 2 * Math.PI * radius * 0.86;
-    const size = most * Math.min(1, round / text.width) * this.#share;
+    if (text.lines.length === 0) return outer;
+    // Letters of a size s stand on a ring of radius outer - s, and have to fit around it.
+    const round = 2 * Math.PI * 0.86;
+    const ems = text.width / most;
+    const size = Math.min(most, (round * outer) / (ems + round)) * this.#share;
+    const radius = outer - size;
     const side = radius * 2;
     this.patches.set(object.id, {
       place: boxAt({ x: x - radius, y: y - radius, width: side, height: side }),
@@ -230,6 +234,7 @@ export class Desk {
       curve: { kind: 'circle', at: 0, inside: false },
       style: { size, align: 'centre' },
     });
+    return radius;
   }
 
   natural(object: TextObject): TextBlock {
@@ -337,8 +342,12 @@ export class Desk {
         row.used += gap + wide;
       } else rows.push({ items: [{ item, wide }], used: wide });
     }
-    // Two lines hold names and the first figures. More would be a paragraph.
-    return rows.slice(0, 2);
+    // Two lines hold names and the first figures. More would be a paragraph, and
+    // a figure alone on the second looks forgotten.
+    const second = rows[1]?.items ?? [];
+    const [only] = second;
+    const alone = second.length === 1 && only && this.facts.includes(only.item);
+    return rows.slice(0, alone ? 1 : 2);
   }
 
   /** The height of a stack, from the top of its first capitals to its last baseline. */
@@ -405,13 +414,14 @@ export class Desk {
 
   /** A solid area that runs off the sheet wherever it reaches an edge. */
   solid(box: Box): void {
-    const { x, y, width, height } = this.#bled(box);
-    this.panel({ x, y, width, height }, 0);
+    this.panel(this.#bled(box), 0);
   }
 
   /** A solid area behind words, and a rim of bare paper around it. */
   panel(box: Box, rim: number): void {
     for (const { id, role } of this.#panels) {
+      // Without a rim it would only show as a hair of paper around the solid.
+      if (role === 'frame' && rim === 0) continue;
       const out = role === 'frame' ? rim : 0;
       this.patches.set(id, {
         place: boxAt({

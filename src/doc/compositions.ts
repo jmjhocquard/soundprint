@@ -51,7 +51,7 @@ export const MODERN: readonly LayoutSpec[] = [
     id: 'band',
     name: 'Band',
     hint: 'A solid band across art that covers the sheet.',
-    needs: ['frame', 'panel'],
+    needs: ['panel'],
     arrange(desk) {
       const { width, height, margin, wide, short, size, cap } = desk;
       desk.art({ x: 0, y: 0, width, height });
@@ -105,7 +105,7 @@ export const MODERN: readonly LayoutSpec[] = [
     id: 'split',
     name: 'Split',
     hint: 'Half art, half solid ink with the words in it.',
-    needs: ['frame', 'panel'],
+    needs: ['panel'],
     arrange(desk) {
       const { width, height, margin, wide, cap } = desk;
       const x = wide ? width / 2 : 0;
@@ -302,14 +302,12 @@ export const MODERN: readonly LayoutSpec[] = [
       const lines = wide ? 0 : desk.clusterLines(width - margin * 2);
       const foot = lines ? cap + (lines - 1) * step + margin * 0.7 : 0;
       const side = Math.min(width, height - foot) - margin * 2;
-      const letters = short * 0.085;
-      const radius = side / 2 - letters;
       const x = wide ? width - margin - side / 2 : width / 2;
       const y = (height - foot) / 2;
+      const radius = desk.ring(x, y, side / 2, short * 0.12);
       // Its corners stay inside the ring.
       const art = radius * 2 * 0.67;
       desk.art({ x: x - art / 2, y: y - art / 2, width: art, height: art });
-      desk.ring(x, y, radius, letters);
       if (wide) {
         const room = width - side - margin * 3;
         const items = desk.within(desk.captions, room, height * 0.6);
@@ -363,7 +361,7 @@ export const MODERN: readonly LayoutSpec[] = [
     id: 'obi',
     name: 'Obi',
     hint: 'A solid paper strip down one side, as around a Japanese pressing.',
-    needs: ['frame', 'panel'],
+    needs: ['panel'],
     arrange(desk) {
       const { width, height, margin, wide, cap, step } = desk;
       const strip = width * (wide ? 0.17 : 0.24);

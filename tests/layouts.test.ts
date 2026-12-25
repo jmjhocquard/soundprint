@@ -67,6 +67,8 @@ describe('the layouts', () => {
     const next = laid(doc, 'plate');
     expect(see(next).objects.get('panel')?.hidden).toBe(true);
     expect(laid(next, 'obi').objects).toHaveLength(doc.objects.length);
+    // Only the label has a rim of paper around it.
+    expect(laid(next, 'label').objects).toHaveLength(doc.objects.length + 1);
     expect(readDoc(JSON.parse(JSON.stringify(doc)))).toEqual({ ok: true, doc, notes: [] });
   });
 

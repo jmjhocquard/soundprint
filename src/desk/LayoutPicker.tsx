@@ -4,7 +4,7 @@ import { useId, useMemo, useState } from 'react';
 import { LAYOUT_GROUPS, LAYOUTS, layoutOf } from '../doc/layouts.ts';
 import type { Doc } from '../doc/types.ts';
 import type { Editor } from '../editor/editor.ts';
-import { layAll, setLayout } from '../editor/page.ts';
+import { layAll, setLayout, withParts } from '../editor/page.ts';
 import { Button, Choice, useHint } from '../studio/controls.tsx';
 import { SheetSample } from './SheetSample.tsx';
 import type { Session } from './session.ts';
@@ -102,7 +102,7 @@ function Sample({ session, doc, layout }: { session: Session; doc: Doc; layout: 
   const sample = useMemo(() => {
     // Shown with everything in it, which is what the layout looks like by itself.
     const choice = { title: 1, caption: 0.0165, ...doc.layout, id: layout };
-    return layAll({ ...doc, layout: choice });
+    return layAll({ ...withParts(doc, layout), layout: choice });
   }, [doc, layout]);
   return (
     <span className="layouts-frame">
