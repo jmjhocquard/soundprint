@@ -5,7 +5,7 @@ import { StampIcon } from '@phosphor-icons/react/dist/csr/Stamp';
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import { type Range, SHORTEST_PASSAGE } from '../art/passage.ts';
 import { COLUMNS, type SoundMap } from '../audio/soundmap.ts';
-import { formatDuration } from '../sheet/figures.ts';
+import { formatDuration } from '../doc/figures.ts';
 import { Button, useHint } from './controls.tsx';
 import type { Source } from './sources.ts';
 import { useMedia } from './useMedia.ts';

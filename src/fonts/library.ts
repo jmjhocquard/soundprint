@@ -81,6 +81,11 @@ export class FontLibrary {
     return this.#entries.get(nearestFace(family, style))?.state ?? 'idle';
   }
 
+  /** Neither the font nor the one that stands in for it could be had. */
+  lost(style: Wanted): boolean {
+    return this.#entries.get(this.#faceOf(style))?.state === 'failed';
+  }
+
   /** Takes in a family, or another face of one, whose font is open already. */
   add(family: FontFamily, face: FontFace, font: OpenFont): void {
     this.#families.set(family.id, family);

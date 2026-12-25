@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ALL_FAMILIES } from '../src/art/families.ts';
-import { SHORTCUTS } from '../src/desk/shortcuts.ts';
 import { LAYOUTS } from '../src/doc/layouts.ts';
 import { NAMED_PALETTES } from '../src/doc/palettes.ts';
 import { PRESET_GROUPS, PRESETS } from '../src/editor/presets.ts';
+import { SHORTCUTS } from '../src/studio/shortcuts.ts';
 
 const guide = readFileSync(new URL('../docs/guide.md', import.meta.url), 'utf8');
 

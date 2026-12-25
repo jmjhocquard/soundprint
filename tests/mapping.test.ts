@@ -7,7 +7,7 @@ import { follow, type Mapping, newMapping } from '../src/art/mapping.ts';
 import { MARK_TARGETS } from '../src/art/marks.ts';
 import { Passage } from '../src/art/passage.ts';
 import { isLive } from '../src/art/types.ts';
-import { PRESETS } from '../src/sheet/presets.ts';
+import { PRESETS } from '../src/v1/presets.ts';
 import { DEMO_IDS, demoMap, silentMap } from './support/sounds.ts';
 
 const whole = { from: 0, to: 1 };

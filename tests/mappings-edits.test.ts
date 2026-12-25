@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { ALL_FAMILIES, type FamilyId } from '../src/art/families.ts';
 import { generate } from '../src/art/generate.ts';
 import { newMapping } from '../src/art/mapping.ts';
-import { openingDoc } from '../src/desk/start.ts';
 import { readDoc } from '../src/doc/read.ts';
 import type { ArtObject } from '../src/doc/types.ts';
 import { setFamily, setForm } from '../src/editor/artwork.ts';
 import { middleOf, newArt } from '../src/editor/make.ts';
 import * as steer from '../src/editor/mappings.ts';
 import { insert } from '../src/editor/tree.ts';
+import { openingDoc } from '../src/studio/start.ts';
 import { demoMap } from './support/sounds.ts';
 
 const FORMS = ALL_FAMILIES.flatMap(({ id, forms }) =>

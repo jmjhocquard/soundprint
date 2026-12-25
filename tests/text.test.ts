@@ -2,15 +2,17 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { fromClassic } from '../src/doc/classic.ts';
 import type { Sizing, TextStyle } from '../src/doc/types.ts';
 import { unpackFont } from '../src/fonts/container.ts';
-import { FACES, type Face } from '../src/sheet/model.ts';
-import { VOICES } from '../src/sheet/options.ts';
-import { fitTitle } from '../src/sheet/title.ts';
-import { openingSettings } from '../src/studio/settings.ts';
+import { textOutline } from '../src/scene/outline.ts';
 import { FontError, OpenFont } from '../src/text/engine.ts';
 import { layOutText, type TextBlock, type Typefaces } from '../src/text/layout.ts';
+import { pointsOf } from '../src/text/path.ts';
 import { joined, pieces } from '../src/text/shape.ts';
+import { VOICES } from '../src/v1/options.ts';
+import { openingSettings } from '../src/v1/settings.ts';
 import { loadTestType } from './support/fonts.ts';
 import { classicTypefaces, libraryTypefaces } from './support/typefaces.ts';
+import { FACES, type Face } from './support/v1/model.ts';
+import { fitTitle } from './support/v1/title.ts';
 
 let faces: Typefaces;
 beforeAll(async () => {
@@ -93,6 +95,54 @@ describe('titles', () => {
         }
       }
     }
+  });
+});
+
+describe('type that is as large as its box allows', () => {
+  /** How far the ink of one line reaches. */
+  const inkOf = (block: TextBlock, line: number) => {
+    const outline = textOutline({ ...block, lines: block.lines.slice(line, line + 1) });
+    let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let at = 0; at < outline.length; ) {
+      const points = pointsOf(outline[at++] as number);
+      for (let i = 0; i < points; i++) {
+        const [x, y] = [outline[at++] as number, outline[at++] as number];
+        [left, right] = [Math.min(left, x), Math.max(right, x)];
+        [top, bottom] = [Math.min(top, y), Math.max(bottom, y)];
+      }
+    }
+    return { left, top, right, bottom };
+  };
+
+  it.each([
+    'A',
+    'Ballast',
+    'ÉÅŶ gjpqy',
+    'The long slow train that never quite arrives at the station',
+    'Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbau',
+  ])('keeps all the ink of "%s" inside, and no line touches the next', (title) => {
+    for (const [face, font] of Object.entries(NAMES) as [Face, string][]) {
+      const { tracking, leading } = FACES[face];
+      const block = set(title, { mode: 'fit', lines: 3 }, { font, tracking, leading }, 100, 30);
+      expect(block.lines.length, face).toBeGreaterThan(0);
+      let above = 0;
+      block.lines.forEach((_, i) => {
+        const { left, top, right, bottom } = inkOf(block, i);
+        expect(left, face).toBeCloseTo(0, 1);
+        expect(right, face).toBeLessThanOrEqual(101);
+        expect(top, face).toBeGreaterThanOrEqual(above - 0.01);
+        above = bottom;
+      });
+      expect(above, face).toBeLessThanOrEqual(30.01);
+    }
+  });
+
+  it('breaks lines only where that prints larger', () => {
+    const [one = 0, two = 0, three = 0] = [1, 2, 3].map(
+      (lines) => set('one two three four five six seven', { mode: 'fit', lines }, {}, 100, 30).size,
+    );
+    expect(two).toBeGreaterThan(one);
+    expect(three).toBeGreaterThanOrEqual(two);
   });
 });
 

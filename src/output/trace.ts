@@ -1,9 +1,9 @@
 import type { Layer } from '../art/geometry.ts';
-import { byWidth, type Pen } from '../render/pen.ts';
 import { at, type Matrix } from '../scene/matrix.ts';
 import { eachPoint } from '../scene/outline.ts';
 import type { BranchNode, Fill, PathNode, Scene, SceneNode } from '../scene/types.ts';
 import type { Outline } from '../text/path.ts';
+import { byWidth, type Pen } from './pen.ts';
 
 /** What canvas, SVG and PDF have to agree on. */
 

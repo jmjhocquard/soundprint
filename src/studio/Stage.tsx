@@ -1,81 +1,362 @@
-import { useLayoutEffect, useRef } from 'react';
-import { drawSheet } from '../render/canvas.ts';
-import { FollowPrint } from '../render/follow.ts';
-import type { Sheet } from '../sheet/model.ts';
-import type { Player } from './usePlayer.ts';
+import {
+  type PointerEvent as ReactPointerEvent,
+  type Ref,
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { seen } from '../editor/actions.ts';
+import type { Editor, View } from '../editor/editor.ts';
+import { boundsOfAll, type Edges } from '../editor/geometry.ts';
+import type { SnapTo } from '../editor/snap.ts';
+import { drawScene } from '../output/canvas.ts';
+import type { Pictures } from '../output/rasters.ts';
+import type { Scene } from '../scene/types.ts';
+import { ACTUAL_SIZE, type Camera, fitted, held, nextStop, panned, zoomed } from './camera.ts';
+import {
+  type Drawable,
+  Hand,
+  type Marks,
+  NO_MARKS,
+  type Point,
+  type Tool,
+  type Touch,
+} from './hand.ts';
+import { Overlay } from './Overlay.tsx';
+import { Rulers } from './Rulers.tsx';
+import { RULER } from './ruler.ts';
 import { useSize } from './useSize.ts';
+import { Words } from './Words.tsx';
 
-/** Following keeps a plate per ink, so it works at a bounded size. */
-const FOLLOW_LONGEST = 1800;
-
-interface StageProps {
-  sheet: Sheet | null;
-  /** Width over height, known before the first sheet is drawn. */
-  ratio: number;
-  paper: string;
-  player: Player;
-  range: { from: number; to: number };
-  seconds: number;
-  /** Prints the sheet in time with the sound while it plays. */
-  follow: boolean;
-  rows: number;
+export interface StageHandle {
+  fit(): void;
+  zoomBy(way: 1 | -1): void;
+  zoomTo(share: number): void;
+  /** Shows a part of the page as large as it fits. */
+  look(box: Edges): void;
+  /** Calls off what the pointer is doing. False when it does nothing. */
+  cancel(): boolean;
+  /** Whether a pointer is changing something right now. */
+  busy(): boolean;
+  /** Counts the times a pointer has moved the view. */
+  moves(): number;
+  /** Shows a moment in motion in the place of the sheet. Null brings the sheet back. */
+  show(moment: Scene | null): void;
 }
 
-export function Stage({ sheet, ratio, paper, player, range, seconds, follow, rows }: StageProps) {
-  const bench = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const room = useSize(bench);
-  const width = Math.floor(Math.min(room.width, room.height * ratio));
-  const height = Math.floor(width / ratio);
-  const following = follow && player.playing;
-  const { now } = player;
-  const { from, to } = range;
+export interface StageProps {
+  ref?: Ref<StageHandle>;
+  editor: Editor;
+  view: View;
+  pictures: Pictures;
+  tool: Tool;
+  /** For as long as this is on, a pointer moves the view, whatever the tool. */
+  gliding: boolean;
+  snapTo: SnapTo | null;
+  /** Shows margins, grid and guides. */
+  aids: boolean;
+  /** Lengths along the top and the left, to pull guides out of. */
+  rulers: boolean;
+  /** A guide was pulled out of a ruler. */
+  onGuide(): void;
+  /** Only the picture, without anything to work on it. */
+  clean: boolean;
+  length(millimetres: number): string;
+  onDraw(tool: Drawable, from: Point, to: Point): void;
+  onEnter(id: string, leaf: string): void;
+  /** Zoom as a share of actual size. */
+  onZoom(share: number): void;
+  /** The text whose words are being typed. */
+  writing: string | null;
+  onWritten(): void;
+  children?: React.ReactNode;
+}
 
+const INSET = 32;
+
+/** The sheet, and everything that is done to it with a pointer. */
+export function Stage(props: StageProps) {
+  const { ref, editor, view, pictures, tool, aids, clean, length, onZoom, children } = props;
+  const rulers = props.rulers && !clean;
+  const { doc, shown } = view;
+  const { page } = doc;
+  const root = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const size = useSize(root);
+  /** Null fits the sheet to the stage, however either of them changes. */
+  const [chosen, setChosen] = useState<Camera | null>(null);
+  const [marks, setMarks] = useState<Marks>(NO_MARKS);
+  const [cursor, setCursor] = useState('default');
+  const whole = { x: 0, y: 0, width: page.width, height: page.height };
+  const inset =
+    Math.min(INSET, Math.min(size.width, size.height) * 0.06) + (rulers ? RULER / 2 : 0);
+  const ready = size.width > 0 && size.height > 0;
+  // A panel can take the room where the sheet was.
+  const camera = chosen ? (ready ? held(chosen, size, page) : chosen) : fitted(size, whole, inset);
+  const { scale, x, y } = camera;
+
+  const place = (next: Camera) => setChosen(held(next, size, page));
+  const middle = () => [size.width / 2, size.height / 2] as const;
+  const moves = useRef(0);
+  const now = useRef({ camera, props, place });
   useLayoutEffect(() => {
-    const element = canvas.current;
-    if (!element || !sheet || width < 1 || following) return;
+    now.current = { camera, props, place };
+  });
+
+  const [hand] = useState(
+    () =>
+      new Hand({
+        editor,
+        camera: () => now.current.camera,
+        setCamera: (next) => {
+          moves.current++;
+          now.current.place(next);
+        },
+        tool: () => {
+          const { clean, gliding, tool } = now.current.props;
+          return clean || gliding ? 'pan' : tool;
+        },
+        draw: (...how) => now.current.props.onDraw(...how),
+        mark: setMarks,
+        snapTo: () => now.current.props.snapTo,
+        rulers: () => (now.current.props.rulers && !now.current.props.clean ? RULER : 0),
+        guides: () => now.current.props.aids && !now.current.props.clean,
+        guiding: () => now.current.props.onGuide(),
+        length: (value) => now.current.props.length(value),
+        cursor: setCursor,
+        enter: (...what) => now.current.props.onEnter(...what),
+      }),
+  );
+
+  useImperativeHandle(ref, () => ({
+    fit: () => setChosen(null),
+    zoomBy: (way) => place(zoomed(camera, nextStop(camera.scale, way), ...middle())),
+    zoomTo: (share) => place(zoomed(camera, share * ACTUAL_SIZE, ...middle())),
+    look: ({ left, top, right, bottom }) =>
+      place(
+        fitted(
+          size,
+          { x: left, y: top, width: Math.max(1, right - left), height: Math.max(1, bottom - top) },
+          INSET * 2,
+        ),
+      ),
+    cancel: () => {
+      const { busy } = hand;
+      if (busy) hand.cancel();
+      return busy;
+    },
+    busy: () => hand.busy,
+    moves: () => moves.current,
+    show: (scene) => {
+      moment.current = scene;
+      paint();
+    },
+  }));
+
+  const zoom = camera.scale / ACTUAL_SIZE;
+  const tell = useEffectEvent(onZoom);
+  useEffect(() => {
+    if (ready) tell(zoom);
+  }, [zoom, ready]);
+
+  /** What moves on the sheet at the moment. */
+  const moment = useRef<Scene | null>(null);
+  const frame = useRef(0);
+  const paint = useEffectEvent(() => {
+    if (!ready || frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      if (canvas.current) draw(canvas.current);
+    });
+  });
+  const draw = useEffectEvent((element: HTMLCanvasElement) => {
+    const scene = moment.current ?? shown.scene;
     const density = Math.min(3, window.devicePixelRatio || 1);
-    element.width = Math.round(width * density);
-    element.height = Math.round(height * density);
+    const [width, height] = [size.width * density, size.height * density].map(Math.round) as [
+      number,
+      number,
+    ];
+    if (element.width !== width) element.width = width;
+    if (element.height !== height) element.height = height;
     const context = element.getContext('2d');
     if (!context) return;
-    context.scale(element.width / sheet.width, element.height / sheet.height);
-    drawSheet(context, sheet, { paper: true });
-  }, [sheet, width, height, following]);
-
-  // A layout effect, so it has let go of the canvas before the still sheet is drawn above.
+    const k = scale * density;
+    const bleed = clean ? 0 : scene.bleed;
+    const { width: w, height: h } = scene;
+    context.clearRect(0, 0, width, height);
+    context.save();
+    context.beginPath();
+    // The sheet ends on whole pixels, so that its edge is sharp.
+    const [left, top] = [(x - bleed * scale) * density, (y - bleed * scale) * density].map(
+      Math.round,
+    ) as [number, number];
+    const right = Math.round((x + (w + bleed) * scale) * density);
+    const bottom = Math.round((y + (h + bleed) * scale) * density);
+    context.rect(left, top, right - left, bottom - top);
+    context.clip();
+    const view = [k, 0, 0, k, x * density, y * density] as const;
+    drawScene(context, scene, view, { ground: true, pictures });
+    context.restore();
+    element.dataset.drawn = 'true';
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each of these changes what is seen
   useLayoutEffect(() => {
-    const element = canvas.current;
-    const context = element?.getContext('2d');
-    if (!element || !context || !sheet || width < 1 || !following) return;
-    const density = Math.min(3, window.devicePixelRatio || 1);
-    const longest = Math.min(FOLLOW_LONGEST, Math.max(width, height) * density);
-    const scale = longest / Math.max(sheet.width, sheet.height);
-    const print = new FollowPrint(sheet, scale, rows);
-    element.width = Math.round(sheet.width * scale);
-    element.height = Math.round(sheet.height * scale);
-    const lead = Math.min(0.03, 0.22 / Math.max(0.5, seconds * (to - from)));
-    let frame = 0;
-    const step = () => {
-      print.draw(context, (now() - from) / (to - from), lead);
-      frame = requestAnimationFrame(step);
+    paint();
+  }, [shown.scene, scale, x, y, size, ready, clean, pictures]);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+    },
+    [],
+  );
+
+  const wheel = useEffectEvent((event: WheelEvent) => {
+    event.preventDefault();
+    const bounds = root.current?.getBoundingClientRect();
+    if (!bounds || hand.busy) return;
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? size.height : 1;
+    if (event.ctrlKey || event.metaKey) {
+      // A pinch on a trackpad sends small steps, a wheel large ones.
+      const by = Math.exp(-Math.max(-60, Math.min(60, event.deltaY * unit)) * 0.01);
+      const [px, py] = [event.clientX - bounds.left, event.clientY - bounds.top];
+      place(zoomed(camera, camera.scale * by, px, py));
+    } else {
+      const [dx, dy] =
+        event.shiftKey && !event.deltaX ? [event.deltaY, 0] : [event.deltaX, event.deltaY];
+      place(panned(camera, -dx * unit, -dy * unit));
+    }
+  });
+  useEffect(() => {
+    const element = root.current;
+    // React listens to wheels without being able to stop the page from zooming.
+    const listener = (event: WheelEvent) => wheel(event);
+    element?.addEventListener('wheel', listener, { passive: false });
+    return () => element?.removeEventListener('wheel', listener);
+  }, []);
+
+  const touch = (event: ReactPointerEvent): Touch => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    return {
+      ...{ id: event.pointerId, kind: event.pointerType, button: event.button },
+      ...{ x: event.clientX - bounds.left, y: event.clientY - bounds.top },
+      ...{ shift: event.shiftKey, alt: event.altKey, command: event.ctrlKey || event.metaKey },
     };
-    step();
-    return () => {
-      cancelAnimationFrame(frame);
-      print.close();
-    };
-  }, [sheet, width, height, following, now, from, to, seconds, rows]);
+  };
 
   return (
-    <div className="bench" ref={bench}>
-      <div className="sheet" style={{ width, height, background: paper }} data-empty={!sheet}>
-        <canvas
-          ref={canvas}
-          role="img"
-          aria-label={sheet ? `${sheet.title}. ${sheet.description}` : 'The sheet is being drawn'}
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls
+    <div
+      ref={root}
+      className="desk-stage"
+      data-keys
+      role="group"
+      aria-label="Sheet"
+      aria-describedby="stage-help"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys move what is selected
+      tabIndex={0}
+      data-busy={marks.busy || undefined}
+      style={{ cursor }}
+      onPointerDown={(event) => {
+        if (event.target instanceof Element && event.target.closest('[data-over]')) return;
+        event.currentTarget.focus({ preventScroll: true });
+        // The middle button would start the browser's own scrolling.
+        if (event.button === 1) event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        hand.down(touch(event), event.timeStamp);
+      }}
+      onMouseDown={(event) => {
+        // The browser would take the focus back from the words that a double click opens.
+        if (event.target instanceof Element && event.target.closest('[data-over]')) return;
+        event.preventDefault();
+      }}
+      onPointerMove={(event) => hand.move(touch(event))}
+      onPointerUp={(event) => hand.up(touch(event))}
+      onPointerCancel={(event) => hand.cancel(event.pointerId)}
+      onPointerLeave={() => hand.leave()}
+      onContextMenu={(event) => {
+        if (clean) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        if (event.target instanceof Element && event.target.closest('[data-over]')) {
+          // Words have the browser's own menu, with its dictionary.
+          event.stopPropagation();
+          return;
+        }
+        const bounds = event.currentTarget.getBoundingClientRect();
+        hand.aim(event.clientX - bounds.left, event.clientY - bounds.top);
+      }}
+    >
+      <p id="stage-help" className="unseen">
+        Arrow keys move what is selected. Enter edits it, Escape lets go of it. All objects are
+        listed under Layers.
+      </p>
+      {ready && (
+        <div
+          className="desk-sheet"
+          style={{
+            transform: `translate(${camera.x}px, ${camera.y}px)`,
+            width: page.width * camera.scale,
+            height: page.height * camera.scale,
+          }}
         />
-      </div>
+      )}
+      <canvas
+        ref={canvas}
+        className="desk-canvas"
+        role="img"
+        aria-label={describe(view)}
+        style={{ width: size.width, height: size.height }}
+      />
+      {ready && !clean && (
+        <Overlay
+          view={view}
+          camera={camera}
+          size={size}
+          marks={marks}
+          aids={aids}
+          editing={tool !== 'pan'}
+          editor={editor}
+          length={length}
+        />
+      )}
+      {ready && rulers && (
+        <Rulers
+          {...{ camera, size, unit: page.unit }}
+          over={boundsOfAll(seen(doc, shown, view.selection))}
+        />
+      )}
+      {ready && props.writing !== null && (
+        <Words
+          key={props.writing}
+          {...{ id: props.writing, editor, view, camera, size }}
+          onDone={props.onWritten}
+        />
+      )}
+      {children}
     </div>
   );
+}
+
+/** What is on the sheet, for people who cannot see it. */
+function describe({ doc, shown }: View): string {
+  const words = [...shown.blocks.values()]
+    .map(({ lines }) =>
+      lines
+        .map(({ text }) => text)
+        .join(' ')
+        .trim(),
+    )
+    .filter(Boolean);
+  const art = [...shown.objects.values()].filter(({ kind, hidden }) => kind === 'art' && !hidden);
+  const parts = [
+    art.length === 1 ? 'an artwork' : art.length ? `${art.length} artworks` : null,
+    words.length ? `the words ${words.slice(0, 6).join(', ')}` : null,
+  ].filter(Boolean);
+  return `${doc.name || 'Untitled sheet'}${parts.length ? `: ${parts.join(' and ')}` : ''}.`;
 }

@@ -1,12 +1,12 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Keeper, type KeeperParts, type Notes } from '../src/desk/keeper.ts';
-import type { Session, Sound } from '../src/desk/session.ts';
-import { Opening, openingDoc } from '../src/desk/start.ts';
 import type { Doc, ImageObject } from '../src/doc/types.ts';
 import { Editor } from '../src/editor/editor.ts';
 import { newImage, newShape } from '../src/editor/make.ts';
 import { type KeptFile, newId, Store, StoreError } from '../src/storage/store.ts';
+import { Keeper, type KeeperParts, type Notes } from '../src/studio/keeper.ts';
+import type { Session, Sound } from '../src/studio/session.ts';
+import { Opening, openingDoc } from '../src/studio/start.ts';
 import { demoMap } from './support/sounds.ts';
 
 const doc = (name = 'One'): Doc => ({ ...openingDoc(), name, layout: null, objects: [] });

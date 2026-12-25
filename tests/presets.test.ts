@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ALL_FAMILIES } from '../src/art/families.ts';
-import { openingDoc } from '../src/desk/start.ts';
 import { layoutOf } from '../src/doc/layouts.ts';
 import { readDoc } from '../src/doc/read.ts';
 import type { ArtObject, Doc } from '../src/doc/types.ts';
@@ -20,6 +19,7 @@ import {
   presetsFor,
 } from '../src/presets/shelf.ts';
 import { evaluate, leavesOf } from '../src/scene/evaluate.ts';
+import { openingDoc } from '../src/studio/start.ts';
 import type { Typefaces } from '../src/text/layout.ts';
 import { demoMap } from './support/sounds.ts';
 import { classicTypefaces } from './support/typefaces.ts';

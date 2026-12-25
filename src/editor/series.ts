@@ -1,4 +1,5 @@
 import { ALL_FAMILIES, type FamilyId, familyOf } from '../art/families.ts';
+import { varied } from '../art/vary.ts';
 import { LAYOUT_GROUPS, layoutOf } from '../doc/layouts.ts';
 import { NAMED_PALETTES, PALETTE_GROUPS } from '../doc/palettes.ts';
 import { LIMITS } from '../doc/read.ts';
@@ -16,7 +17,6 @@ import type {
 import { DETAIL_FIELDS, VARIES } from '../doc/types.ts';
 import { CATALOGUE } from '../fonts/catalogue.ts';
 import { PAIRINGS } from '../fonts/collections.ts';
-import { varied } from '../studio/settings.ts';
 import { setFamily, setForm } from './artwork.ts';
 import { withParts } from './page.ts';
 import { setPalette } from './palettes.ts';

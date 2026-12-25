@@ -1,7 +1,5 @@
 import 'fake-indexeddb/auto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { MINE, PresetShelf } from '../src/desk/presetShelf.ts';
-import { openingDoc } from '../src/desk/start.ts';
 import { readDoc } from '../src/doc/read.ts';
 import type { ArtObject, Doc, DocObject } from '../src/doc/types.ts';
 import { finishOf, setFinish } from '../src/editor/finish.ts';
@@ -13,6 +11,8 @@ import { insert, walk } from '../src/editor/tree.ts';
 import { factsOf, NO_PRESET_WISH, presetsFor } from '../src/presets/shelf.ts';
 import { evaluate } from '../src/scene/evaluate.ts';
 import { newId, Store } from '../src/storage/store.ts';
+import { MINE, PresetShelf } from '../src/studio/presetShelf.ts';
+import { openingDoc } from '../src/studio/start.ts';
 import type { Typefaces } from '../src/text/layout.ts';
 import { demoMap } from './support/sounds.ts';
 import { classicTypefaces } from './support/typefaces.ts';

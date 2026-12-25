@@ -26,9 +26,9 @@ import { linesOf, snapBox } from '../src/editor/snap.ts';
 import * as tree from '../src/editor/tree.ts';
 import { type Evaluated, evaluate, leavesOf, type Resources } from '../src/scene/evaluate.ts';
 import { at, matrixOf } from '../src/scene/matrix.ts';
-import { PRESETS } from '../src/sheet/presets.ts';
-import { openingSettings } from '../src/studio/settings.ts';
 import type { Typefaces } from '../src/text/layout.ts';
+import { PRESETS } from '../src/v1/presets.ts';
+import { openingSettings } from '../src/v1/settings.ts';
 import { demoMap } from './support/sounds.ts';
 import { classicTypefaces } from './support/typefaces.ts';
 

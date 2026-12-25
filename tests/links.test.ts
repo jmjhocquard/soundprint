@@ -1,14 +1,15 @@
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { linkTo, readLink } from '../src/desk/links.ts';
-import { openingDoc } from '../src/desk/start.ts';
 import { fromClassic } from '../src/doc/classic.ts';
 import type { Doc } from '../src/doc/types.ts';
 import { newImage } from '../src/editor/make.ts';
 import { PRESETS } from '../src/editor/presets.ts';
 import { insert } from '../src/editor/tree.ts';
-import { PRESETS as FIRST } from '../src/sheet/presets.ts';
-import { applyVariation, encodeSettings, openingSettings } from '../src/studio/settings.ts';
+import { linkTo, readLink } from '../src/studio/links.ts';
+import { openingDoc } from '../src/studio/start.ts';
+import { PRESETS as FIRST } from '../src/v1/presets.ts';
+import { openingSettings } from '../src/v1/settings.ts';
+import { applyVariation, encodeSettings } from './support/v1/settings.ts';
 
 const pack = (text: string) => `#d=${deflateRawSync(text).toString('base64url')}`;
 const docOf = async (hash: string | null): Promise<Doc> => {

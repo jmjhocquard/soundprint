@@ -1,0 +1,236 @@
+import { Popover } from '@base-ui/react/popover';
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
+import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple';
+import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
+import { ImageIcon } from '@phosphor-icons/react/dist/csr/Image';
+import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple';
+import { WaveformIcon } from '@phosphor-icons/react/dist/csr/Waveform';
+import { XIcon } from '@phosphor-icons/react/dist/csr/X';
+import { useId, useRef, useState } from 'react';
+import { NAMED_PALETTES, type NamedPalette, PALETTE_GROUPS } from '../doc/palettes.ts';
+import type { Palette } from '../doc/types.ts';
+import { fromPicture, fromSound, readPalettes, writePalettes } from '../editor/palettes.ts';
+import { Button, Choice, useHint } from './controls.tsx';
+import { download } from './download.ts';
+import { PictureError, readPicture } from './pictures.ts';
+import type { Sound } from './session.ts';
+import { useBeside } from './useBeside.ts';
+import { usePalettes } from './usePalettes.ts';
+
+const keyOf = ({ paper, inks }: Omit<Palette, 'id'>) => [paper, ...inks].join(' ').toLowerCase();
+
+/** A palette as it is: its paper, with the inks printed on it. */
+export function Swatches({ paper, inks }: Omit<Palette, 'id'>) {
+  return (
+    <span className="swatches" style={{ background: paper }}>
+      {inks.map((ink, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: an ink is its place in the palette
+        <span key={i} style={{ background: ink }} />
+      ))}
+    </span>
+  );
+}
+
+interface PalettePickerProps {
+  palette: Palette;
+  /** The sound of the sheet, if it is there. */
+  sound: Sound | null;
+  /** `held` says that more of the same is coming, as with the arrow keys. */
+  onChange(palette: Palette, held: boolean): void;
+}
+
+/** The colours of the whole sheet: ready-made, saved, or found in a picture or a sound. */
+export function PalettePicker({ palette, sound, onChange }: PalettePickerProps) {
+  const id = useId();
+  const hint = `${NAMED_PALETTES.length} palettes, and those you save. Everything in a palette colour changes with it.`;
+  const about = useHint(hint);
+  const beside = useBeside(94);
+  const { saved, save, forget } = usePalettes();
+  const [problem, setProblem] = useState('');
+  const [said, setSaid] = useState('');
+  const scheme = useRef(0);
+  const picture = useRef<HTMLInputElement>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const now = keyOf(palette);
+  const named = [...saved, ...NAMED_PALETTES].find((one) => keyOf(one) === now);
+  const kept = saved.some((one) => keyOf(one) === now);
+
+  const take = (next: Omit<Palette, 'id'>, words: string) => {
+    setProblem('');
+    setSaid(words);
+    onChange({ id: 'custom', ...next }, false);
+  };
+  const look = async (chosen: File) => {
+    try {
+      const found = fromPicture(await readPicture(chosen));
+      if (found) take(found, `Colours taken from ${chosen.name}.`);
+      else setProblem('Nothing can be seen in that picture.');
+    } catch (error) {
+      setProblem(error instanceof PictureError ? error.message : 'That picture could not be read.');
+    }
+  };
+  const load = async (chosen: File) => {
+    const text = chosen.size > 2_000_000 ? '' : await chosen.text().catch(() => '');
+    const read = readPalettes(text, chosen.name.replace(/\.[^.]+$/, ''));
+    if (read.length === 0) return setProblem(`There are no colours in ${chosen.name}.`);
+    save(read);
+    take(read[0] as NamedPalette, read.length > 1 ? `${read.length} palettes added.` : 'Added.');
+  };
+  const groups = [
+    ...(saved.length ? [{ name: 'Mine', says: 'Kept in this browser.', palettes: saved }] : []),
+    ...PALETTE_GROUPS,
+  ];
+
+  return (
+    <div className="pick" data-hint={hint}>
+      <span id={id} className="pick-label">
+        Palette
+      </span>
+      {about.note}
+      <Popover.Root
+        onOpenChange={() => {
+          setProblem('');
+          setSaid('');
+        }}
+      >
+        <Popover.Trigger
+          className="pick-field"
+          aria-labelledby={`${id} ${id}-now`}
+          aria-describedby={about.id}
+        >
+          <span id={`${id}-now`} className="palette-now">
+            {named?.name ?? 'Own colours'}
+          </span>
+          <Swatches {...palette} />
+          <span className="pick-icon">
+            <CaretDownIcon size={12} />
+          </span>
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner className="popup-positioner" {...beside}>
+            <Popover.Popup className="popup palette-popup">
+              <Popover.Title className="unseen">Palettes</Popover.Title>
+              <div className="palette-from">
+                <Button
+                  label="From the sound"
+                  hint="One way to read the strongest note and the tone. Sound has no colours of its own. Press again for another."
+                  icon={<WaveformIcon size={16} />}
+                  disabled={!sound}
+                  onClick={() =>
+                    sound && take(fromSound(sound.map, scheme.current++), 'Press again for others.')
+                  }
+                />
+                <Button
+                  label="From a picture"
+                  hint="Finds the colours a picture is made of. The picture is only looked at, not kept."
+                  icon={<ImageIcon size={16} />}
+                  onClick={() => picture.current?.click()}
+                />
+                <Button
+                  label="Save this one"
+                  hint="Keeps the present colours in this browser."
+                  icon={<FloppyDiskIcon size={16} />}
+                  disabled={kept || named !== undefined}
+                  onClick={() => {
+                    const names = new Set(saved.map(({ name }) => name));
+                    let count = 1;
+                    while (names.has(`My palette ${count}`)) count++;
+                    save([{ ...palette, id: 'custom', name: `My palette ${count}` }]);
+                    setSaid(`Saved as My palette ${count}.`);
+                  }}
+                />
+                <Button
+                  label="Open file"
+                  hint="A palette from Soundprint or GIMP, or any text with colour codes in it."
+                  icon={<UploadSimpleIcon size={16} />}
+                  onClick={() => file.current?.click()}
+                />
+                <Button
+                  label="Save file"
+                  hint="All palettes you saved, or the present one if there are none."
+                  icon={<DownloadSimpleIcon size={16} />}
+                  onClick={() => {
+                    const own = { ...palette, id: 'custom', name: named?.name ?? 'Own colours' };
+                    download(
+                      new Blob([writePalettes(saved.length ? saved : [own])], {
+                        type: 'application/json',
+                      }),
+                      'palettes.json',
+                    );
+                  }}
+                />
+                <input
+                  ref={picture}
+                  type="file"
+                  hidden
+                  accept="image/*"
+                  aria-label="Picture for a palette"
+                  onChange={({ target }) => {
+                    const [chosen] = target.files ?? [];
+                    if (chosen) look(chosen);
+                    target.value = '';
+                  }}
+                />
+                <input
+                  ref={file}
+                  type="file"
+                  hidden
+                  accept=".json,.gpl,.css,.txt,application/json,text/*"
+                  aria-label="Palette file"
+                  onChange={({ target }) => {
+                    const [chosen] = target.files ?? [];
+                    if (chosen) load(chosen);
+                    target.value = '';
+                  }}
+                />
+              </div>
+              {problem && (
+                <p className="caution" role="alert">
+                  {problem}
+                </p>
+              )}
+              <p className="palette-said" role="status">
+                {said}
+              </p>
+              <div className="palette-groups">
+                {groups.map(({ name, says, palettes }) => (
+                  <section key={name} className="palette-group">
+                    <h3>{name}</h3>
+                    <p className="quiet">{says}</p>
+                    <Choice<string>
+                      label={name}
+                      className="palette-list"
+                      value={palettes.some((one) => keyOf(one) === now) ? now : ''}
+                      options={palettes.map((one) => ({
+                        id: keyOf(one),
+                        name: one.name,
+                        face: (
+                          <>
+                            <Swatches {...one} />
+                            <span className="palette-name">{one.name}</span>
+                          </>
+                        ),
+                      }))}
+                      onChange={(key) => {
+                        const one = palettes.find((other) => keyOf(other) === key);
+                        if (one) onChange(one, true);
+                      }}
+                    />
+                    {name === 'Mine' && kept && (
+                      <Button
+                        className="hold"
+                        label={`Remove ${named?.name ?? 'this palette'}`}
+                        icon={<XIcon size={13} />}
+                        onClick={() => forget({ ...palette, name: '' })}
+                      />
+                    )}
+                  </section>
+                ))}
+              </div>
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    </div>
+  );
+}

@@ -8,7 +8,7 @@ import { Extractor, extract } from '../src/audio/extract.ts';
 import { AudioImportError, importAudio, LIMITS } from '../src/audio/import.ts';
 import { createRandom } from '../src/audio/random.ts';
 import type { SoundMap } from '../src/audio/soundmap.ts';
-import { PRESETS } from '../src/sheet/presets.ts';
+import { PRESETS } from '../src/v1/presets.ts';
 import {
   clipped,
   hits,

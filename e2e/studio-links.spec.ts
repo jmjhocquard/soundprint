@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
-import { encodeSettings, openingSettings } from '../src/studio/settings.ts';
+import { openingSettings } from '../src/v1/settings.ts';
+import { encodeSettings } from '../tests/support/v1/settings.ts';
 import { documentOf } from './sound.ts';
 import { expect, HOME, settled, test } from './studio.ts';
 

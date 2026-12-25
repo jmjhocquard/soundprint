@@ -5,7 +5,7 @@ import { generate } from '../src/art/generate.ts';
 import type { Layer } from '../src/art/geometry.ts';
 import { threeInks } from '../src/art/inks.ts';
 import { INK_MODES } from '../src/art/types.ts';
-import { PRESETS } from '../src/sheet/presets.ts';
+import { PRESETS } from '../src/v1/presets.ts';
 import { demoMap } from './support/sounds.ts';
 
 /** Every number a renderer reads, and which ink and kind of mark it belongs to. */

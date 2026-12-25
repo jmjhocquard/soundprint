@@ -11,7 +11,7 @@ import type {
   TextObject,
   TextureObject,
 } from '../doc/types.ts';
-import { PRESETS } from '../sheet/presets.ts';
+import { PRESETS } from '../v1/presets.ts';
 import { namer } from './tree.ts';
 
 /** New objects, with settings that already look like something. */

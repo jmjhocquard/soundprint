@@ -1,5 +1,5 @@
 import type { Range } from '../art/passage.ts';
-import { coloursOf, FORMATS, one, type Settings, type VoiceId } from '../sheet/options.ts';
+import { coloursOf, FORMATS, one, type Settings, type VoiceId } from '../v1/options.ts';
 import { FIGURES } from './fields.ts';
 import type { Placement } from './page.ts';
 import type { Doc, DocObject, Role, TextObject, TextStyle } from './types.ts';

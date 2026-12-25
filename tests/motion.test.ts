@@ -13,8 +13,8 @@ import type { ArtObject, Doc, Motion } from '../src/doc/types.ts';
 import { motionOf, setMotion, stillAt } from '../src/editor/motion.ts';
 import { presetFrom } from '../src/editor/ownPresets.ts';
 import { requestOf } from '../src/scene/evaluate.ts';
-import { PRESETS } from '../src/sheet/presets.ts';
-import { openingSettings } from '../src/studio/settings.ts';
+import { PRESETS } from '../src/v1/presets.ts';
+import { openingSettings } from '../src/v1/settings.ts';
 import { demoMap } from './support/sounds.ts';
 
 const map = demoMap('ballast');

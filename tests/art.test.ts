@@ -7,9 +7,9 @@ import { isolines, relax } from '../src/art/isolines.ts';
 import { extract } from '../src/audio/extract.ts';
 import { createRandom } from '../src/audio/random.ts';
 import type { SoundMap } from '../src/audio/soundmap.ts';
-import { sheetSize } from '../src/sheet/options.ts';
-import { PRESETS } from '../src/sheet/presets.ts';
+import { PRESETS } from '../src/v1/presets.ts';
 import { DEMO_IDS, demoMap, silentMap } from './support/sounds.ts';
+import { sheetSize } from './support/v1/settings.ts';
 import { sine } from './support/wav.ts';
 
 const { width, height } = sheetSize('fourfive', false);

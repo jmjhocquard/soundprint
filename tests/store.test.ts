@@ -1,10 +1,10 @@
 import 'fake-indexeddb/auto';
 import { openDB } from 'idb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { openingDoc } from '../src/desk/start.ts';
 import type { Doc } from '../src/doc/types.ts';
 import { packSoundMap, readSoundMap, unpackSoundMap } from '../src/storage/sounds.ts';
 import { type Asset, BIN_DAYS, newId, Store } from '../src/storage/store.ts';
+import { openingDoc } from '../src/studio/start.ts';
 import { demoMap } from './support/sounds.ts';
 
 let name: string;

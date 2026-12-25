@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { fromClassic } from '../src/doc/classic.ts';
+import type { Direction } from '../src/doc/types.ts';
+import { setMotion } from '../src/editor/motion.ts';
+import { filmSize } from '../src/output/film.ts';
 import {
   FILM_SIZES,
   type FilmChoice,
   passageOf,
   planOf,
   timeOfFrame,
-} from '../src/desk/filmFiles.ts';
-import { fromClassic } from '../src/doc/classic.ts';
-import type { Direction } from '../src/doc/types.ts';
-import { setMotion } from '../src/editor/motion.ts';
-import { filmSize } from '../src/output/film.ts';
-import { PRESETS } from '../src/sheet/presets.ts';
-import { openingSettings } from '../src/studio/settings.ts';
+} from '../src/studio/filmFiles.ts';
+import { PRESETS } from '../src/v1/presets.ts';
+import { openingSettings } from '../src/v1/settings.ts';
 import { demoMap } from './support/sounds.ts';
 
 const doc = fromClassic(

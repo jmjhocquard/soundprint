@@ -1,18 +1,19 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
 import { alike } from '../src/audio/soundmap.ts';
-import { openingDoc } from '../src/desk/start.ts';
 import { fillIn } from '../src/doc/fields.ts';
 import { LIMITS, readDoc } from '../src/doc/read.ts';
 import type { Doc, DocObject } from '../src/doc/types.ts';
 import { Editor } from '../src/editor/editor.ts';
 import { newShape } from '../src/editor/make.ts';
 import { readPalettes } from '../src/editor/palettes.ts';
-import { FontError, unpackFont } from '../src/fonts/container.ts';
+import { unpackFont } from '../src/fonts/container.ts';
 import { pixelsIn } from '../src/output/pixels.ts';
 import { dashOf } from '../src/output/trace.ts';
 import { readPath, textOutline } from '../src/scene/outline.ts';
 import { newId, Store } from '../src/storage/store.ts';
+import { openingDoc } from '../src/studio/start.ts';
+import { FontError } from '../src/text/engine.ts';
 import type { TextBlock } from '../src/text/layout.ts';
 import { demoMap } from './support/sounds.ts';
 

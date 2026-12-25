@@ -6,9 +6,9 @@ import { changePage, type Placement } from '../src/doc/page.ts';
 import { LIMITS, type ReadResult, readDoc, readDocText } from '../src/doc/read.ts';
 import type { ArtObject, Doc, DocObject, Gradient, GroupObject } from '../src/doc/types.ts';
 import { evaluate, leavesOf, requestOf } from '../src/scene/evaluate.ts';
-import { PRESETS } from '../src/sheet/presets.ts';
-import { openingSettings } from '../src/studio/settings.ts';
 import type { Typefaces } from '../src/text/layout.ts';
+import { PRESETS } from '../src/v1/presets.ts';
+import { openingSettings } from '../src/v1/settings.ts';
 import { demoMap } from './support/sounds.ts';
 import { classicTypefaces } from './support/typefaces.ts';
 

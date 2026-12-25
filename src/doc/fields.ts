@@ -1,6 +1,6 @@
 import type { Range } from '../art/passage.ts';
 import type { SoundMap } from '../audio/soundmap.ts';
-import { formatChannels, formatDecibels, formatDuration, levelsOf } from '../sheet/figures.ts';
+import { formatChannels, formatDecibels, formatDuration, levelsOf } from './figures.ts';
 import { DETAIL_FIELDS, type Details } from './types.ts';
 
 /** Measured figures that a text can show, with the label they get in a table. */

@@ -25,9 +25,8 @@ export default defineConfig({
       name: 'phone',
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } },
       testMatch: [
-        'responsive.spec.ts',
-        'workspace.spec.ts',
         'studio.spec.ts',
+        'studio-controls.spec.ts',
         'studio-sheet.spec.ts',
         'studio-inspector.spec.ts',
         'studio-sound.spec.ts',

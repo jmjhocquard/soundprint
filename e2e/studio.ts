@@ -3,8 +3,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test as base, expect, type Page } from '@playwright/test';
-import { COMPACT } from '../src/desk/shell.ts';
 import type { Doc } from '../src/doc/types.ts';
+import { COMPACT } from '../src/studio/shell.ts';
 
 /** What the browser itself says in the console, about nothing this app did wrong. */
 const BROWSER_NOTES = [
@@ -24,7 +24,7 @@ export const LEFT_EARLY =
   /IndexedDB transaction that was not yet complete has been aborted due to page navigation/;
 
 /** Where the studio is, seen from the address of the site. */
-export const HOME = './studio.html';
+export const HOME = './';
 
 interface Fixtures {
   /** The studio, open on its first sheet. Fails any test that leaves a problem in the console. */

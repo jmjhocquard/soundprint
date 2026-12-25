@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SHORTEST_PASSAGE } from '../src/art/passage.ts';
-import { isAudio } from '../src/desk/files.ts';
-import { openingDoc } from '../src/desk/start.ts';
 import { readDoc } from '../src/doc/read.ts';
 import { setRange, setSound } from '../src/editor/sound.ts';
 import { setDetail } from '../src/editor/words.ts';
+import { isAudio } from '../src/studio/files.ts';
 import { keyOf } from '../src/studio/sources.ts';
+import { openingDoc } from '../src/studio/start.ts';
 
 const file = { id: 's-1', name: 'night_bus.wav' };
 const demo = { id: 'tidewater', name: 'Tidewater' };

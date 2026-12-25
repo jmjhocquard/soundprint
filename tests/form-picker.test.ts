@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_FAMILIES } from '../src/art/families.ts';
 import { generate } from '../src/art/generate.ts';
-import { FORMS, formsFor, sampleOf } from '../src/desk/FormPicker.tsx';
-import { openingDoc } from '../src/desk/start.ts';
 import type { ArtObject, Doc } from '../src/doc/types.ts';
 import { evaluate } from '../src/scene/evaluate.ts';
+import { FORMS, formsFor, sampleOf } from '../src/studio/FormPicker.tsx';
+import { openingDoc } from '../src/studio/start.ts';
 import type { Typefaces } from '../src/text/layout.ts';
 import { demoMap } from './support/sounds.ts';
 

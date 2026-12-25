@@ -1,6 +1,4 @@
 import type { Layer } from '../art/geometry.ts';
-import { byWidth, markCount, type Pen, traceMark } from '../render/pen.ts';
-import { escapeXml } from '../render/svg.ts';
 import { IDENTITY, type Matrix, times } from '../scene/matrix.ts';
 import type {
   ArtNode,
@@ -14,6 +12,7 @@ import type {
 } from '../scene/types.ts';
 import type { Outline } from '../text/path.ts';
 import { pauses, type Waiting } from './pause.ts';
+import { byWidth, markCount, type Pen, traceMark } from './pen.ts';
 import { rasterPng } from './png.ts';
 import { type Pictures, printed, type Raster, tileFor, tileRaster } from './rasters.ts';
 import {
@@ -373,3 +372,28 @@ async function dataUrl(file: Blob): Promise<string> {
   }
   return `data:${file.type};base64,${btoa(text)}`;
 }
+
+/** Escapes markup and drops characters that XML 1.0 forbids. */
+export function escapeXml(text: string): string {
+  let safe = '';
+  for (const char of text) {
+    const code = char.codePointAt(0) ?? 0;
+    const allowed =
+      code === 0x9 ||
+      code === 0xa ||
+      code === 0xd ||
+      (code >= 0x20 && code <= 0xd7ff) ||
+      (code >= 0xe000 && code <= 0xfffd) ||
+      code >= 0x10000;
+    if (allowed) safe += ENTITIES[char] ?? char;
+  }
+  return safe;
+}
+
+const ENTITIES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};

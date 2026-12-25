@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { openingDoc } from '../src/desk/start.ts';
 import { readDoc } from '../src/doc/read.ts';
 import type { ArtObject, Doc, TextureObject } from '../src/doc/types.ts';
 import { FINISHES, finishOf, setFinish } from '../src/editor/finish.ts';
 import { group, remove, update } from '../src/editor/tree.ts';
+import { openingDoc } from '../src/studio/start.ts';
 
 const artOf = (doc: Doc) => doc.objects.find(({ kind }) => kind === 'art') as ArtObject;
 const surfaces = (doc: Doc) =>

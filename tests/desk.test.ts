@@ -1,15 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SoundMap } from '../src/audio/soundmap.ts';
-import type { ArtStore } from '../src/desk/artwork.ts';
-import type { Camera } from '../src/desk/camera.ts';
-import { COMMANDS, isPressed, type Press, runKey, written } from '../src/desk/commands.ts';
-import { pngChoices, stemOf } from '../src/desk/files.ts';
-import { Hand, type HandHost, type Tool, type Touch } from '../src/desk/hand.ts';
-import { type Focus, type KeyHost, type KeyPress, Keys } from '../src/desk/keys.ts';
-import { ticksOf } from '../src/desk/ruler.ts';
-import { NotReadyError, Session, type Sound } from '../src/desk/session.ts';
-import { roomsFor, SIZES } from '../src/desk/shell.ts';
-import { readSights } from '../src/desk/useSights.ts';
 import { fromClassic } from '../src/doc/classic.ts';
 import { readDoc } from '../src/doc/read.ts';
 import type { Doc, DocObject, ShapeObject, TextObject } from '../src/doc/types.ts';
@@ -20,9 +10,19 @@ import * as tree from '../src/editor/tree.ts';
 import { wordsOf, write } from '../src/editor/words.ts';
 import type { FontLibrary } from '../src/fonts/library.ts';
 import { type ArtWanted, evaluate, type Resources } from '../src/scene/evaluate.ts';
-import { PRESETS } from '../src/sheet/presets.ts';
-import { openingSettings } from '../src/studio/settings.ts';
+import type { ArtStore } from '../src/studio/artwork.ts';
+import type { Camera } from '../src/studio/camera.ts';
+import { COMMANDS, isPressed, type Press, runKey, written } from '../src/studio/commands.ts';
+import { pngChoices, stemOf } from '../src/studio/files.ts';
+import { Hand, type HandHost, type Tool, type Touch } from '../src/studio/hand.ts';
+import { type Focus, type KeyHost, type KeyPress, Keys } from '../src/studio/keys.ts';
+import { ticksOf } from '../src/studio/ruler.ts';
+import { NotReadyError, Session, type Sound } from '../src/studio/session.ts';
+import { roomsFor, SIZES } from '../src/studio/shell.ts';
+import { readSights } from '../src/studio/useSights.ts';
 import type { Typefaces } from '../src/text/layout.ts';
+import { PRESETS } from '../src/v1/presets.ts';
+import { openingSettings } from '../src/v1/settings.ts';
 import { demoMap } from './support/sounds.ts';
 import { classicTypefaces } from './support/typefaces.ts';
 
@@ -651,6 +651,7 @@ describe('an export', () => {
         return state === 'ready' ? faces : none;
       },
       state: (style: { font: string }) => (isLate(style) ? state : 'ready'),
+      lost: (style: { font: string }) => isLate(style) && state === 'failed',
       subscribe: (listener: () => void) => {
         tell = listener;
         return () => {};
@@ -675,6 +676,7 @@ describe('an export', () => {
       get: (key: string) => (drawn.has(key) ? [] : undefined),
       earlier: () => undefined,
       failed: (key: string) => failed.has(key),
+      broken: false,
       want: (list: Iterable<ArtWanted>) => {
         wanted = [...list];
       },
@@ -710,7 +712,16 @@ describe('an export', () => {
       changed();
       await new Promise((resolve) => setTimeout(resolve));
     };
-    return { session, settle, draw, refuse, library, wanted: () => wanted, samples: () => sampled };
+    return {
+      session,
+      art,
+      settle,
+      draw,
+      refuse,
+      library,
+      wanted: () => wanted,
+      samples: () => sampled,
+    };
   }
   const map = (): SoundMap => demoMap('ballast');
   const ballast = async (): Promise<Sound> => ({ name: 'ballast', map: map() });
@@ -790,6 +801,30 @@ describe('an export', () => {
     expect(session.sound('s-1')?.url).toBe('blob:s-1');
     expect(fetched.mock.calls).toEqual([['s-1'], ['s-2'], ['s-1']]);
     revoke.mockRestore();
+  });
+
+  it('tells what is on its way from what will never come', async () => {
+    const { session, settle, draw, art } = made(sheet(), ballast);
+    expect(session.busy).toBe(true);
+    await settle('ready');
+    expect([session.busy, session.trouble]).toEqual([true, null]);
+    await draw(false);
+    expect(session.busy).toBe(false);
+    expect(session.trouble?.text).toContain('could not be drawn');
+    art.broken = true;
+    expect(session.trouble?.text).toContain('did not load');
+
+    const fine = made(sheet(), ballast);
+    await fine.settle('ready');
+    await fine.draw();
+    expect([fine.session.busy, fine.session.trouble]).toEqual([false, null]);
+
+    const wordless = made(sheet(), ballast);
+    await tick();
+    await wordless.settle('failed');
+    await wordless.draw();
+    expect(wordless.session.busy).toBe(false);
+    expect(wordless.session.trouble).toMatchObject({ again: true });
   });
 
   it('says why it cannot be made instead of waiting for ever', async () => {

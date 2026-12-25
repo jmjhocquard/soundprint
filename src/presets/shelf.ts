@@ -7,7 +7,7 @@ import { finishOf } from '../editor/finish.ts';
 import { PRESET_GROUPS, type Preset, type PresetGroup } from '../editor/presets.ts';
 import { CATALOGUE } from '../fonts/catalogue.ts';
 import { STYLES } from '../fonts/collections.ts';
-import { openingSettings } from '../studio/settings.ts';
+import { openingSettings } from '../v1/settings.ts';
 import type { Use } from './library.ts';
 
 export const COLOURS = [

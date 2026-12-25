@@ -1,4 +1,4 @@
-import { PALETTES as FIRST } from '../sheet/options.ts';
+import { PALETTES as FIRST } from '../v1/options.ts';
 import type { Palette } from './types.ts';
 
 /** A palette with a name, to start from. */

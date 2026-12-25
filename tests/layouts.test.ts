@@ -1,5 +1,4 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { openingDoc } from '../src/desk/start.ts';
 import { FORMATS } from '../src/doc/formats.ts';
 import { LAYOUT_GROUPS, LAYOUTS, layoutOf } from '../src/doc/layouts.ts';
 import { readDoc } from '../src/doc/read.ts';
@@ -10,6 +9,7 @@ import * as pages from '../src/editor/page.ts';
 import { problemsOf, tidy } from '../src/editor/tidy.ts';
 import { find } from '../src/editor/tree.ts';
 import { type Evaluated, evaluate, leavesOf } from '../src/scene/evaluate.ts';
+import { openingDoc } from '../src/studio/start.ts';
 import type { Typefaces } from '../src/text/layout.ts';
 import { demoMap } from './support/sounds.ts';
 import { classicTypefaces } from './support/typefaces.ts';

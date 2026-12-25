@@ -1,4 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { isPlainJpeg, withDensity } from '../src/output/jpeg.ts';
+import { pauses } from '../src/output/pause.ts';
+import { toPdf } from '../src/output/pdf.ts';
+import type { Raster } from '../src/output/rasters.ts';
+import { toSvg } from '../src/output/svg.ts';
+import { IDENTITY } from '../src/scene/matrix.ts';
+import type { PictureNode, Scene, SceneNode } from '../src/scene/types.ts';
 import {
   aboutFile,
   contentsOf,
@@ -8,15 +15,8 @@ import {
   longestOf,
   PURPOSES,
   serves,
-} from '../src/desk/exporting.ts';
-import { FILE_KINDS } from '../src/desk/files.ts';
-import { isPlainJpeg, withDensity } from '../src/output/jpeg.ts';
-import { pauses } from '../src/output/pause.ts';
-import { toPdf } from '../src/output/pdf.ts';
-import type { Raster } from '../src/output/rasters.ts';
-import { toSvg } from '../src/output/svg.ts';
-import { IDENTITY } from '../src/scene/matrix.ts';
-import type { PictureNode, Scene, SceneNode } from '../src/scene/types.ts';
+} from '../src/studio/exporting.ts';
+import { FILE_KINDS } from '../src/studio/files.ts';
 
 const picture = (change: Partial<PictureNode> = {}): PictureNode => ({
   ...{ kind: 'picture', id: 'a', name: 'Harbour', matrix: IDENTITY },

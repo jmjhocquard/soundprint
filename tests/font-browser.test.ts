@@ -1,8 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { NotReadyError, Session } from '../src/desk/session.ts';
-import { readTaste, withLiked, withUsed } from '../src/desk/useTaste.ts';
 import { fromClassic } from '../src/doc/classic.ts';
 import { readDoc } from '../src/doc/read.ts';
 import type { Doc, Leaf, TextObject } from '../src/doc/types.ts';
@@ -24,10 +22,12 @@ import { unpackFont } from '../src/fonts/container.ts';
 import { FontLibrary } from '../src/fonts/library.ts';
 import { isLocal, joined, MOST_FONT_BYTES, readLocalFont } from '../src/fonts/local.ts';
 import { evaluate } from '../src/scene/evaluate.ts';
-import { PRESETS } from '../src/sheet/presets.ts';
-import { openingSettings } from '../src/studio/settings.ts';
+import { NotReadyError, Session } from '../src/studio/session.ts';
+import { readTaste, withLiked, withUsed } from '../src/studio/useTaste.ts';
 import { FontError } from '../src/text/engine.ts';
 import type { Typefaces } from '../src/text/layout.ts';
+import { PRESETS } from '../src/v1/presets.ts';
+import { openingSettings } from '../src/v1/settings.ts';
 import { demoMap } from './support/sounds.ts';
 import { classicTypefaces } from './support/typefaces.ts';
 

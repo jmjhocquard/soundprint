@@ -1,5 +1,5 @@
 import { type ImportFailure, LIMITS } from '../audio/import.ts';
-import { TITLE_MAX } from '../sheet/options.ts';
+import { TITLE_MAX } from '../v1/options.ts';
 
 const megabytes = (bytes: number) => Math.round(bytes / (1024 * 1024));
 
@@ -44,9 +44,3 @@ export const slugOf = (title: string): string =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\p{M}]+/gu, '-')
     .replace(/^-+|-+$/g, '');
-
-export const exportFileName = (
-  title: string,
-  layout: string,
-  extension: 'svg' | 'png' | 'pdf',
-): string => `${slugOf(title) || 'soundprint'}-${layout}.${extension}`;

@@ -4,7 +4,7 @@ import { generate } from '../src/art/generate.ts';
 import type { Box, Layer } from '../src/art/geometry.ts';
 import { threeInks } from '../src/art/inks.ts';
 import { INK_MODES } from '../src/art/types.ts';
-import { PRESETS } from '../src/sheet/presets.ts';
+import { PRESETS } from '../src/v1/presets.ts';
 import { demoMap } from './support/sounds.ts';
 
 /** How many units of artwork make one line unit, wherever the artwork ends up. */

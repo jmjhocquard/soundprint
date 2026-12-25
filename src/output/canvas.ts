@@ -1,6 +1,4 @@
 import type { Layer } from '../art/geometry.ts';
-import { canvasPen } from '../render/canvas.ts';
-import { byWidth, markCount, traceMark } from '../render/pen.ts';
 import { IDENTITY, invert, type Matrix, times } from '../scene/matrix.ts';
 import type {
   ArtNode,
@@ -16,6 +14,7 @@ import type {
   TextureNode,
 } from '../scene/types.ts';
 import type { Outline } from '../text/path.ts';
+import { byWidth, canvasPen, markCount, traceMark } from './pen.ts';
 import { type Pictures, printed, type Raster, tileFor, tileRaster } from './rasters.ts';
 import {
   type Bounds,

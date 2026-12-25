@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { FEATURE_IDS } from '../src/art/features.ts';
-import { openingDoc } from '../src/desk/start.ts';
 import { contrast, isColour, toOklab, toOklch } from '../src/doc/colour.ts';
 import { NAMED_PALETTES, PALETTE_GROUPS } from '../src/doc/palettes.ts';
 import { readDoc } from '../src/doc/read.ts';
 import type { Palette } from '../src/doc/types.ts';
 import * as edit from '../src/editor/palettes.ts';
-import { PALETTES } from '../src/sheet/options.ts';
+import { openingDoc } from '../src/studio/start.ts';
+import { PALETTES } from '../src/v1/options.ts';
 import { DEMO_IDS, demoMap, silentMap } from './support/sounds.ts';
 
 const apart = (a: string, b: string) => {
