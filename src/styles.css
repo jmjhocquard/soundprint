@@ -917,6 +917,7 @@ input[type="text"]:focus-visible {
   *,
   *::before,
   *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: whoever asks for less motion gets it everywhere, whatever a rule for one part says */
     transition-duration: 0.01ms !important;
   }
 }
