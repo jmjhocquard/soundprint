@@ -272,7 +272,7 @@ export function App({ session }: { session: Session }) {
           </Stage>
         </div>
       </ObjectMenu>
-      <Inspector {...{ editor, view }} />
+      <Inspector {...{ session, view }} />
       {over && <div className="drop">Drop a document</div>}
     </main>
   );

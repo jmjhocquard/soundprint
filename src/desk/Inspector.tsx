@@ -1,27 +1,33 @@
 import { type PointerEvent, useState } from 'react';
 import type { Strategy } from '../doc/page.ts';
 import type { Leaf } from '../doc/types.ts';
-import type { Editor, View } from '../editor/editor.ts';
+import type { View } from '../editor/editor.ts';
 import { nameOf } from '../editor/names.ts';
 import { find, leavesIn } from '../editor/tree.ts';
 import { InfoLine } from '../studio/InfoLine.tsx';
 import { Artwork } from './panels/Artwork.tsx';
 import { Mixing, Position } from './panels/Position.tsx';
+import { ShapePanel } from './panels/Shape.tsx';
 import { SheetPanel } from './panels/Sheet.tsx';
+import { TextPanel } from './panels/Text.tsx';
+import type { Session } from './session.ts';
 
 interface InspectorProps {
-  editor: Editor;
+  session: Session;
   view: View;
 }
 
 /** The settings of whatever is selected, or of the sheet when nothing is. */
-export function Inspector({ editor, view }: InspectorProps) {
+export function Inspector({ session, view }: InspectorProps) {
+  const { editor } = session;
   const { doc, shown, selection } = view;
   const objects = selection.flatMap((id) => find(doc, id) ?? []);
   const [only] = objects;
   /** What is inside groups counts too, so that a group of artworks can be set as one. */
   const leaves = leavesIn(doc, selection).map((leaf) => shown.objects.get(leaf.id) ?? leaf);
   const art = leaves.filter((leaf) => leaf.kind === 'art');
+  const texts = leaves.filter((leaf) => leaf.kind === 'text');
+  const shapes = leaves.filter((leaf) => leaf.kind === 'shape');
   const all = (some: readonly Leaf[]) => some.length > 0 && some.length === leaves.length;
   const [strategy, setStrategy] = useState<Strategy>('reflow');
   const title =
@@ -64,6 +70,8 @@ export function Inspector({ editor, view }: InspectorProps) {
           <div key={selection.join(' ')}>
             <Position {...{ editor, view }} />
             {all(art) && <Artwork {...{ editor, view }} objects={art} />}
+            {all(texts) && <TextPanel {...{ session, editor, view }} objects={texts} />}
+            {all(shapes) && <ShapePanel {...{ editor, view }} objects={shapes} />}
             <Mixing {...{ editor, view }} />
           </div>
         )}

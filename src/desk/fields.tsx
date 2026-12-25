@@ -133,12 +133,21 @@ interface PickProps<T extends string> {
   label: string;
   value: T | null;
   hint?: string;
+  /** Said when the value is none of the options. */
+  other?: string;
   groups: readonly { name?: string; options: readonly PickOption<T>[] }[];
   onChange(value: T): void;
 }
 
 /** One of many, in a list that opens. */
-export function Pick<T extends string>({ label, value, hint, groups, onChange }: PickProps<T>) {
+export function Pick<T extends string>({
+  label,
+  value,
+  hint,
+  other = 'Mixed',
+  groups,
+  onChange,
+}: PickProps<T>) {
   const id = useId();
   const about = useHint(hint);
   const all = groups.flatMap(({ options }) => options);
@@ -156,7 +165,7 @@ export function Pick<T extends string>({ label, value, hint, groups, onChange }:
         modal={false}
       >
         <Select.Trigger className="pick-field" aria-labelledby={id} aria-describedby={about.id}>
-          <Select.Value>{() => chosen?.name ?? 'Mixed'}</Select.Value>
+          <Select.Value>{() => chosen?.name ?? other}</Select.Value>
           <Select.Icon className="pick-icon">
             <CaretDownIcon size={12} />
           </Select.Icon>

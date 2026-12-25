@@ -11,6 +11,7 @@ import * as paints from '../editor/paint.ts';
 import { Button, Choice, Fader, useHint } from '../studio/controls.tsx';
 import { ColourField } from './ColourField.tsx';
 import { Num } from './fields.tsx';
+import { useBeside } from './useBeside.ts';
 
 /** `held` says that more of the same is coming, as while a slider is dragged. */
 type Change<T> = (value: T, held: boolean) => void;
@@ -186,6 +187,7 @@ interface FieldProps {
 function PaintRow({ label, hint, chip, says, plain, extra, children }: FieldProps) {
   const id = useId();
   const row = useRef<HTMLDivElement>(null);
+  const beside = useBeside(22);
   const about = useHint(hint);
   return (
     <div ref={row} className="pick paint" data-hint={hint} data-plain={plain || undefined}>
@@ -213,15 +215,7 @@ function PaintRow({ label, hint, chip, says, plain, extra, children }: FieldProp
           </span>
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Positioner
-            className="popup-positioner"
-            // Beside the whole panel, so that the other settings stay in sight.
-            anchor={row}
-            side="left"
-            align="start"
-            sideOffset={22}
-            collisionPadding={8}
-          >
+          <Popover.Positioner className="popup-positioner" anchor={row} {...beside}>
             <Popover.Popup className="popup paint-popup">
               <Popover.Title className="popup-title">{label}</Popover.Title>
               {children}

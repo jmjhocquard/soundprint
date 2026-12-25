@@ -1,0 +1,145 @@
+import type { Page } from '@playwright/test';
+import type { ArtObject, Doc, DocObject, ShapeObject, TextObject } from '../src/doc/types.ts';
+import {
+  drag,
+  expect,
+  exportAs,
+  middle,
+  type Rect,
+  saveDocument,
+  settled,
+  stage,
+  test,
+} from './studio.ts';
+
+const panel = (page: Page) => page.getByRole('complementary', { name: 'Settings' });
+
+const documentOf = async (page: Page): Promise<Doc> =>
+  JSON.parse((await saveDocument(page)).bytes.toString());
+const kept = async <T extends DocObject>(page: Page, kind: T['kind']): Promise<T> => {
+  const { objects } = await documentOf(page);
+  return objects.find((object) => object.kind === kind) as T;
+};
+
+/** Selects what is at a place on the sheet, given in shares of its size. */
+async function select(page: Page, across: number, down: number, name: RegExp): Promise<void> {
+  const { x, y, width, height } = (await page.locator('.desk-sheet').boundingBox()) as Rect;
+  await page.mouse.click(x + width * across, y + height * down);
+  await expect(panel(page).getByRole('heading').first()).toHaveText(name);
+}
+const selectArt = (page: Page) => select(page, 0.5, 0.9, /^Strata/);
+const selectTitle = (page: Page) => select(page, 0.5, 0.12, /^BALLAST/);
+
+const pick = async (page: Page, label: string | RegExp, option: string) => {
+  await panel(page).getByRole('combobox', { name: label }).click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+  await settled(page);
+};
+
+test('draws another artwork, sets it, and undoes each step', async ({ studio }) => {
+  await selectArt(studio);
+  const before = await kept<ArtObject>(studio, 'art');
+  await pick(studio, 'Family', 'Wave');
+  await expect(panel(studio).getByRole('heading', { name: 'Wave', exact: false })).toBeVisible();
+  await panel(studio).getByRole('radio', { name: 'Pen' }).click();
+  await settled(studio);
+  const bar = panel(studio).getByRole('slider', { name: 'Reach' });
+  await bar.focus();
+  await studio.keyboard.press('Home');
+  await studio.keyboard.press('ArrowRight');
+  await studio.keyboard.press('ArrowRight');
+  await settled(studio);
+  const wave = await kept<ArtObject>(studio, 'art');
+  expect([wave.family, wave.form, wave.auto]).toEqual(['wave', 'pen', true]);
+  const least = Number(await bar.getAttribute('min'));
+  expect(wave.params.reach).toBeCloseTo(least + 2, 6);
+
+  await panel(studio).getByRole('radio', { name: 'Gradient', exact: true }).click();
+  await panel(studio).getByRole('button', { name: 'Add a colour' }).click();
+  await settled(studio);
+  const { colours } = await kept<ArtObject>(studio, 'art');
+  expect(colours).toMatchObject({ kind: 'ramp', steps: 8 });
+  expect(colours.kind === 'ramp' && colours.stops.length).toBe(4);
+
+  const undo = studio.getByRole('button', { name: /^Undo/ });
+  while ((await undo.getAttribute('aria-disabled')) !== 'true') await undo.click();
+  await settled(studio);
+  expect(await kept<ArtObject>(studio, 'art')).toEqual(before);
+});
+
+test('sets the words of a title in another font, colour and shape', async ({ studio }) => {
+  test.slow();
+  await selectTitle(studio);
+  await panel(studio).getByRole('textbox', { name: 'Title' }).fill('Night office');
+  await panel(studio).getByRole('combobox', { name: /^Font/ }).click();
+  await studio.getByRole('combobox', { name: 'Search fonts' }).fill('gloo');
+  await studio.getByRole('option', { name: /Gloock/ }).click();
+  await settled(studio);
+  let doc = await documentOf(studio);
+  expect(doc.details.title).toBe('Night office');
+  const title = (from: Doc) => from.objects.find(({ id }) => id === 'title') as TextObject;
+  expect(title(doc)).toMatchObject({ text: '{title}', auto: true, style: { font: 'gloock' } });
+
+  await panel(studio).getByRole('button', { name: /^Fill/ }).last().click();
+  const popup = studio.getByRole('dialog', { name: 'Fill' });
+  await popup.getByRole('radio', { name: 'Colour', exact: true }).click();
+  await popup.getByRole('textbox', { name: 'Own colour, hex value' }).fill('#c81e5a');
+  await studio.keyboard.press('Escape');
+  await expect(popup).toBeHidden();
+  await panel(studio).getByRole('radio', { name: 'Circle' }).click();
+  await settled(studio);
+  doc = await documentOf(studio);
+  expect(title(doc)).toMatchObject({ fill: '#c81e5a', curve: { kind: 'circle' } });
+  const svg = (await exportAs(studio, 'SVG')).bytes.toString();
+  expect(svg).toContain('#c81e5a');
+});
+
+test('changes a drawn shape', async ({ studio, isMobile }) => {
+  const sheet = (await studio.locator('.desk-sheet').boundingBox()) as Rect;
+  const [x, y] = middle(sheet);
+  await stage(studio).focus();
+  await studio.keyboard.press('r');
+  await drag(studio, [x - 40, y - 40], [x + 40, y + 30], { touch: isMobile });
+  await pick(studio, 'Kind', 'Star');
+  const points = panel(studio).getByRole('textbox', { name: 'Points' });
+  await points.fill('9');
+  await points.press('Enter');
+  await panel(studio)
+    .getByRole('button', { name: /^Outline/ })
+    .click();
+  const popup = studio.getByRole('dialog', { name: 'Outline' });
+  await popup.getByRole('radio', { name: 'Colour', exact: true }).click();
+  await popup.getByRole('radio', { name: 'Ink 2' }).click();
+  await studio.keyboard.press('Escape');
+  await pick(studio, 'Pattern', 'Dots');
+  expect(await kept<ShapeObject>(studio, 'shape')).toMatchObject({
+    ...{ shape: 'star', points: 9, stroke: 'ink2', dash: [0, 2], cap: 'round' },
+  });
+});
+
+test.describe('without a connection to the fonts', () => {
+  test.use({
+    // A list has to be wrapped, or it is taken for a fixture with settings.
+    expected: [[/Failed request: .*gloock/i, /Failed to load resource/i], { scope: 'test' }],
+  });
+
+  test('shows a stand-in, says so, and exports nothing wrong', async ({ studio }) => {
+    await studio.route(/fonts\/gloock\/.*\.woff2/, (route) => route.abort());
+    await selectTitle(studio);
+    await panel(studio).getByRole('combobox', { name: /^Font/ }).click();
+    await studio.getByRole('combobox', { name: 'Search fonts' }).fill('gloock');
+    await studio.getByRole('option', { name: /Gloock/ }).click();
+    await expect(panel(studio).getByText(/could not be loaded/)).toBeVisible();
+    await studio.getByRole('button', { name: 'Export' }).click();
+    const dialog = studio.getByRole('dialog', { name: 'Export' });
+    await dialog.getByRole('button', { name: /^Save/ }).click();
+    await expect(dialog.getByText('The typeface Gloock could not be loaded')).toBeVisible();
+    await studio.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    // Once the connection is back, asking again is enough.
+    await studio.unroute(/fonts\/gloock\/.*\.woff2/);
+    await panel(studio).getByRole('button', { name: 'Try again' }).click();
+    await expect(panel(studio).getByText(/could not be loaded/)).toBeHidden();
+    await exportAs(studio, 'SVG');
+  });
+});

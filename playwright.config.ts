@@ -29,6 +29,7 @@ export default defineConfig({
         'workspace.spec.ts',
         'studio.spec.ts',
         'studio-sheet.spec.ts',
+        'studio-inspector.spec.ts',
       ],
     },
   ],

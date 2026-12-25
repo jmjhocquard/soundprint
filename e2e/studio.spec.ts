@@ -114,7 +114,7 @@ test('types the title on the sheet, as one step', async ({ studio, isMobile }) =
     await studio.touchscreen.tap(...at);
     await studio.touchscreen.tap(...at);
   } else await studio.mouse.dblclick(...at);
-  const field = studio.getByRole('textbox', { name: 'Title' });
+  const field = studio.locator('.words').getByRole('textbox', { name: 'Title' });
   await expect(field).toBeFocused();
   await field.pressSequentially('Night bus');
   await field.press('Escape');

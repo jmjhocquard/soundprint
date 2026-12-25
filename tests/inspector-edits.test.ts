@@ -4,12 +4,17 @@ import { generate } from '../src/art/generate.ts';
 import { newMapping } from '../src/art/mapping.ts';
 import { fromClassic } from '../src/doc/classic.ts';
 import { readDoc } from '../src/doc/read.ts';
-import type { ArtObject, Doc, Leaf, Paint } from '../src/doc/types.ts';
+import type { ArtObject, Doc, Leaf, Paint, ShapeObject, TextObject } from '../src/doc/types.ts';
 import { adjust } from '../src/editor/adjust.ts';
 import * as art from '../src/editor/artwork.ts';
-import { middleOf, newArt, startOf } from '../src/editor/make.ts';
+import { middleOf, newArt, newShape, newText, startOf } from '../src/editor/make.ts';
 import * as paints from '../src/editor/paint.ts';
+import * as shapes from '../src/editor/shape.ts';
 import { find } from '../src/editor/tree.ts';
+import * as type from '../src/editor/type.ts';
+import { setShows, showsOf, wordsOf } from '../src/editor/words.ts';
+import { CATALOGUE } from '../src/fonts/catalogue.ts';
+import { nearestFace } from '../src/fonts/library.ts';
 import { type Evaluated, evaluate } from '../src/scene/evaluate.ts';
 import { PRESETS } from '../src/sheet/presets.ts';
 import { openingSettings } from '../src/studio/settings.ts';
@@ -197,5 +202,158 @@ describe('a paint', () => {
     ];
     expect(paints.reversed(stops).map(({ at }) => at)).toEqual([0, 0.7, 1]);
     expect(paints.reversed(paints.reversed(stops))).toEqual(stops);
+  });
+});
+
+describe('the type of a text', () => {
+  const doc = sheet();
+  const plain = newText(doc, 50, 50, { text: 'Night office' });
+  const familyOfFont = (id: string) =>
+    CATALOGUE.find((item) => item.id === id) as (typeof CATALOGUE)[0];
+
+  it('can be any named cut of any font, and is kept', () => {
+    const texts: TextObject[] = [];
+    for (const family of CATALOGUE) {
+      const moved = type.setFont(plain, family);
+      expect(moved.style.font).toBe(family.id);
+      const cuts = type.cutsOf(family);
+      expect(new Set(cuts.map(({ name }) => name)).size, family.id).toBe(cuts.length);
+      const faces = new Set(cuts.map((cut) => nearestFace(family, type.setCut(moved, cut).style)));
+      // Every file of a family can be reached by name.
+      expect(faces.size, family.id).toBe(family.faces.length);
+      for (const cut of cuts) {
+        const chosen = type.setCut(moved, cut);
+        expect(type.cutOf(cuts, chosen.style)?.name, `${family.id} ${cut.name}`).toBe(cut.name);
+      }
+      texts.push({ ...type.setCut(moved, cuts.at(-1) as type.NamedCut), id: `t-${family.id}` });
+    }
+    expectKept({ ...doc, objects: texts });
+  });
+
+  it('takes along what the next font can do, and nothing else', () => {
+    const schibsted = familyOfFont('schibsted-grotesk');
+    const heavy = type.setAxis(type.setFont(plain, schibsted), 'wght', 640);
+    const odd = type.setStyle(heavy, { italic: true, axes: { wght: 640, SOFT: 50 } });
+    const gloock = type.setFont(odd, familyOfFont('gloock'));
+    expect(gloock.style).toMatchObject({ italic: false, axes: { wght: 400 } });
+    const back = type.setFont(odd, schibsted);
+    expect(back.style.axes).toEqual({ wght: 640 });
+    expect(back.style.italic).toBe(schibsted.faces.some(({ italic }) => italic));
+  });
+
+  it('switches features on and off without leaving anything behind', () => {
+    const off = type.setFeature(plain, 'liga', false);
+    expect(off.style.features).toEqual({ liga: 0, clig: 0 });
+    expect(type.setFeature(off, 'liga', true).style.features).toEqual({});
+    const old = type.setFeature(type.setFeature(plain, 'lnum', true), 'onum', true);
+    expect(old.style.features).toEqual({ onum: 1 });
+  });
+
+  it('keeps its size when the box changes its ways', () => {
+    const shown = see(doc);
+    const title = shown.objects.get('title') as TextObject;
+    const block = shown.blocks.get('title');
+    expect(title.sizing.mode).toBe('fit');
+    for (const mode of ['natural', 'width', 'box'] as const) {
+      const next = adjust(doc, shown, ['title'], (leaf) =>
+        type.setSizing(leaf as TextObject, mode, block),
+      );
+      const after = see(next).blocks.get('title');
+      expect(after?.size, mode).toBeCloseTo(block?.size as number, 6);
+      expect(after?.lines.map(({ text }) => text)).toEqual(block?.lines.map(({ text }) => text));
+      expectKept(next);
+    }
+  });
+
+  it('leaves the layout only for what the layout decides', () => {
+    const shown = see(doc);
+    const stays = (change: (object: TextObject) => TextObject) => {
+      const next = adjust(doc, shown, ['title'], (leaf) => change(leaf as TextObject));
+      expectKept(next);
+      return find(next, 'title')?.auto ?? false;
+    };
+    expect(stays((object) => type.setStyle(object, { tracking: 0.05 }))).toBe(true);
+    expect(stays((object) => type.setStyle(object, { case: 'lower' }))).toBe(true);
+    expect(stays((object) => type.setFont(object, familyOfFont('gloock')))).toBe(true);
+    expect(stays((object) => type.setSize(object, 20))).toBe(false);
+    const given = shown.arranged.get('title')?.fill;
+    expect(stays((object) => ({ ...object, fill: '#ff0000' }))).toBe(given === undefined);
+  });
+
+  it('bends round a circle that holds the words, and back', () => {
+    const shown = see(doc);
+    const block = shown.blocks.get('title');
+    const round = adjust(doc, shown, ['title'], (leaf) =>
+      type.setCurve(leaf as TextObject, 'circle', block, doc.page),
+    );
+    expectKept(round);
+    const title = see(round).objects.get('title') as TextObject;
+    expect(title.place.width).toBe(title.place.height);
+    // The words go round once at most, and nothing of them leaves the sheet.
+    const share = title.style.size / (block?.size as number);
+    expect((block?.width as number) * share).toBeLessThan(title.place.width * Math.PI);
+    const reach = title.place.width / 2 + title.style.size;
+    for (const [at, length] of [
+      [title.place.x, doc.page.width],
+      [title.place.y, doc.page.height],
+    ] as const) {
+      expect(at - reach).toBeGreaterThan(-1e-6);
+      expect(at + reach).toBeLessThan(length + 1e-6);
+    }
+    const straight = adjust(round, see(round), ['title'], (leaf) =>
+      type.setCurve(leaf as TextObject, null, undefined, doc.page),
+    );
+    expect(find(straight, 'title')).not.toHaveProperty('curve');
+    expectKept(straight);
+  });
+});
+
+describe('what a text shows', () => {
+  it('can be a detail, a figure or words of its own', () => {
+    const doc = sheet();
+    const start = see(doc);
+    const own = setShows(doc, start, 'title', 'own');
+    expect(wordsOf(own, 'title')).toEqual({ value: 'Ballast', field: null });
+    const length = setShows(own, see(own), 'title', 'length');
+    const shown = see(length)
+      .blocks.get('title')
+      ?.lines.map(({ text }) => text);
+    expect(shown?.join('')).toMatch(/^\d+:\d\d$/);
+    const album = setShows(length, see(length), 'title', 'album');
+    expect(showsOf((find(album, 'title') as TextObject).text)).toBe('album');
+    // Nothing is there to be cut loose, and an empty text could not be found again.
+    const empty = setShows(album, see(album), 'title', 'own');
+    expect(wordsOf(empty, 'title')?.value).toBe('Text');
+    for (const next of [own, length, album, empty]) expectKept(next);
+    expect(setShows(doc, start, 'title', 'title')).toBe(doc);
+  });
+});
+
+describe('a shape', () => {
+  const doc = sheet();
+  const kinds = shapes.KINDS.map(({ id }) => id).filter((id) => id !== 'path');
+
+  it.each(kinds)('turns from %s into any other, stays visible and is kept', (from) => {
+    for (const to of kinds) {
+      const made = newShape(doc, from, { ...middleOf(doc, 0.3), height: from === 'line' ? 1 : 40 });
+      const next = shapes.setKind(made, to, 0.5);
+      expect(next.shape).toBe(to);
+      const seen = to === 'line' ? next.stroke : next.fill === 'none' ? next.stroke : next.fill;
+      expect(seen, `${from} to ${to}`).toBe('ink1');
+      if (next.stroke !== 'none') expect(next.strokeWidth).toBeGreaterThan(0);
+      if (to !== 'line') expect(next.place.height).toBeGreaterThan(5);
+      expectKept({ ...doc, objects: [...doc.objects, next] });
+    }
+  });
+
+  it('has patterns that can be told from each other', () => {
+    const line: ShapeObject = newShape(doc, 'line', middleOf(doc, 0.3));
+    for (const { id } of shapes.DASHES) {
+      const next = shapes.setDash(line, id);
+      expect(shapes.dashOf(next)).toBe(id);
+      expectKept({ ...doc, objects: [next] });
+    }
+    expect(shapes.dashOf({ ...line, dash: [1, 1, 5] })).toBeNull();
+    expect(shapes.setDash(shapes.setDash(line, 'dashes'), 'solid')).toEqual(line);
   });
 });

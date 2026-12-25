@@ -94,7 +94,7 @@ interface FaderProps {
 
 /** A slider and a number that are one control. The whole bar can be grabbed. */
 export function Fader({ label, hint, value, rest, min, max, step, unit, onChange }: FaderProps) {
-  const digits = step < 1 ? 1 : 0;
+  const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
   const format: Intl.NumberFormatOptions = {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
