@@ -1,0 +1,147 @@
+import type { Page } from '@playwright/test';
+import { toneFile } from './sound.ts';
+import { expect, openPanel, stage, test } from './studio.ts';
+
+/** Everything here is done without a pointer, on the desk with all its panels. */
+const layers = (page: Page) => page.getByRole('list', { name: 'Layers, front to back' });
+const names = (page: Page) => layers(page).locator('.layer-name');
+const told = (page: Page) => page.getByRole('log');
+
+test('presses the button that has the focus, and plays nothing', async ({ studio }) => {
+  const name = names(studio).first();
+  await name.focus();
+  await studio.keyboard.press('ArrowRight');
+  await studio.keyboard.press('ArrowRight');
+  const hide = layers(studio)
+    .getByRole('button', { name: /^Hide / })
+    .first();
+  await expect(hide).toBeFocused();
+  for (const [key, on] of [
+    ['Space', 'true'],
+    ['Enter', 'false'],
+  ] as const) {
+    await studio.keyboard.press(key);
+    await expect(hide).toHaveAttribute('aria-pressed', on);
+  }
+  await expect(studio.getByRole('button', { name: 'Pause' })).toHaveCount(0);
+
+  await stage(studio).press('p');
+  const back = studio.getByRole('button', { name: 'Back to editing' });
+  await back.focus();
+  await studio.keyboard.press('Space');
+  await expect(back).toHaveCount(0);
+  await expect(studio.getByRole('button', { name: 'Pause' })).toHaveCount(0);
+});
+
+test('closes a message, and goes on beside it', async ({ studio }) => {
+  await studio.getByLabel('Audio file').setInputFiles({
+    ...{ name: 'broken.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('no sound') },
+  });
+  const alert = studio.getByRole('alert').filter({ hasText: 'broken.mp3' });
+  await alert.getByRole('button', { name: 'Close' }).focus();
+  await studio.keyboard.press('Enter');
+  await expect(alert).toHaveCount(0);
+  expect(await studio.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
+});
+
+test('adds objects from the toolbar, by letter and from the menu', async ({ studio }) => {
+  const before = await names(studio).count();
+  await stage(studio).focus();
+  await studio.keyboard.press('a');
+  await studio.keyboard.press('Enter');
+  await expect(names(studio)).toHaveCount(before + 1);
+  await expect(studio.locator('.mark-selected')).toHaveCount(1);
+  await expect(stage(studio)).toBeFocused();
+  await expect(told(studio)).toContainText('Add artwork.');
+
+  await studio.getByRole('button', { name: 'Artwork (A)' }).focus();
+  await studio.keyboard.press('Enter');
+  await expect(names(studio)).toHaveCount(before + 2);
+  await expect(stage(studio)).toBeFocused();
+
+  await studio.getByRole('button', { name: /^Shapes/ }).focus();
+  await studio.keyboard.press('Enter');
+  await studio.getByRole('menuitem', { name: 'Ellipse' }).focus();
+  await studio.keyboard.press('Enter');
+  await expect(names(studio)).toHaveCount(before + 3);
+  await expect(stage(studio)).toBeFocused();
+  await studio.keyboard.press('ArrowRight');
+  await expect(told(studio)).toContainText(/^Move\. Left .+, top .+\./);
+  await studio.keyboard.press('ControlOrMeta+z');
+  await expect(told(studio)).toContainText('Undone: Move.');
+
+  await studio.keyboard.press('Escape');
+  await studio.keyboard.press('t');
+  await studio.keyboard.press('Enter');
+  await expect(names(studio)).toHaveCount(before + 4);
+  await studio.keyboard.type('By hand');
+  await studio.keyboard.press('Escape');
+  await expect(names(studio).filter({ hasText: 'By hand' })).toHaveCount(1);
+});
+
+test('has a place to go on from when what had the focus is gone', async ({ studio }) => {
+  await names(studio).first().focus();
+  await studio.keyboard.press('Enter');
+  const before = await names(studio).count();
+  await studio.keyboard.press('Delete');
+  await expect(names(studio)).toHaveCount(before - 1);
+  await expect(layers(studio).locator('.layer-name:focus')).toHaveCount(1);
+  const name = names(studio).first();
+  await name.focus();
+  await studio.keyboard.press('F2');
+  await studio.keyboard.type('Renamed');
+  await studio.keyboard.press('Enter');
+  await expect(names(studio).filter({ hasText: 'Renamed' })).toBeFocused();
+});
+
+test('is one stop for Tab in the list, and F6 goes from part to part', async ({ studio }) => {
+  await expect(layers(studio).locator('button[tabindex="0"]')).toHaveCount(1);
+  await stage(studio).focus();
+  const part = () =>
+    studio.evaluate(() =>
+      ['.header', '.desk-side', '.desk-stage', '.desk-sound', '.desk-inspector'].find((one) =>
+        document.activeElement?.closest(one),
+      ),
+    );
+  const seen: unknown[] = [];
+  for (let i = 0; i < 5; i++) {
+    await studio.keyboard.press('F6');
+    seen.push(await part());
+  }
+  expect(seen).toEqual(['.desk-sound', '.desk-inspector', '.header', '.desk-side', '.desk-stage']);
+  await studio.keyboard.press('Shift+F6');
+  expect(await part()).toBe('.desk-side');
+});
+
+test('leaves single letters alone once they are turned off', async ({ studio }) => {
+  await stage(studio).press('?');
+  const help = studio.getByRole('dialog');
+  await help.getByRole('switch', { name: 'Single-key shortcuts' }).press('Space');
+  await studio.keyboard.press('Escape');
+  await stage(studio).press('p');
+  await stage(studio).press('?');
+  await expect(help).toHaveCount(0);
+  await expect(studio.getByRole('button', { name: 'Back to editing' })).toHaveCount(0);
+  await stage(studio).press('ControlOrMeta+a');
+  await expect(studio.locator('.mark-selected').first()).toBeVisible();
+});
+
+test('says what is wrong with the code of a colour', async ({ studio }) => {
+  await openPanel(studio, 'Settings');
+  const code = studio.getByRole('textbox', { name: /hex value$/ }).first();
+  const was = await code.inputValue();
+  await code.fill('#12');
+  await code.press('Tab');
+  await expect(code).toHaveAttribute('aria-invalid', 'true');
+  await expect(studio.getByText('Six digits from 0 to F')).toBeVisible();
+  await expect(code).toHaveValue('#12');
+  await code.fill('');
+  await code.press('Tab');
+  await expect(code).toHaveValue(was);
+  await expect(studio.getByText('Six digits from 0 to F')).toHaveCount(0);
+});
+
+test('says that a sound is open', async ({ studio }) => {
+  await studio.getByLabel('Audio file').setInputFiles(await toneFile());
+  await expect(told(studio)).toContainText(' is open.');
+});

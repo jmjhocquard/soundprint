@@ -209,7 +209,7 @@ function Shelf(props: ShelfProps) {
                       binned.length === 1
                         ? 'Remove one document for good?'
                         : `Remove ${binned.length} documents for good?`,
-                    text: 'They cannot be brought back after that.',
+                    text: 'Nothing can bring back what is removed here.',
                     yes: 'Remove for good',
                     work: async () => store?.remove(binned.map(({ id }) => id)),
                   })

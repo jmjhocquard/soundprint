@@ -418,6 +418,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
     if (!known) return loader.openDemo(id);
     loader.cancel();
     editor.edit('Change sound', (now) => setSound(now, { id, name: known.name }));
+    say(`${known.name} is open.`);
   };
   const { activity } = loader;
   const sound = session.sound(view.doc.sound?.id);
