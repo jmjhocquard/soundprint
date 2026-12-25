@@ -15,6 +15,16 @@ const MOST_LETTERS = 16_000;
 
 export type Linked = { doc: Doc } | 'broken' | 'newer' | null;
 
+let following = false;
+/** Whether the page is about to load again for the link in its address, which has to stay there. */
+export const isFollowing = (): boolean => following;
+/** Loads the page again with this link. Saving what was open may have taken it out of the address. */
+export function followLink(hash: string): void {
+  following = true;
+  window.history.replaceState(null, '', hash);
+  window.location.reload();
+}
+
 export const hasLink = (hash: string): boolean => hash.startsWith(KEY) || hash.startsWith(OLD_KEY);
 
 /** The sheet of a link. Links come from anywhere, so they are read as strictly as files. */

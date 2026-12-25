@@ -52,7 +52,7 @@ import { Inspector } from './Inspector.tsx';
 import { Wordmark } from './icons.tsx';
 import type { Keeper } from './keeper.ts';
 import type { Sight } from './keys.ts';
-import { linkTo, readLink } from './links.ts';
+import { followLink, linkTo, readLink } from './links.ts';
 import { ObjectMenu } from './ObjectMenu.tsx';
 import { PresetBrowser } from './PresetBrowser.tsx';
 import { Layers } from './panels/Layers.tsx';
@@ -256,12 +256,13 @@ export function App({ session, keeper, shelf, came }: Studio) {
     });
   // A link opened in this same tab changes only the address, so the page does not load again.
   const follow = useEffectEvent(async () => {
-    const link = await readLink(window.location.hash);
+    const { hash } = window.location;
+    const link = await readLink(hash);
     if (link === null) return;
     if (typeof link === 'string') return alert(TROUBLE_AT_START[`${link}-link`]);
     await replace(async (force) => {
       if (!force && !(await keeper.flush())) return false;
-      window.location.reload();
+      followLink(hash);
       return true;
     });
   });

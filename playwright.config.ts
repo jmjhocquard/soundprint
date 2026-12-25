@@ -19,7 +19,17 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], ...desktop } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'], ...desktop } },
+    {
+      name: 'firefox',
+      use: {
+        ...devices['Desktop Firefox'],
+        ...desktop,
+        // Firefox opens a WebP in a new tab after saving it, and then reports no download.
+        launchOptions: {
+          firefoxUserPrefs: { 'browser.download.viewableInternally.enabledTypes': '' },
+        },
+      },
+    },
     { name: 'webkit', use: { ...devices['Desktop Safari'], ...desktop } },
     {
       name: 'phone',

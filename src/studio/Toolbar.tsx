@@ -74,8 +74,9 @@ export function Toolbar({ tool, onTool, onAdd, onPicture, onTexture }: ToolbarPr
       ))}
       <Button bare label="Picture" icon={<ImageIcon size={18} />} onClick={onPicture} />
       <Menu.Root
-        onOpenChange={() => {
-          [pointed.current, added.current] = [false, false];
+        onOpenChange={(open) => {
+          // Not when it closes: where the focus goes depends on what was chosen.
+          if (open) [pointed.current, added.current] = [false, false];
         }}
       >
         <Menu.Trigger

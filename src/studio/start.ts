@@ -7,7 +7,7 @@ import { PRESETS } from '../v1/presets.ts';
 import { openingSettings } from '../v1/settings.ts';
 import { pictureOf } from './files.ts';
 import { Keeper, type Notes } from './keeper.ts';
-import { hasLink, readLink } from './links.ts';
+import { hasLink, isFollowing, readLink } from './links.ts';
 import { PresetShelf } from './presetShelf.ts';
 import { Session, type Sound } from './session.ts';
 import { keyOf, loadDemo } from './sources.ts';
@@ -175,7 +175,8 @@ export async function openStudio(): Promise<Studio> {
   const remember = () => {
     const { state } = keeper.keeping;
     // From here on the document is another than the one in the address.
-    if (hasLink(window.location.hash) && (state !== 'untouched' || keeper.id !== arrived)) {
+    const stale = hasLink(window.location.hash) && !isFollowing();
+    if (stale && (state !== 'untouched' || keeper.id !== arrived)) {
       const { pathname, search } = window.location;
       window.history.replaceState(null, '', pathname + search);
     }

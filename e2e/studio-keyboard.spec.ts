@@ -33,15 +33,20 @@ test('presses the button that has the focus, and plays nothing', async ({ studio
   await expect(studio.getByRole('button', { name: 'Pause' })).toHaveCount(0);
 });
 
-test('closes a message, and goes on beside it', async ({ studio }) => {
-  await studio.getByLabel('Audio file').setInputFiles({
-    ...{ name: 'broken.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('no sound') },
+test.describe('with a file that is broken', () => {
+  // Firefox says itself that it cannot read the file.
+  test.use({ expected: [[/could not be decoded/], { scope: 'test' }] });
+
+  test('closes a message, and goes on beside it', async ({ studio }) => {
+    await studio.getByLabel('Audio file').setInputFiles({
+      ...{ name: 'broken.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('no sound') },
+    });
+    const alert = studio.getByRole('alert').filter({ hasText: 'broken.mp3' });
+    await alert.getByRole('button', { name: 'Close' }).focus();
+    await studio.keyboard.press('Enter');
+    await expect(alert).toHaveCount(0);
+    expect(await studio.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
   });
-  const alert = studio.getByRole('alert').filter({ hasText: 'broken.mp3' });
-  await alert.getByRole('button', { name: 'Close' }).focus();
-  await studio.keyboard.press('Enter');
-  await expect(alert).toHaveCount(0);
-  expect(await studio.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
 });
 
 test('adds objects from the toolbar, by letter and from the menu', async ({ studio }) => {

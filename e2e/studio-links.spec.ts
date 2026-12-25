@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { openingSettings } from '../src/v1/settings.ts';
 import { encodeSettings } from '../tests/support/v1/settings.ts';
 import { documentOf } from './sound.ts';
-import { expect, HOME, settled, test } from './studio.ts';
+import { expect, HOME, openPanel, settled, test } from './studio.ts';
 
 const opening = openingSettings(
   { title: 'Ballast', artist: 'Soundprint demo', note: '' },
@@ -12,6 +12,7 @@ const opening = openingSettings(
 const OLD = `#s=${encodeSettings({ ...opening, title: 'Été & 夜' })}`;
 
 async function rename(page: Page, title: string): Promise<void> {
+  await openPanel(page, 'Settings');
   const field = page.getByRole('textbox', { name: 'Title', exact: true });
   await field.fill(title);
   await field.press('Tab');
