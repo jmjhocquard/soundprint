@@ -11,6 +11,7 @@ import {
   type Store,
   type StoreTrouble,
 } from '../storage/store.ts';
+import { Ask } from './Ask.tsx';
 import { Button } from './controls.tsx';
 import { download } from './download.ts';
 import { NameField } from './fields.tsx';
@@ -65,6 +66,13 @@ type ShelfProps = Omit<DocumentsProps, 'open' | 'onOpen'> & {
   onClose(): void;
 };
 
+interface Question {
+  title: string;
+  text: string;
+  yes: string;
+  work(): Promise<unknown>;
+}
+
 interface Kept {
   heads: readonly Head[];
   fonts: readonly KeptFont[];
@@ -89,6 +97,8 @@ function Shelf(props: ShelfProps) {
   const [kept, setKept] = useState<Kept | null>(null);
   const [trouble, setTrouble] = useState('');
   const [renaming, setRenaming] = useState<string | null>(null);
+  /** Something that cannot be undone, until it has been answered. */
+  const [asked, setAsked] = useState<Question | null>(null);
 
   const refresh = useCallback(async () => {
     if (!store) return;
@@ -193,7 +203,17 @@ function Shelf(props: ShelfProps) {
               <p>They are removed for good after {BIN_DAYS} days.</p>
               <Button
                 label="Remove all now"
-                onClick={() => run(async () => store?.remove(binned.map(({ id }) => id)))}
+                onClick={() =>
+                  setAsked({
+                    title:
+                      binned.length === 1
+                        ? 'Remove one document for good?'
+                        : `Remove ${binned.length} documents for good?`,
+                    text: 'They cannot be brought back after that.',
+                    yes: 'Remove for good',
+                    work: async () => store?.remove(binned.map(({ id }) => id)),
+                  })
+                }
               />
             </div>
             <ul>
@@ -218,13 +238,43 @@ function Shelf(props: ShelfProps) {
                 <li key={key} className="documents-row">
                   <span>{name}</span>
                   <span>{sizeOf(bytes.byteLength)}</span>
-                  <Button label="Remove" onClick={() => run(async () => store?.removeFont(key))} />
+                  <Button
+                    label="Remove"
+                    onClick={() =>
+                      setAsked({
+                        title: `Remove ${name}?`,
+                        text: 'Documents that use this font will lack it from the next visit on, until you add its file again.',
+                        yes: 'Remove the font',
+                        work: async () => store?.removeFont(key),
+                      })
+                    }
+                  />
                 </li>
               ))}
             </ul>
           </section>
         )}
       </div>
+      <Ask
+        open={asked !== null}
+        title={asked?.title ?? ''}
+        onStay={() => setAsked(null)}
+        ways={
+          <>
+            <Button
+              solid
+              label={asked?.yes ?? ''}
+              onClick={() => {
+                setAsked(null);
+                if (asked) run(asked.work);
+              }}
+            />
+            <Button label="Keep" onClick={() => setAsked(null)} />
+          </>
+        }
+      >
+        {asked?.text}
+      </Ask>
       <footer className="documents-foot">
         <p>
           Documents stay in this browser, on this computer

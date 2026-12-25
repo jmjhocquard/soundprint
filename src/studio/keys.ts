@@ -23,6 +23,12 @@ export interface KeyHost {
   /** What Escape does once nothing is left to let go of. False when that is nothing. */
   leave(): boolean;
   tool(tool: Tool): void;
+  /** Adds what the tool draws, in the middle of what is seen. False when it draws nothing. */
+  place(): boolean;
+  /** Moves the view, in steps. False when the keyboard is not on the sheet itself. */
+  pan(x: number, y: number): boolean;
+  /** Whether keys without Control or Command do something. They get in the way of dictation. */
+  singles(): boolean;
   /** Shows or hides something, or turns lining up on or off. */
   toggle(what: Sight): void;
   /** Starts or stops the sound. */
@@ -100,6 +106,7 @@ export class Keys {
       this.#host.glide(true);
       return true;
     }
+    if (!press.mod && isCharacter(press) && !this.#host.singles()) return false;
     if (press.mod && !press.alt && this.#file(press)) return true;
     if (press.key === '?' && focus === 'sheet' && !press.mod) {
       if (!press.repeat) this.#host.help();
@@ -172,6 +179,8 @@ export class Keys {
     if (arrow) return this.#nudge(arrow, press.shift);
     switch (press.key) {
       case 'Enter': {
+        // Held, it would open at once what it has just added.
+        if (press.repeat || this.#host.place()) return true;
         const [only] = selection;
         if (selection.length !== 1 || only === undefined) return false;
         enter(only);
@@ -225,7 +234,8 @@ export class Keys {
   }
 
   #nudge([x, y]: readonly [number, number], far: boolean): boolean {
-    const { editor } = this.#host;
+    const { editor, pan } = this.#host;
+    if (editor.view.selection.length === 0) return pan(far ? x * 5 : x, far ? y * 5 : y);
     const ids = editor.view.selection.filter((id) => !isHeld(editor.doc, id));
     if (ids.length === 0) return false;
     const step = nudgeOf(editor.doc.page.unit) * (far ? 10 : 1);
@@ -250,13 +260,18 @@ export class Keys {
 }
 
 const isLetter = ({ key }: Press) => /^[a-z]$/i.test(key);
+/** Whether a key writes something, unlike Enter, Delete or an arrow. */
+const isCharacter = ({ key }: Press) => key !== ' ' && [...key].length === 1;
 
 const TYPED =
   'textarea, select, [contenteditable], input:not([type]), input[type="text"], input[type="search"], input[type="number"], input[type="url"], input[type="color"]';
 
+/** These have the keyboard to themselves. */
+export const ALONE = '[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"]';
+
 export function focusOf(target: EventTarget | null): Focus {
   if (!(target instanceof Element) || target === document.body) return 'sheet';
-  // A menu or a dialog has the keyboard to itself.
-  if (target.closest(`${TYPED}, [role="menu"], [role="dialog"], [role="listbox"]`)) return 'typing';
-  return target.closest('[data-keys]') ? 'sheet' : 'control';
+  if (target.closest(`${TYPED}, ${ALONE}`)) return 'typing';
+  // A button on the sheet is still a button: Space and Enter press it.
+  return target.closest('button, a, [data-keys]')?.matches('[data-keys]') ? 'sheet' : 'control';
 }

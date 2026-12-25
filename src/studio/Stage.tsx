@@ -15,7 +15,16 @@ import type { SnapTo } from '../editor/snap.ts';
 import { drawScene } from '../output/canvas.ts';
 import type { Pictures } from '../output/rasters.ts';
 import type { Scene } from '../scene/types.ts';
-import { ACTUAL_SIZE, type Camera, fitted, held, nextStop, panned, zoomed } from './camera.ts';
+import {
+  ACTUAL_SIZE,
+  type Camera,
+  fitted,
+  held,
+  nextStop,
+  panned,
+  toPage,
+  zoomed,
+} from './camera.ts';
 import {
   type Drawable,
   Hand,
@@ -43,6 +52,10 @@ export interface StageHandle {
   busy(): boolean;
   /** Counts the times a pointer has moved the view. */
   moves(): number;
+  /** The middle of what is seen of the page. */
+  middle(): Point;
+  /** Moves the view by steps. */
+  pan(x: number, y: number): void;
   /** Shows a moment in motion in the place of the sheet. Null brings the sheet back. */
   show(moment: Scene | null): void;
 }
@@ -62,6 +75,8 @@ export interface StageProps {
   rulers: boolean;
   /** A guide was pulled out of a ruler. */
   onGuide(): void;
+  /** Whether each press adds to the selection, for those who cannot hold Shift. */
+  several: boolean;
   /** Only the picture, without anything to work on it. */
   clean: boolean;
   length(millimetres: number): string;
@@ -76,6 +91,8 @@ export interface StageProps {
 }
 
 const INSET = 32;
+/** Pixels that an arrow key moves the view by. */
+const PAN = 40;
 
 /** The sheet, and everything that is done to it with a pointer. */
 export function Stage(props: StageProps) {
@@ -150,6 +167,13 @@ export function Stage(props: StageProps) {
     },
     busy: () => hand.busy,
     moves: () => moves.current,
+    middle: () => {
+      const [from, to] = [toPage(camera, 0, 0), toPage(camera, size.width, size.height)];
+      const between = (low: number, high: number, whole: number) =>
+        low < whole && high > 0 ? (Math.max(0, low) + Math.min(whole, high)) / 2 : whole / 2;
+      return { x: between(from.x, to.x, page.width), y: between(from.y, to.y, page.height) };
+    },
+    pan: (dx, dy) => place(panned(camera, -dx * PAN, -dy * PAN)),
     show: (scene) => {
       moment.current = scene;
       paint();
@@ -247,15 +271,25 @@ export function Stage(props: StageProps) {
     };
   };
 
+  /** False once a key was pressed: a menu that a key opens is about what is selected. */
+  const pointed = useRef(false);
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls
+    // Its keys are its own, like those of a drawing program. Without this role a screen
+    // reader would keep the arrows and the letters to itself.
     <div
       ref={root}
       className="desk-stage"
       data-keys
-      role="group"
+      role="application"
+      aria-roledescription="canvas"
       aria-label="Sheet"
-      aria-describedby="stage-help"
+      aria-describedby="stage-says stage-help"
+      onKeyDownCapture={() => {
+        pointed.current = false;
+      }}
+      onPointerDownCapture={() => {
+        pointed.current = true;
+      }}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys move what is selected
       tabIndex={0}
       data-busy={marks.busy || undefined}
@@ -266,7 +300,8 @@ export function Stage(props: StageProps) {
         // The middle button would start the browser's own scrolling.
         if (event.button === 1) event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
-        hand.down(touch(event), event.timeStamp);
+        const now = touch(event);
+        hand.down({ ...now, shift: now.shift || props.several }, event.timeStamp);
       }}
       onMouseDown={(event) => {
         // The browser would take the focus back from the words that a double click opens.
@@ -288,13 +323,14 @@ export function Stage(props: StageProps) {
           event.stopPropagation();
           return;
         }
+        if (!pointed.current) return;
         const bounds = event.currentTarget.getBoundingClientRect();
         hand.aim(event.clientX - bounds.left, event.clientY - bounds.top);
       }}
     >
       <p id="stage-help" className="unseen">
-        Arrow keys move what is selected. Enter edits it, Escape lets go of it. All objects are
-        listed under Layers.
+        Arrow keys move what is selected. Enter edits it, Escape lets go of it. With a tool such as
+        Text or Artwork, Enter adds one. All objects are listed under Layers.
       </p>
       {ready && (
         <div
@@ -308,6 +344,7 @@ export function Stage(props: StageProps) {
       )}
       <canvas
         ref={canvas}
+        id="stage-says"
         className="desk-canvas"
         role="img"
         aria-label={describe(view)}
@@ -343,6 +380,8 @@ export function Stage(props: StageProps) {
   );
 }
 
+const LIST = new Intl.ListFormat('en');
+
 /** What is on the sheet, for people who cannot see it. */
 function describe({ doc, shown }: View): string {
   const words = [...shown.blocks.values()]
@@ -353,10 +392,18 @@ function describe({ doc, shown }: View): string {
         .trim(),
     )
     .filter(Boolean);
-  const art = [...shown.objects.values()].filter(({ kind, hidden }) => kind === 'art' && !hidden);
+  const count = (wanted: string, one: string, many: string) => {
+    const { length } = [...shown.objects.values()].filter(
+      ({ kind, hidden }) => kind === wanted && !hidden,
+    );
+    return length === 1 ? one : length ? `${length} ${many}` : null;
+  };
   const parts = [
-    art.length === 1 ? 'an artwork' : art.length ? `${art.length} artworks` : null,
+    count('art', 'an artwork', 'artworks'),
+    count('shape', 'a shape', 'shapes'),
+    count('image', 'a picture', 'pictures'),
+    count('texture', 'a texture', 'textures'),
     words.length ? `the words ${words.slice(0, 6).join(', ')}` : null,
   ].filter(Boolean);
-  return `${doc.name || 'Untitled sheet'}${parts.length ? `: ${parts.join(' and ')}` : ''}.`;
+  return `${doc.name || 'Untitled sheet'}${parts.length ? `: ${LIST.format(parts as string[])}` : ''}.`;
 }

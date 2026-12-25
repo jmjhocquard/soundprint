@@ -1,16 +1,20 @@
-import { Component, type ReactNode } from 'react';
+import { Component, type ReactNode, useEffect, useRef } from 'react';
 import { forgetLast } from './start.ts';
 
 /** What is shown when the studio itself breaks. The documents are not part of that, and it says so. */
 export function Fault() {
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), []);
   const startAnew = () => {
     forgetLast();
     window.location.replace(window.location.pathname);
   };
   return (
     <main className="fault">
-      <h1>Soundprint has stopped</h1>
-      <p>
+      <h1 ref={title} tabIndex={-1}>
+        Soundprint has stopped
+      </h1>
+      <p role="alert">
         Something went wrong in the page. What was kept in this browser is still there. If the page
         stops again, begin with a new sheet and open the others from Documents.
       </p>

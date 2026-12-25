@@ -71,6 +71,14 @@ button:disabled {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
+::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+/* A heading only takes the focus when what had it is gone. */
+[tabindex="-1"]:is(h1, h2):focus {
+  outline: 0;
+}
 .transport :focus-visible,
 .message :focus-visible {
   outline-color: #fff;
@@ -229,6 +237,13 @@ button:disabled {
   width: max-content;
   max-width: calc(100% - 24px);
   transform: translateX(-50%);
+}
+.messages > div {
+  display: grid;
+  gap: 8px;
+}
+.messages > div:empty {
+  margin-bottom: -8px;
 }
 
 .message {
@@ -945,6 +960,22 @@ input[type="text"]:focus-visible {
   }
   .switch-thumb {
     height: 14px;
+  }
+  /* These show colours, which are what they are about. */
+  .chip,
+  .swatches,
+  .swatches span {
+    forced-color-adjust: none;
+  }
+  .forms-item[data-highlighted],
+  .fonts-item[data-highlighted],
+  .browser-row[aria-selected="true"],
+  .browser-shelf[aria-pressed="true"],
+  .layer[data-chosen],
+  .dock button[aria-pressed="true"],
+  .splitter:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
   .menu-item[data-highlighted] {
     color: HighlightText;

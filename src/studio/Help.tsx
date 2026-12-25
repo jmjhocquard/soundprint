@@ -3,7 +3,7 @@ import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { useRef } from 'react';
 import { version } from '../../package.json';
 import { written } from './commands.ts';
-import { Button } from './controls.tsx';
+import { Button, Toggle } from './controls.tsx';
 import { SHORTCUTS } from './shortcuts.ts';
 
 const SOURCE = 'https://github.com/jmjhocquard/soundprint';
@@ -17,10 +17,13 @@ const LINKS = [
 interface HelpProps {
   open: boolean;
   onOpen(open: boolean): void;
+  /** Whether single letters are shortcuts. */
+  singles: boolean;
+  onSingles(on: boolean): void;
 }
 
 /** Every shortcut, and where to read more. */
-export function Help({ open, onOpen }: HelpProps) {
+export function Help({ open, onOpen, singles, onSingles }: HelpProps) {
   const close = useRef<HTMLButtonElement>(null);
   return (
     <Dialog.Root open={open} onOpenChange={onOpen}>
@@ -64,6 +67,12 @@ export function Help({ open, onOpen }: HelpProps) {
               Single keys work while the sheet or the list of layers has the focus. Click the sheet,
               or go there with Tab.
             </p>
+            <Toggle
+              label="Single-key shortcuts"
+              hint="Turn them off if you speak to your computer, or press keys by accident. Those with Ctrl, Delete and the arrows stay."
+              checked={singles}
+              onChange={onSingles}
+            />
           </section>
           <footer className="film-foot help-foot">
             <nav aria-label="More about Soundprint">

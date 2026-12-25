@@ -9,7 +9,7 @@ const PARTS: readonly (readonly Command[])[] = [
   [C.toLayout, C.outOfLayout],
   [C.duplicate, C.remove],
   [C.group, C.mask, C.onLine, C.ungroup],
-  [C.front, C.forward, C.backward, C.back],
+  [C.front, C.forward, C.backward, C.back, C.intoGroup, C.outOfGroup],
   [C.flipX, C.flipY],
   [C.lock, C.unlock, C.hide],
   [C.selectAll],

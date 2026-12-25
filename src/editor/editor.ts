@@ -14,6 +14,12 @@ export interface View {
   steps: { undo: string | null; redo: string | null };
 }
 
+/** The last step that was made, or taken back or forward. */
+export interface Lately {
+  how: 'did' | 'undid' | 'redid';
+  label: string;
+}
+
 /** An edit made of many small ones, each worked out from where it began. */
 export interface Gesture {
   readonly doc: Doc;
@@ -34,6 +40,7 @@ export class Editor {
   #shown: { doc: Doc; is: Evaluated } | null = null;
   #view: View | null = null;
   #gestures = 0;
+  #lately: Lately | null = null;
 
   constructor(doc: Doc, resources: Resources) {
     this.#resources = resources;
@@ -56,6 +63,11 @@ export class Editor {
       steps: steps(this.#history),
     };
     return this.#view;
+  }
+
+  /** What was done last. Another object each time. */
+  get lately(): Lately | null {
+    return this.#lately;
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -86,6 +98,7 @@ export class Editor {
     this.#history = begin(doc);
     this.#selection = [];
     this.#inside = null;
+    this.#lately = null;
     this.#changed();
   }
 
@@ -129,10 +142,14 @@ export class Editor {
   }
 
   undo(): void {
+    const label = steps(this.#history).undo;
+    if (label !== null) this.#lately = { how: 'undid', label };
     this.#step(undo(this.#history));
   }
 
   redo(): void {
+    const label = steps(this.#history).redo;
+    if (label !== null) this.#lately = { how: 'redid', label };
     this.#step(redo(this.#history));
   }
 
@@ -158,6 +175,7 @@ export class Editor {
       for (const listener of [...this.#refusals]) listener();
       return false;
     }
+    if (doc !== this.doc) this.#lately = { how: 'did', label };
     this.#step(commit(this.#history, doc, label, gesture));
     return true;
   }

@@ -4,7 +4,7 @@ import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
 import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { DEMOS } from '../audio/demos.ts';
 import { type DetailField, type Doc, type SeriesSheet, VARIES } from '../doc/types.ts';
 import { paramsOf } from '../editor/artwork.ts';
@@ -47,6 +47,8 @@ interface SeriesProps {
   onOpen(open: boolean): void;
   /** Opens a kept document in the place of this one. */
   onPick(id: string): void;
+  /** It was closed while files were being made, which ends that. */
+  onStop(): void;
 }
 
 /** Several sheets from one pattern: an album, or one track drawn several ways. */
@@ -75,7 +77,8 @@ type BoardProps = Omit<SeriesProps, 'open' | 'onOpen'> & {
 type Said = { tone: 'busy' | 'done' | 'failed'; text: string; undo?: boolean };
 type Part = 'back' | 'on' | 'more';
 
-function Board({ session, keeper, view, tracks, close, onClose, onPick }: BoardProps) {
+function Board(props: BoardProps) {
+  const { session, keeper, view, tracks, close, onClose, onPick, onStop } = props;
   const { editor } = session;
   const { doc, shown } = view;
   const [make] = useState(sheetMaker);
@@ -98,7 +101,12 @@ function Board({ session, keeper, view, tracks, close, onClose, onPick }: BoardP
   const sizes = pngChoices(shown.scene, page.unit, withBleed);
   const busy = said?.tone === 'busy';
 
-  useEffect(() => () => running.current?.abort(), []);
+  const stop = useEffectEvent(() => {
+    if (!running.current) return;
+    running.current.abort();
+    onStop();
+  });
+  useEffect(() => () => stop(), []);
 
   // One after another. What is still not here then has to come from the person.
   const ids = [...new Set(sheets.map(({ sound }) => sound.id))].join(' ');
@@ -316,7 +324,7 @@ function Board({ session, keeper, view, tracks, close, onClose, onPick }: BoardP
               ))}
               {warnings.length > 6 && <li>And {warnings.length - 6} more files.</li>}
             </ul>
-            <Button bare label="Dismiss" icon={<XIcon size={16} />} onClick={tracks.dismiss} />
+            <Button bare label="Close" icon={<XIcon size={16} />} onClick={tracks.dismiss} />
           </div>
         )}
         {same && (

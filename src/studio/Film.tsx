@@ -1,6 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { formatDuration } from '../doc/figures.ts';
 import type { View } from '../editor/editor.ts';
 import { type Way, wayFor } from '../output/film.ts';
@@ -27,6 +27,8 @@ interface FilmProps {
   view: View;
   open: boolean;
   onOpen(open: boolean): void;
+  /** It was closed while a film was being made, which ends that. */
+  onStop(): void;
 }
 
 /** Saves the sheet in motion. */
@@ -60,7 +62,7 @@ type SettingsProps = Omit<FilmProps, 'open' | 'onOpen'> & {
   onClose(): void;
 };
 
-function Settings({ session, view, close, onClose }: SettingsProps) {
+function Settings({ session, view, close, onClose, onStop }: SettingsProps) {
   const { doc } = view;
   const sound = session.sound(doc.sound?.id);
   const passage = passageOf(doc, sound);
@@ -75,7 +77,12 @@ function Settings({ session, view, close, onClose }: SettingsProps) {
   /** Undefined while the browser is being asked. */
   const [way, setWay] = useState<Way | null | undefined>(undefined);
   const running = useRef<AbortController | null>(null);
-  useEffect(() => () => running.current?.abort(), []);
+  const stop = useEffectEvent(() => {
+    if (!running.current) return;
+    running.current.abort();
+    onStop();
+  });
+  useEffect(() => () => stop(), []);
 
   const plan = planOf(doc, choice, passage);
   const { width, height, fps, frames } = plan;
@@ -115,11 +122,11 @@ function Settings({ session, view, close, onClose }: SettingsProps) {
         {
           signal: work.signal,
           onStep: (done, all) => {
-            // Reading it out frame by frame would help nobody.
             if (done % Math.max(1, Math.round(fps / 4)) === 0) {
               setSaid({
                 tone: 'busy',
-                text: `${Math.floor((100 * done) / all)}% of ${all} frames`,
+                // In tenths, because each change is read out.
+                text: `${Math.floor((10 * done) / all) * 10}% of ${all} frames`,
               });
             }
           },

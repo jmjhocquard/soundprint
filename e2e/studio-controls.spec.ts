@@ -55,7 +55,7 @@ test.describe('when something cannot be drawn', () => {
     await expect(page.getByRole('alert')).toContainText('could not be drawn');
     await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
     await undo(page).click();
-    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('alert')).toBeEmpty();
   });
 });
 

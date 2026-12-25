@@ -3,22 +3,24 @@ import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye';
 import { EyeSlashIcon } from '@phosphor-icons/react/dist/csr/EyeSlash';
 import { LockSimpleIcon } from '@phosphor-icons/react/dist/csr/LockSimple';
 import { LockSimpleOpenIcon } from '@phosphor-icons/react/dist/csr/LockSimpleOpen';
-import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, type PointerEvent, useEffect, useId, useRef, useState } from 'react';
 import * as act from '../../editor/actions.ts';
 import type { Editor, View } from '../../editor/editor.ts';
 import { nameOf } from '../../editor/names.ts';
 import { type Drop, dropAt, type Row, rowsOf } from '../../editor/rows.ts';
-import { groupsAround, moveTo } from '../../editor/tree.ts';
+import { find as findObject, groupsAround, moveTo } from '../../editor/tree.ts';
 import { KindIcon } from '../KindIcon.tsx';
 
 interface LayersProps {
   editor: Editor;
   view: View;
   onEnter(id: string): void;
+  /** Whether each press adds to the selection. */
+  several: boolean;
 }
 
 /** Everything on the sheet, the front one first. */
-export function Layers({ editor, view, onEnter }: LayersProps) {
+export function Layers({ editor, view, several, onEnter }: LayersProps) {
   const { doc, shown, selection } = view;
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [naming, setNaming] = useState<string | null>(null);
@@ -29,11 +31,22 @@ export function Layers({ editor, view, onEnter }: LayersProps) {
   );
   /** Where a selection with Shift starts from. */
   const from = useRef<string | null>(null);
+  const about = useId();
+  /** The row whose name was typed, which has the keyboard again after that. */
+  const named = useRef<string | null>(null);
+  useEffect(() => {
+    if (naming !== null || named.current === null) return;
+    const row = `[data-layer="${CSS.escape(named.current)}"] .layer-name`;
+    named.current = null;
+    list.current?.querySelector<HTMLElement>(row)?.focus();
+  }, [naming]);
 
   // What is selected on the sheet has to be seen here.
   const around = new Set(selection.flatMap((id) => groupsAround(doc, id).map((group) => group.id)));
   const shut = new Set([...closed].filter((id) => !around.has(id)));
   const rows = rowsOf(doc, shut);
+  // One stop for Tab in the whole list. The arrow keys go on from there.
+  const stop = rows.find(({ object }) => selection.includes(object.id)) ?? rows[0];
 
   const choose = (row: Row, { shift, more }: { shift: boolean; more: boolean }) => {
     const { id } = row.object;
@@ -63,9 +76,19 @@ export function Layers({ editor, view, onEnter }: LayersProps) {
     return null;
   };
 
+  const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
   const press = (event: PointerEvent, row: Row) => {
-    if (event.button !== 0 || event.pointerType === 'touch') return;
     const { id } = row.object;
+    if (event.pointerType === 'touch') {
+      // A finger that rests opens the menu, which has to be about this row.
+      clearTimeout(rest.current);
+      rest.current = setTimeout(
+        () => !selection.includes(id) && editor.select([id], row.parent),
+        400,
+      );
+      return;
+    }
+    if (event.button !== 0) return;
     const ids = selection.includes(id) ? selection : [id];
     held.current = { x: event.clientX, y: event.clientY, ids, moving: false };
   };
@@ -80,6 +103,7 @@ export function Layers({ editor, view, onEnter }: LayersProps) {
     setDrop(find(event));
   };
   const release = () => {
+    clearTimeout(rest.current);
     const { current } = held;
     held.current = null;
     setDrop(null);
@@ -91,6 +115,13 @@ export function Layers({ editor, view, onEnter }: LayersProps) {
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     const row = rows[at] as Row;
     const group = row.object.kind === 'group' ? row.object.id : null;
+    // The browser presses the button. The sheet would play its sound.
+    if (event.key === ' ') return event.stopPropagation();
+    // On a row that is selected, Enter goes on to the sheet and opens the object.
+    if (event.key === 'Enter' && !selection.includes(row.object.id)) {
+      event.preventDefault();
+      return choose(row, { shift: event.shiftKey, more: event.ctrlKey || event.metaKey });
+    }
     if (step) {
       const next = rows[at + step];
       if (next) {
@@ -99,10 +130,34 @@ export function Layers({ editor, view, onEnter }: LayersProps) {
         items?.[at + step]?.querySelector<HTMLElement>('.layer-name')?.focus();
       }
     } else if (event.key === 'F2') setNaming(row.object.id);
-    else if (group && event.key === 'ArrowRight') toggle(group, false);
-    else if (group && event.key === 'ArrowLeft') toggle(group, true);
+    else if (group && event.key === 'ArrowRight' && shut.has(group)) toggle(group, false);
+    else if (event.key === 'ArrowRight') {
+      event.currentTarget.parentElement?.querySelector<HTMLElement>('.layer-switch')?.focus();
+    } else if (group && event.key === 'ArrowLeft') toggle(group, true);
     else if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
+  };
+  /** From the lock to the eye, and back to the name. */
+  const aside = (event: KeyboardEvent) => {
+    const { target, key, currentTarget } = event;
+    if (!(target instanceof Element) || !target.matches('.layer-switch')) return;
+    const stops = [...currentTarget.querySelectorAll<HTMLElement>('.layer-name, .layer-switch')];
+    const way = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
+    if (!way) return;
+    stops[stops.indexOf(target as HTMLElement) + way]?.focus();
+    event.preventDefault();
+  };
+  /** What cannot be read from the name: where it is, and why it is not seen. */
+  const factsOf = (row: Row, absent: boolean) => {
+    const group = row.parent === null ? null : findObject(doc, row.parent);
+    return [
+      group && `In ${nameOf(doc, shown, group)}.`,
+      row.hidden && 'Hidden with its group.',
+      row.locked && 'Locked with its group.',
+      absent && 'The layout has no place for it.',
+    ]
+      .filter(Boolean)
+      .join(' ');
   };
   const toggle = (id: string, shutIt: boolean) => {
     const next = new Set(closed);
@@ -119,11 +174,11 @@ export function Layers({ editor, view, onEnter }: LayersProps) {
       ref={list}
       className="layers"
       aria-label="Layers, front to back"
-      data-keys
       data-moving={drop !== null || undefined}
       onPointerMove={move}
       onPointerUp={release}
       onPointerCancel={() => {
+        clearTimeout(rest.current);
         held.current = null;
         setDrop(null);
       }}
@@ -136,6 +191,7 @@ export function Layers({ editor, view, onEnter }: LayersProps) {
         // The layout can leave something out that a person has not hidden.
         const absent = object.kind !== 'group' && !object.hidden && shown.objects.get(id)?.hidden;
         const open = !shut.has(id);
+        const facts = factsOf(row, !!absent);
         return (
           <li
             key={id}
@@ -144,12 +200,17 @@ export function Layers({ editor, view, onEnter }: LayersProps) {
             data-chosen={chosen || undefined}
             data-faint={row.hidden || object.hidden || absent || undefined}
             data-drop={drop?.at === at ? drop.side : undefined}
+            data-layer={id}
             onPointerDown={(event) => press(event, row)}
+            onKeyDown={aside}
+            // The menu is about what is selected, so that has to be this row.
+            onContextMenu={() => !chosen && choose(row, { shift: false, more: false })}
           >
             {object.kind === 'group' ? (
               <button
                 type="button"
                 className="layer-fold"
+                tabIndex={-1}
                 aria-label={`${open ? 'Close' : 'Open'} ${name}`}
                 aria-expanded={open}
                 onClick={() => toggle(id, open)}
@@ -164,8 +225,10 @@ export function Layers({ editor, view, onEnter }: LayersProps) {
               <NameField
                 name={object.name ?? ''}
                 like={name}
-                onDone={(next) => {
+                onDone={(next, byKey) => {
                   setNaming(null);
+                  // Not when somebody has already gone on to something else.
+                  if (byKey) named.current = id;
                   if (next !== null) editor.edit('Rename', (now) => act.rename(now, id, next));
                 }}
               />
@@ -173,16 +236,27 @@ export function Layers({ editor, view, onEnter }: LayersProps) {
               <button
                 type="button"
                 className="layer-name"
+                data-keys
+                tabIndex={row === stop ? 0 : -1}
+                aria-describedby={facts ? `${about}-${at}` : undefined}
                 aria-pressed={chosen}
                 title={absent ? `${name}. The layout has no place for it.` : name}
                 onClick={(event) =>
-                  choose(row, { shift: event.shiftKey, more: event.ctrlKey || event.metaKey })
+                  choose(row, {
+                    shift: event.shiftKey,
+                    more: several || event.ctrlKey || event.metaKey,
+                  })
                 }
                 onDoubleClick={() => (object.kind === 'text' ? onEnter(id) : setNaming(id))}
                 onKeyDown={(event) => walk(event, at)}
               >
                 {name}
               </button>
+            )}
+            {facts && (
+              <span id={`${about}-${at}`} className="unseen">
+                {facts}
+              </span>
             )}
             <LayerSwitch
               on={!!object.locked}
@@ -234,6 +308,7 @@ const LayerSwitch = ({ on, inherited, label, icon, onClick }: LayerSwitchProps) 
   <button
     type="button"
     className="layer-switch"
+    tabIndex={-1}
     aria-label={label}
     aria-pressed={on}
     data-inherited={inherited || undefined}
@@ -248,15 +323,15 @@ interface NameFieldProps {
   name: string;
   like: string;
   /** Null leaves it as it was. An empty name gives the described one back. */
-  onDone(name: string | null): void;
+  onDone(name: string | null, byKey: boolean): void;
 }
 
 function NameField({ name, like, onDone }: NameFieldProps) {
   const over = useRef(false);
-  const done = (next: string | null) => {
+  const done = (next: string | null, byKey = false) => {
     if (over.current) return;
     over.current = true;
-    onDone(next);
+    onDone(next, byKey);
   };
   return (
     <input
@@ -272,8 +347,8 @@ function NameField({ name, like, onDone }: NameFieldProps) {
       onBlur={({ target }) => done(target.value)}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing) return;
-        if (event.key === 'Enter') done(event.currentTarget.value);
-        if (event.key === 'Escape') done(null);
+        if (event.key === 'Enter') done(event.currentTarget.value, true);
+        if (event.key === 'Escape') done(null, true);
       }}
     />
   );

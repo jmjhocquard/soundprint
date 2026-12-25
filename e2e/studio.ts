@@ -72,7 +72,7 @@ export const test = base.extend<Fixtures>({
 
 export { expect };
 
-export const stage = (page: Page) => page.getByRole('group', { name: 'Sheet' });
+export const stage = (page: Page) => page.getByRole('application', { name: 'Sheet' });
 
 /** Waits until fonts, sound and artwork are there and the sheet has been painted. */
 export async function settled(page: Page): Promise<void> {

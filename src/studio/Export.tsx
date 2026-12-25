@@ -36,13 +36,15 @@ interface ExportProps {
   view: View;
   open: boolean;
   onOpen(open: boolean): void;
+  /** How it ended, when that can no longer be read here because the panel was closed. */
+  onEnd(text: string, failed: boolean): void;
   /** Goes on to films. */
   onFilm(): void;
 }
 
 type Said = { tone: 'busy' | 'done' | 'failed'; text: string };
 
-export function Export({ session, view, open, onOpen, onFilm }: ExportProps) {
+export function Export({ session, view, open, onOpen, onEnd, onFilm }: ExportProps) {
   const { doc, shown } = view;
   const { page } = doc;
   const { scene } = shown;
@@ -54,6 +56,14 @@ export function Export({ session, view, open, onOpen, onFilm }: ExportProps) {
   const [said, setSaid] = useState<Said | null>(null);
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
+  const seen = useRef(open);
+  useEffect(() => {
+    seen.current = open;
+  }, [open]);
+  const end = (tone: 'done' | 'failed', text: string) => {
+    setSaid({ tone, text });
+    if (!seen.current) onEnd(text, tone === 'failed');
+  };
   useEffect(() => {
     void canPack('webp').then(setWebp);
   }, []);
@@ -128,13 +138,10 @@ export function Export({ session, view, open, onOpen, onFilm }: ExportProps) {
       );
       signal.throwIfAborted();
       download(file, fileName);
-      setSaid({ tone: 'done', text: `Saved ${fileName}, ${sizeOf(file.size)}.` });
+      end('done', `Saved ${fileName}, ${sizeOf(file.size)}.`);
     } catch (error) {
-      if (signal.aborted) setSaid({ tone: 'done', text: 'Stopped. Nothing was saved.' });
-      else {
-        const why = error instanceof NotReadyError ? error.message : exportFailure(error);
-        setSaid({ tone: 'failed', text: why });
-      }
+      if (signal.aborted) end('done', 'Stopped. Nothing was saved.');
+      else end('failed', error instanceof NotReadyError ? error.message : exportFailure(error));
     } finally {
       running.current = null;
     }

@@ -55,7 +55,7 @@ export function Inspector(props: InspectorProps) {
   return (
     <aside className="desk-inspector" aria-label="Settings" hidden={hidden} {...holding(editor)}>
       <div className="panel-top">
-        <h2 className="inspector-title" title={title}>
+        <h2 className="inspector-title" title={title} tabIndex={-1}>
           {title}
         </h2>
         {end}

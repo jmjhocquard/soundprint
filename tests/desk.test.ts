@@ -153,6 +153,7 @@ describe('keys', () => {
       ...{ save: vi.fn(), open: vi.fn(), export: vi.fn(), help: vi.fn() },
       ...{ toggle: vi.fn(), previewing: () => previewing },
       ...{ play: vi.fn(), glide: vi.fn(), moves: () => moves },
+      ...{ place: () => false, pan: () => false, singles: () => true },
     };
     keys = new Keys(host);
   });

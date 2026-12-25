@@ -355,7 +355,7 @@ function Rows({ session, found, words, size, id, liked, onChoose }: RowsProps) {
               id={`${list}-${index}`}
               className="browser-row"
               role="option"
-              aria-label={family.name}
+              aria-label={`${family.name}, by ${by}${liked.includes(family.id) ? ', favourite' : ''}`}
               aria-selected={index === at}
               aria-setsize={found.length}
               aria-posinset={index + 1}

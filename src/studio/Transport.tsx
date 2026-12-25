@@ -63,6 +63,7 @@ export function Transport(props: TransportProps) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new sound or passage moves the playhead too
   useEffect(() => {
     let frame = 0;
+    let read = -1;
     const show = () => {
       const time = now();
       if (head.current) head.current.style.transform = `translateX(${time * width}px)`;
@@ -70,7 +71,10 @@ export function Transport(props: TransportProps) {
       if (clock.current && clock.current.textContent !== text) clock.current.textContent = text;
       if (seek.current) {
         seek.current.value = String(time);
-        seek.current.setAttribute('aria-valuetext', text);
+        // Screen readers read each change out, so while it plays there are few.
+        const part = Math.floor((time * map.duration) / 5);
+        if (!playing || part !== read) seek.current.setAttribute('aria-valuetext', text);
+        read = part;
       }
       if (playing) frame = requestAnimationFrame(show);
     };
@@ -82,7 +86,9 @@ export function Transport(props: TransportProps) {
     player.seek(time);
     const at = player.now();
     if (head.current) head.current.style.transform = `translateX(${at * width}px)`;
-    if (clock.current) clock.current.textContent = formatClock(at * map.duration);
+    const text = formatClock(at * map.duration);
+    if (clock.current) clock.current.textContent = text;
+    seek.current?.setAttribute('aria-valuetext', text);
   };
 
   return (

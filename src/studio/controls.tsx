@@ -311,6 +311,7 @@ export function Button({
   onClick,
 }: ButtonProps) {
   const about = useHint(hint);
+  // A bare icon says what it is in the line of hints too, for those who have no pointer.
   return (
     <button
       ref={ref}
@@ -319,7 +320,7 @@ export function Button({
       aria-disabled={disabled || undefined}
       aria-pressed={pressed}
       aria-describedby={about.id}
-      data-hint={hint}
+      data-hint={hint ?? (bare ? label : undefined)}
       onClick={disabled ? undefined : onClick}
       {...(bare ? { 'aria-label': label, title: label } : {})}
     >

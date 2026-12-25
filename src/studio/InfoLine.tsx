@@ -23,7 +23,18 @@ export function InfoLine() {
     };
     const options = { signal: controller.signal, passive: true };
     document.addEventListener('pointerover', show, options);
-    document.addEventListener('focusin', show, options);
+    document.addEventListener(
+      'focusin',
+      (event) => {
+        show(event);
+        // Where the line is only shown while a finger rests, the keyboard has no other way to it.
+        const { target } = event;
+        const byKey = target instanceof Element && target.matches(':focus-visible');
+        setHeld(byKey && !target.matches('input, textarea') && !!target.closest('[data-hint]'));
+      },
+      options,
+    );
+    document.addEventListener('focusout', () => setHeld(false), options);
     let timer = 0;
     const release = () => {
       clearTimeout(timer);

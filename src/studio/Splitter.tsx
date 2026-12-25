@@ -23,6 +23,7 @@ const GIVE = 60;
 export function Splitter(props: SplitterProps) {
   const { label, side, value, min, max, start, onChange, onClose } = props;
   const held = useRef<{ from: number; size: number } | null>(null);
+  const dragged = useRef(false);
   const flat = side === 'bottom';
   const kept = (size: number) => Math.round(Math.min(max, Math.max(min, size)));
   /** One pixel to the right, or down, makes the panel larger or smaller. */
@@ -41,6 +42,13 @@ export function Splitter(props: SplitterProps) {
       aria-valuenow={kept(value)}
       aria-valuemin={min}
       aria-valuemax={Math.max(min, Math.round(max))}
+      onClick={({ detail }) => {
+        // For those who cannot drag, each click goes on to the next of three sizes.
+        if (dragged.current || detail !== 1) return;
+        const sizes = [start, max, min].map(kept);
+        const now = sizes.indexOf(kept(value));
+        onChange(sizes.slice(now + 1).find((size) => size !== kept(value)) ?? kept(start));
+      }}
       onDoubleClick={() => onChange(start)}
       onKeyDown={(event) => {
         const next = {
@@ -58,12 +66,17 @@ export function Splitter(props: SplitterProps) {
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         event.currentTarget.setPointerCapture(event.pointerId);
+        dragged.current = false;
         held.current = { from: flat ? event.clientY : event.clientX, size: kept(value) };
       }}
       onPointerMove={(event) => {
         if (!held.current) return;
         const { from, size } = held.current;
-        const next = size + ((flat ? event.clientY : event.clientX) - from) * way;
+        const by = ((flat ? event.clientY : event.clientX) - from) * way;
+        // A hand that shakes while it clicks does not drag.
+        if (!dragged.current && Math.abs(by) < 4) return;
+        dragged.current = true;
+        const next = size + by;
         if (next < min - GIVE) {
           held.current = null;
           onClose();

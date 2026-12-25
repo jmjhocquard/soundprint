@@ -29,6 +29,21 @@ const textAndShape = (editor: Editor): [string, string] | null => {
   return chosen.length === 2 && text && shape ? [text.id, shape.id] : null;
 };
 
+/** The group around everything that is selected, if it is the same for all. */
+const around = ({ view: { doc, selection } }: Editor) => {
+  const groups = selection.map((id) => tree.groupsAround(doc, id).at(-1) ?? null);
+  return groups.every((one) => one?.id === groups[0]?.id) ? (groups[0] ?? null) : undefined;
+};
+/** The next group in front of what is selected, among its neighbours. */
+const groupAbove = (editor: Editor) => {
+  const { doc, selection } = editor.view;
+  const parent = around(editor);
+  if (parent === undefined || selection.length === 0) return null;
+  const list = parent ? parent.children : doc.objects;
+  const top = list.findLastIndex(({ id }) => selection.includes(id));
+  return list.slice(top + 1).find(({ kind }) => kind === 'group') ?? null;
+};
+
 const order = (step: tree.Step, name: string, keys: string): Command => ({
   ...{ id: step, name, keys, can: some },
   run: (editor) => editor.edit(name, (doc) => tree.reorder(doc, editor.view.selection, step)),
@@ -103,6 +118,29 @@ export const COMMANDS = {
       const { doc, freed } = tree.ungroup(editor.doc, selection);
       const kept = selection.filter((id) => tree.find(doc, id));
       editor.put('Ungroup', { doc, ids: [...kept, ...freed] });
+    },
+  },
+  intoGroup: {
+    ...{ id: 'into-group', name: 'Move into the group above' },
+    can: (editor) => groupAbove(editor) !== null,
+    run: (editor) => {
+      const goal = groupAbove(editor);
+      const { doc, selection: ids } = editor.view;
+      if (goal) editor.put('Move into a group', { doc: tree.moveTo(doc, ids, goal.id, 0), ids });
+    },
+  },
+  outOfGroup: {
+    ...{ id: 'out-of-group', name: 'Move out of the group' },
+    can: (editor) => Boolean(around(editor)),
+    run: (editor) => {
+      const { doc, selection: ids } = editor.view;
+      const left = around(editor);
+      if (!left) return;
+      const outer = tree.groupsAround(doc, left.id).at(-1) ?? null;
+      const list = outer ? outer.children : doc.objects;
+      const under = list.findIndex(({ id }) => id === left.id) + 1;
+      const next = tree.moveTo(doc, ids, outer?.id ?? null, under);
+      editor.put('Move out of a group', { doc: next, ids });
     },
   },
   front: order('front', 'Bring to front', 'Shift+]'),

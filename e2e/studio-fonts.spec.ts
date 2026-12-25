@@ -80,7 +80,7 @@ test('finds a font, keeps it, and sets a text in the cut that was tried', async 
   for (const shelf of ['Favourites', 'Used last']) {
     await browser(studio).getByRole('button', { name: shelf, exact: true }).click();
     await expect(list(studio).getByRole('option')).toHaveCount(1);
-    await expect(list(studio).getByRole('option')).toHaveAccessibleName('Fraunces');
+    await expect(list(studio).getByRole('option')).toHaveAccessibleName(/^Fraunces, by /);
   }
   await browser(studio).getByRole('button', { name: 'From my files' }).click();
   await expect(browser(studio).getByText('Nothing here yet.')).toBeVisible();
@@ -118,7 +118,7 @@ test('shows a person their own words in each font', async ({ studio }) => {
   await open(studio);
   await browser(studio).getByLabel('Your own words').fill('Night Bus 27');
   await browser(studio).getByRole('button', { name: 'Club night' }).click();
-  await expect(list(studio).getByRole('option').first()).toHaveAccessibleName('Orbitron');
+  await expect(list(studio).getByRole('option').first()).toHaveAccessibleName(/^Orbitron, by /);
   await shown(studio);
   await expect(browser(studio).locator('[data-state="failed"]')).toHaveCount(0);
   const rows = list(studio).locator('.browser-sample');

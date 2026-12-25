@@ -1,4 +1,3 @@
-import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Menu } from '@base-ui/react/menu';
 import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
 import { ArrowUUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpRight';
@@ -26,6 +25,7 @@ import { emptied } from '../editor/page.ts';
 import { selectable } from '../editor/pick.ts';
 import { setSound } from '../editor/sound.ts';
 import { find, insert, isHeld, update } from '../editor/tree.ts';
+import { Ask } from './Ask.tsx';
 import { COMMANDS, written } from './commands.ts';
 import { Button } from './controls.tsx';
 import { Dock } from './Dock.tsx';
@@ -64,17 +64,20 @@ import { Stage, type StageHandle } from './Stage.tsx';
 import { type Docked, type Rooms, roomsFor, SIZES, type Sizes } from './shell.ts';
 import { useLoader } from './sources.ts';
 import { openingDoc, type Studio } from './start.ts';
-import { Toolbar } from './Toolbar.tsx';
+import { draws, Toolbar } from './Toolbar.tsx';
 import { useClipboard } from './useClipboard.ts';
 import { useFileDrop } from './useFileDrop.ts';
 import { canFill, fillScreen, leaveScreen, useScreenLeft } from './useFullScreen.ts';
+import { useKeptFocus } from './useKeptFocus.ts';
 import { useKeys } from './useKeys.ts';
 import { useMedia } from './useMedia.ts';
 import { useMotion } from './useMotion.ts';
+import { useParts } from './useParts.ts';
 import { usePlayer } from './usePlayer.ts';
 import { useSaid } from './useSaid.ts';
 import { useShape, useWindow } from './useShape.ts';
 import { useSights } from './useSights.ts';
+import { useSpoken } from './useSpoken.ts';
 
 /** What a drag can line up with. */
 const SNAPS = [
@@ -113,7 +116,12 @@ export function App({ session, keeper, shelf, came }: Studio) {
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const keeping = useSyncExternalStore(keeper.subscribe, () => keeper.keeping);
   const [tool, setTool] = useState<Tool>('select');
+  /** Whether each press adds to the selection. */
+  const [several, setSeveral] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const desk = useRef<HTMLElement>(null);
+  useKeptFocus(desk);
+  useParts();
   const { said, note, alert, hush } = useSaid();
   const { sights, setSights, snapTo } = useSights();
   const [preview, setPreview] = useState(false);
@@ -166,6 +174,8 @@ export function App({ session, keeper, shelf, came }: Studio) {
 
   const { unit } = view.doc.page;
   const length = useCallback((mm: number) => writeLength(mm, unit), [unit]);
+  const [words, say] = useSpoken(editor, length);
+  const stopped = () => note('Stopped. Nothing was saved.');
 
   const why = keeping.state === 'failed' ? keeping.why : null;
   useEffect(() => {
@@ -380,6 +390,14 @@ export function App({ session, keeper, shelf, came }: Studio) {
       ids: [object.id],
     });
   };
+  /** Without a pointer: one of its usual size, in the middle of what is seen. */
+  const add = (kind: Drawable) => {
+    const at = stage.current?.middle();
+    if (!at) return;
+    draw(kind, at, at);
+    // The words of a text take the keyboard themselves.
+    if (kind !== 'text') document.querySelector<HTMLElement>('.desk-stage')?.focus();
+  };
   const zoomToSelection = () => {
     const ids = editor.view.selection;
     const box = boundsOfAll(act.seen(editor.doc, editor.shown, ids));
@@ -392,6 +410,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
     if (session.sound(id)?.url) URL.revokeObjectURL(source.url);
     else session.addSound(id, source);
     editor.edit('Change sound', (now) => setSound(now, { id, name: source.name }));
+    say(`${source.name} is open.`);
     if (source.map.peak === 0) alert('This file is silent, so there is nothing to draw.');
   });
   const openDemo = (id: DemoId) => {
@@ -424,6 +443,18 @@ export function App({ session, keeper, shelf, came }: Studio) {
       return true;
     },
     tool: setTool,
+    place: () => {
+      if (!draws(tool)) return false;
+      add(tool);
+      return true;
+    },
+    pan: (x, y) => {
+      // Elsewhere the arrows scroll the page, which a small window needs.
+      if (!document.activeElement?.closest('.desk-stage')) return false;
+      stage.current?.pan(x, y);
+      return true;
+    },
+    singles: () => sights.singles,
     toggle,
     previewing: () => preview,
     play: () => {
@@ -460,6 +491,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
   const { busy: waiting, trouble } = session;
   return (
     <main
+      ref={desk}
       className="desk"
       aria-busy={waiting}
       data-shape={shape}
@@ -536,9 +568,20 @@ export function App({ session, keeper, shelf, came }: Studio) {
           onRename={(name) => editor.edit('Rename', (now) => ({ ...now, name }))}
           onGone={() => keeper.start(openingDoc(), { force: true })}
         />
-        <Series {...{ session, keeper, view }} open={lining} onOpen={setLining} onPick={openKept} />
-        <Film {...{ session, view }} open={filming} onOpen={setFilming} />
-        <Help open={helping} onOpen={setHelping} />
+        <Series
+          {...{ session, keeper, view }}
+          open={lining}
+          onOpen={setLining}
+          onPick={openKept}
+          onStop={stopped}
+        />
+        <Film {...{ session, view }} open={filming} onOpen={setFilming} onStop={stopped} />
+        <Help
+          open={helping}
+          onOpen={setHelping}
+          singles={sights.singles}
+          onSingles={(singles) => setSights((now) => ({ ...now, singles }))}
+        />
         <Unkept leaving={leaving} onStay={() => setLeaving(null)} onSave={save} />
         <input
           ref={picker}
@@ -570,7 +613,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
             Presets
           </button>
           <Toolbar
-            {...{ tool, onTool: setTool }}
+            {...{ tool, onTool: setTool, onAdd: add }}
             onPicture={() => choosePicture(null)}
             onTexture={addTexture}
           />
@@ -638,6 +681,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
                     onChange={() => toggle('guides')}
                   />
                   <Menu.Separator className="menu-separator" />
+                  <Check name="Select several at once" on={several} onChange={setSeveral} />
                   <Check
                     name="Line up while moving"
                     keys="Shift+S"
@@ -695,6 +739,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
             {...{ session, view }}
             open={exporting}
             onOpen={setExporting}
+            onEnd={(text, failed) => (failed ? alert(text) : note(text))}
             onFilm={() => {
               setExporting(false);
               setFilming(true);
@@ -705,17 +750,19 @@ export function App({ session, keeper, shelf, came }: Studio) {
       <ObjectMenu editor={editor}>
         <aside className="desk-side" aria-label="Layers" hidden={!open.layers}>
           <div className="panel-top">
-            <h2 className="inspector-title">Layers</h2>
+            <h2 className="inspector-title" tabIndex={-1}>
+              Layers
+            </h2>
             {!compact && <Close panel="layers" onClose={() => showPanel('layers', false)} />}
           </div>
-          <Layers {...{ editor, view }} onEnter={enter} />
+          <Layers {...{ editor, view, several }} onEnter={enter} />
         </aside>
       </ObjectMenu>
       <ObjectMenu editor={editor} onOpen={() => stage.current?.cancel()}>
         <div className="desk-middle">
           <Stage
             ref={stage}
-            {...{ editor, view, length, writing }}
+            {...{ editor, view, length, writing, several }}
             pictures={session.pictures.get}
             {...{ tool, gliding }}
             snapTo={snapTo}
@@ -728,48 +775,46 @@ export function App({ session, keeper, shelf, came }: Studio) {
             onZoom={setZoom}
             onWritten={doneWriting}
           >
-            <div
-              className="messages"
-              data-over
-              role={
-                said?.tone === 'alert' || activity.state === 'failed' || trouble
-                  ? 'alert'
-                  : 'status'
-              }
-            >
-              {trouble && (
-                <div className="message message-alert">
-                  <p>{trouble.text}</p>
-                  {trouble.again && <Button label="Try again" onClick={() => session.retry()} />}
-                </div>
-              )}
-              {activity.state === 'reading' && (
-                <div className="message">
-                  <p>
-                    {activity.progress > 0 ? 'Measuring' : 'Reading'} {activity.name}
-                  </p>
-                  <progress
-                    aria-label="Measuring"
-                    max={1}
-                    {...(activity.progress > 0 && { value: activity.progress })}
-                  />
-                  <Button label="Cancel" onClick={loader.cancel} />
-                </div>
-              )}
-              {activity.state === 'failed' && (
-                <div className="message message-alert">
-                  <p>
-                    {activity.name}: {activity.message}
-                  </p>
-                  <Button bare label="Close" icon={<XIcon size={16} />} onClick={loader.dismiss} />
-                </div>
-              )}
-              {said && (
-                <div className={`message${said.tone === 'alert' ? ' message-alert' : ''}`}>
-                  <p>{said.text}</p>
-                  <Button bare label="Close" icon={<XIcon size={16} />} onClick={hush} />
-                </div>
-              )}
+            {/* Two parts that never change what they are, so that a note does not interrupt. */}
+            <div className="messages" data-over>
+              <div role="alert">
+                {trouble && (
+                  <div className="message message-alert">
+                    <p>{trouble.text}</p>
+                    {trouble.again && <Button label="Try again" onClick={() => session.retry()} />}
+                  </div>
+                )}
+                {activity.state === 'failed' && (
+                  <div className="message message-alert">
+                    <p>
+                      {activity.name}: {activity.message}
+                    </p>
+                    <Button
+                      bare
+                      label="Close"
+                      icon={<XIcon size={16} />}
+                      onClick={loader.dismiss}
+                    />
+                  </div>
+                )}
+                {said?.tone === 'alert' && <Message text={said.text} alert onClose={hush} />}
+              </div>
+              <div role="status">
+                {activity.state === 'reading' && (
+                  <div className="message">
+                    <p>
+                      {activity.progress > 0 ? 'Measuring' : 'Reading'} {activity.name}
+                    </p>
+                    <progress
+                      aria-label="Measuring"
+                      max={1}
+                      {...(activity.progress > 0 && { value: activity.progress })}
+                    />
+                    <Button label="Cancel" onClick={loader.cancel} />
+                  </div>
+                )}
+                {said?.tone === 'note' && <Message text={said.text} onClose={hush} />}
+              </div>
             </div>
             {!compact && !preview && (
               <>
@@ -880,6 +925,9 @@ export function App({ session, keeper, shelf, came }: Studio) {
           <InfoLine />
         </>
       )}
+      <p className="unseen" role="log" aria-live="polite">
+        {words}
+      </p>
       {over && <div className="drop">Drop a sound, a picture or a document</div>}
     </main>
   );
@@ -892,6 +940,19 @@ const sizesOf = (rooms: Rooms, open: Record<Docked, boolean>) =>
     '--settings': `${open.settings ? rooms.settings.value : 0}px`,
     '--panel-size': `${rooms.panel.value}px`,
   }) as React.CSSProperties;
+
+interface MessageProps {
+  text: string;
+  alert?: boolean;
+  onClose(): void;
+}
+
+const Message = ({ text, alert = false, onClose }: MessageProps) => (
+  <div className={`message${alert ? ' message-alert' : ''}`}>
+    <p>{text}</p>
+    <Button bare label="Close" icon={<XIcon size={16} />} onClick={onClose} />
+  </div>
+);
 
 interface CloseProps {
   panel: 'layers' | 'settings';
@@ -929,37 +990,35 @@ interface UnkeptProps {
 
 /** Asks before a document that could not be kept is replaced by another. */
 const Unkept = ({ leaving, onStay, onSave }: UnkeptProps) => (
-  <AlertDialog.Root open={leaving !== null} onOpenChange={(open) => !open && onStay()}>
-    <AlertDialog.Portal>
-      <AlertDialog.Backdrop className="shade shade-ask" />
-      <AlertDialog.Popup className="ask">
-        <AlertDialog.Title className="ask-title">This document is not kept</AlertDialog.Title>
-        <AlertDialog.Description>
-          Your last changes could not be written to this browser. They are lost when another
-          document takes its place.
-        </AlertDialog.Description>
-        <div className="ask-ways">
-          <Button
-            solid
-            label="Save it as a file first"
-            onClick={async () => {
-              const saved = await onSave();
-              onStay();
-              if (saved) leaving?.();
-            }}
-          />
-          <Button
-            label="Go on without it"
-            onClick={() => {
-              onStay();
-              leaving?.();
-            }}
-          />
-          <Button label="Stay here" onClick={onStay} />
-        </div>
-      </AlertDialog.Popup>
-    </AlertDialog.Portal>
-  </AlertDialog.Root>
+  <Ask
+    open={leaving !== null}
+    title="This document is not kept"
+    onStay={onStay}
+    ways={
+      <>
+        <Button
+          solid
+          label="Save it as a file first"
+          onClick={async () => {
+            const saved = await onSave();
+            onStay();
+            if (saved) leaving?.();
+          }}
+        />
+        <Button
+          label="Go on without it"
+          onClick={() => {
+            onStay();
+            leaving?.();
+          }}
+        />
+        <Button label="Stay here" onClick={onStay} />
+      </>
+    }
+  >
+    Your last changes could not be written to this browser. They are lost when another document
+    takes its place.
+  </Ask>
 );
 
 interface CheckProps {

@@ -64,6 +64,9 @@ export function Overlay({
       {around && <polygon className="mark-inside" points={box(around)} />}
       {hover && <polygon className="mark-hover" points={box(hover)} />}
       {outlined.map(({ id, place }) => (
+        <polygon key={id} className="mark-under" points={box(place)} />
+      ))}
+      {outlined.map(({ id, place }) => (
         <polygon
           key={id}
           className="mark-selected"

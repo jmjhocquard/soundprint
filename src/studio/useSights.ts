@@ -15,6 +15,8 @@ export interface Sights {
   sizes: Sizes;
   /** Whether the artwork goes along while the sound plays. */
   moves: boolean;
+  /** Whether single letters are shortcuts. */
+  singles: boolean;
   /** The one panel that is open on a small screen. Null until somebody has chosen. */
   dock: Docked | 'none' | null;
 }
@@ -22,7 +24,7 @@ export interface Sights {
 const START: Sights = {
   ...{ rulers: false, guides: true, snap: true },
   snapTo: { sheet: true, guides: true, grid: true, objects: true },
-  ...{ layers: true, settings: true, moves: true, sizes: SIZES, dock: null },
+  ...{ layers: true, settings: true, moves: true, singles: true, sizes: SIZES, dock: null },
 };
 const KEY = 'soundprint-sights';
 

@@ -6,9 +6,9 @@ import { ImageIcon } from '@phosphor-icons/react/dist/csr/Image';
 import { ShapesIcon } from '@phosphor-icons/react/dist/csr/Shapes';
 import { TextTIcon } from '@phosphor-icons/react/dist/csr/TextT';
 import { WaveformIcon } from '@phosphor-icons/react/dist/csr/Waveform';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { Button } from './controls.tsx';
-import type { Tool } from './hand.ts';
+import type { Drawable, Tool } from './hand.ts';
 import { TOOL_KEYS } from './keys.ts';
 
 const TOOLS: readonly { id: Tool; name: string; icon: ReactNode }[] = [
@@ -32,16 +32,31 @@ const label = (id: Tool, name: string) => {
   return key ? `${name} (${key.toUpperCase()})` : name;
 };
 
+export const draws = (tool: Tool): tool is Drawable => tool !== 'select' && tool !== 'pan';
+
 interface ToolbarProps {
   tool: Tool;
   onTool(tool: Tool): void;
+  /** A tool was chosen without a pointer, so there is nothing to draw with: it adds one at once. */
+  onAdd(tool: Drawable): void;
   onPicture(): void;
   onTexture(): void;
 }
 
 /** What the pointer does on the sheet. */
-export function Toolbar({ tool, onTool, onPicture, onTexture }: ToolbarProps) {
+export function Toolbar({ tool, onTool, onAdd, onPicture, onTexture }: ToolbarProps) {
   const shape = SHAPES.find(({ id }) => id === tool);
+  /** Whether a pointer moved over the menu since the last key. Its clicks can look like those of a key. */
+  const pointed = useRef(false);
+  const added = useRef(false);
+  const pick = (id: Tool, { detail }: { detail: number }) => {
+    added.current = draws(id) && detail === 0 && !pointed.current;
+    if (added.current) onAdd(id as Drawable);
+    else onTool(id);
+  };
+  const point = () => {
+    pointed.current = true;
+  };
   return (
     <div className="tools" role="toolbar" aria-label="Tools">
       {TOOLS.map(({ id, name, icon }) => (
@@ -51,11 +66,18 @@ export function Toolbar({ tool, onTool, onPicture, onTexture }: ToolbarProps) {
           label={label(id, name)}
           icon={icon}
           pressed={tool === id}
-          onClick={() => onTool(id)}
+          onClick={(event) => {
+            pointed.current = false;
+            pick(id, event);
+          }}
         />
       ))}
       <Button bare label="Picture" icon={<ImageIcon size={18} />} onClick={onPicture} />
-      <Menu.Root>
+      <Menu.Root
+        onOpenChange={() => {
+          [pointed.current, added.current] = [false, false];
+        }}
+      >
         <Menu.Trigger
           className="button tools-shape"
           aria-label={shape ? `Shapes: ${shape.name}` : 'Shapes and textures'}
@@ -66,12 +88,23 @@ export function Toolbar({ tool, onTool, onPicture, onTexture }: ToolbarProps) {
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner className="popup-positioner" sideOffset={6} align="start">
-            <Menu.Popup className="popup menu menu-narrow">
+            <Menu.Popup
+              className="popup menu menu-narrow"
+              onPointerMove={point}
+              onPointerDown={point}
+              onKeyDownCapture={() => {
+                pointed.current = false;
+              }}
+              // What was added has the keyboard, so that the arrow keys move it.
+              finalFocus={() =>
+                added.current ? document.querySelector<HTMLElement>('.desk-stage') : true
+              }
+            >
               {SHAPES.map(({ id, name }) => (
                 <Menu.Item
                   key={id}
                   className="menu-item menu-item-plain"
-                  onClick={() => onTool(id)}
+                  onClick={(event) => pick(id, event)}
                 >
                   {name}
                   <span>{keyOf(id)?.toUpperCase()}</span>
