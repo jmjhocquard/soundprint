@@ -4,7 +4,7 @@ import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
 import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEMOS } from '../audio/demos.ts';
 import { type DetailField, type Doc, type SeriesSheet, VARIES } from '../doc/types.ts';
 import { paramsOf } from '../editor/artwork.ts';
@@ -48,7 +48,8 @@ interface SeriesProps {
   /** Opens a kept document in the place of this one. */
   onPick(id: string): void;
   /** It was closed while files were being made, which ends that. */
-  onStop(): void;
+  /** What became of the work that was still going on when this was closed. */
+  onStop(says: string): void;
 }
 
 /** Several sheets from one pattern: an album, or one track drawn several ways. */
@@ -101,12 +102,19 @@ function Board(props: BoardProps) {
   const sizes = pngChoices(shown.scene, page.unit, withBleed);
   const busy = said?.tone === 'busy';
 
-  const stop = useEffectEvent(() => {
-    if (!running.current) return;
-    running.current.abort();
-    onStop();
-  });
-  useEffect(() => () => stop(), []);
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+      running.current?.abort();
+    };
+  }, []);
+  /** Once this is closed, the end of the work is told on the sheet. */
+  const tell = (end: Said) => {
+    if (closed.current) onStop(end.text);
+    else setSaid(end);
+  };
 
   // One after another. What is still not here then has to come from the person.
   const ids = [...new Set(sheets.map(({ sound }) => sound.id))].join(' ');
@@ -174,11 +182,11 @@ function Board(props: BoardProps) {
         signal,
         onStep: (done, all) => setSaid({ tone: 'busy', text: `${what} ${done + 1} of ${all}` }),
       });
-      setSaid({ tone: 'done', text });
+      tell({ tone: 'done', text });
     } catch (error) {
-      if (error instanceof PartlyError) setSaid({ tone: 'failed', text: error.message });
-      else if (signal.aborted) setSaid({ tone: 'done', text: 'Stopped. Nothing was saved.' });
-      else setSaid({ tone: 'failed', text: why(error) });
+      if (error instanceof PartlyError) tell({ tone: 'failed', text: error.message });
+      else if (signal.aborted) tell({ tone: 'done', text: 'Stopped. Nothing was saved.' });
+      else tell({ tone: 'failed', text: why(error) });
     } finally {
       running.current = null;
     }
@@ -196,6 +204,7 @@ function Board(props: BoardProps) {
         },
         progress,
       );
+      progress.signal.throwIfAborted();
       const name = `${stemOf(doc)}-series.zip`;
       download(file, name);
       return `Saved ${name} with ${counted(sheets.length)}, ${sizeOf(file.size)}.`;
@@ -203,11 +212,13 @@ function Board(props: BoardProps) {
   const saveContact = (type: 'pdf' | 'png') =>
     run('Drawing sheet', async (progress) => {
       const scene = await contactScene(session, doc, progress);
-      const how = { ground: true, bleed: false, pictures: session.pictures.get };
+      const { signal } = progress;
+      const how = { ground: true, bleed: false, pictures: session.pictures.get, signal };
       const file =
         type === 'pdf'
           ? await toPdf(scene, { ...how, marks: false })
           : await toPng(scene, { ...how, longest: 4961 });
+      signal.throwIfAborted();
       const name = `${stemOf(doc)}-contact-sheet.${type}`;
       download(file, name);
       return `Saved ${name}, ${sizeOf(file.size)}.`;

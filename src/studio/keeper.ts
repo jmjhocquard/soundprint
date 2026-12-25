@@ -181,7 +181,11 @@ export class Keeper {
     if (!store) return 'none';
     const saved = await this.#rescue(id);
     if (id === null) return 'none';
-    const opened = await this.open(saved.get(id) ?? id);
+    const wanted = saved.get(id) ?? id;
+    const heads = await store.heads().catch(() => []);
+    // Whoever deleted it does not want to see it first thing.
+    if (heads.some(({ id, binned }) => id === wanted && binned)) return 'none';
+    const opened = await this.open(wanted);
     if (!opened.ok) return 'none';
     if (opened.notes > 0) return 'in-part';
     return saved.has(id) ? 'rescued' : 'opened';
@@ -302,6 +306,8 @@ export class Keeper {
   #changed(): void {
     clearTimeout(this.#lookTimer);
     if (!this.unsafe) {
+      // What a hidden page had left behind may be undone by now.
+      this.#settleRescue();
       if (this.#revision !== null) {
         this.#say({ state: 'kept' });
         this.#lookTimer = setTimeout(() => void this.portray(), this.#delays.look);

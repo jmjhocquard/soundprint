@@ -218,6 +218,39 @@ describe('a text on a shape', () => {
     }
   });
 
+  it('starts at the top of a closed shape, however it is turned over', () => {
+    for (const kind of ['rect', 'polygon', 'star'] as const) {
+      for (const [flipX, flipY] of [
+        [false, false],
+        [true, false],
+        [false, true],
+        [true, true],
+      ] as const) {
+        const start = sheet();
+        const place = {
+          ...{ ...titleOf(start).place, x: 120, y: 90, width: 100, height: 100, turn: 0 },
+          ...{ flipX, flipY },
+        };
+        const ready = insert(start, [
+          {
+            ...newShape(start, kind, place),
+            ...(kind === 'rect' ? {} : { points: 5 }),
+            id: 'edge',
+          },
+        ]);
+        const put = putOnShape(ready, see(ready), 'title', 'edge');
+        const block = see(put).blocks.get('title');
+        if (!block) throw new Error('not on the shape');
+        const ys: number[] = [];
+        eachPoint(textOutline(block), (_, y) => ys.push(y));
+        // Outside of the upper edge or tip, and not below the shape on its head.
+        expect(Math.min(...ys), `${kind} ${flipX} ${flipY}`).toBeLessThan(
+          kind === 'star' ? 40 : 25,
+        );
+      }
+    }
+  });
+
   it('stays where it was when the other one is no shape', () => {
     const doc = sheet();
     expect(putOnShape(doc, see(doc), 'title', 'title')).toBe(doc);

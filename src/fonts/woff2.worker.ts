@@ -4,14 +4,12 @@ export interface Woff2Message {
   id: number;
   bytes: ArrayBuffer;
 }
-/** Without bytes the file could not be read. */
-export interface Woff2Reply {
-  id: number;
-  bytes: ArrayBuffer | null;
-}
+/** Without bytes the file could not be read. Without an id the decoder itself cannot work. */
+export type Woff2Reply = { id: number; bytes: ArrayBuffer | null } | { id: null };
 
 const scope = self as unknown as {
   onmessage: (event: MessageEvent<Woff2Message>) => void;
+  onunhandledrejection: (event: PromiseRejectionEvent) => void;
   postMessage(message: Woff2Reply, transfer?: Transferable[]): void;
 };
 
@@ -25,3 +23,7 @@ scope.onmessage = async ({ data: { id, bytes } }) => {
     scope.postMessage({ id, bytes: null });
   }
 };
+
+// The decoder waits for ever when its WebAssembly cannot be compiled. This is the only sign of it,
+// and the page would not hear it by itself.
+scope.onunhandledrejection = () => scope.postMessage({ id: null });

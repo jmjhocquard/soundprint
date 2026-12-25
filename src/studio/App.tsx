@@ -581,7 +581,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
           open={lining}
           onOpen={setLining}
           onPick={openKept}
-          onStop={stopped}
+          onStop={note}
         />
         <Film {...{ session, view }} open={filming} onOpen={setFilming} onStop={stopped} />
         <Help

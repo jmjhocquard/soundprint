@@ -318,6 +318,38 @@ describe('a page that goes away before everything is written', () => {
     expect(await namesIn(two.store)).toEqual(['Third']);
   });
 
+  it('forgets a change that was left behind and then undone', async () => {
+    const one = await visit();
+    one.rename('Good');
+    await one.keeper.flush();
+    vi.spyOn(one.store, 'write').mockRejectedValue(new StoreError('full'));
+    one.rename('Bad idea');
+    one.keeper.leave();
+    await one.keeper.flush();
+    expect(notes.length).toBe(1);
+    one.editor.undo();
+    expect(one.keeper.keeping).toEqual({ state: 'kept' });
+    expect(notes.length).toBe(0);
+    one.keeper.leave();
+    const two = await visit();
+    expect(await two.keeper.resume(one.keeper.id)).toBe('opened');
+    expect(two.editor.doc.name).toBe('Good');
+  });
+
+  it('does not open a deleted document by itself', async () => {
+    const one = await visit();
+    one.rename('Private');
+    await one.keeper.flush();
+    await one.store.bin(one.keeper.id, true);
+    const two = await visit();
+    expect(await two.keeper.resume(one.keeper.id)).toBe('none');
+    expect(two.editor.doc.name).toBe('One');
+    // It can still be opened from the list, and is there again once it is put back.
+    await one.store.bin(one.keeper.id, false);
+    const three = await visit();
+    expect(await three.keeper.resume(one.keeper.id)).toBe('opened');
+  });
+
   it('does not bring back twice what did arrive', async () => {
     const one = await visit();
     one.rename('Arrived');

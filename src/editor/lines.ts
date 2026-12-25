@@ -1,6 +1,13 @@
 import type { Curve, Doc, Page, ShapeObject, TextObject } from '../doc/types.ts';
 import type { Evaluated } from '../scene/evaluate.ts';
-import { lineLength, mapOutline, readPath, shapeOutline, writePath } from '../scene/outline.ts';
+import {
+  lineLength,
+  mapOutline,
+  readPath,
+  shapeOutline,
+  topOf,
+  writePath,
+} from '../scene/outline.ts';
 import { type TextBlock, unbrokenWidth } from '../text/layout.ts';
 import { adjust } from './adjust.ts';
 import { setStyle } from './type.ts';
@@ -106,6 +113,8 @@ function curveOf(shape: ShapeObject): Curve | null {
   const closed = path.includes('Z');
   let at = closed ? 0 : 0.5;
   if (shape.shape === 'rect') at = (width / 2 - (outline[1] as number)) / long;
+  // Turned over, the top is where the bottom was.
+  if (closed && flipY) at = topOf(outline, (x, y) => [flipX ? width - x : x, height - y]);
   // A mirrored ring runs the other way round, a line to the other side. Going
   // against it keeps the words outside, and upright.
   return { kind: 'path', path, at, inside: closed ? !!flipX !== !!flipY : !!flipX };

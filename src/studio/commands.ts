@@ -126,7 +126,10 @@ export const COMMANDS = {
     run: (editor) => {
       const goal = groupAbove(editor);
       const { doc, selection: ids } = editor.view;
-      if (goal) editor.put('Move into a group', { doc: tree.moveTo(doc, ids, goal.id, 0), ids });
+      if (!goal) return;
+      // The lowest one of a clipped group is its shape, and stays that.
+      const under = goal.kind === 'group' && goal.masked ? 1 : 0;
+      editor.put('Move into a group', { doc: tree.moveTo(doc, ids, goal.id, under), ids });
     },
   },
   outOfGroup: {

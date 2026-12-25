@@ -161,6 +161,24 @@ describe('commands', () => {
   });
 });
 
+describe('a clipped group', () => {
+  it('keeps its shape when something is moved into it', () => {
+    const editor = new Editor(
+      plain(box('photo', 0, 0), box('window', 40, 0), box('inside', 45, 5)),
+      resources(),
+    );
+    editor.select(['window', 'inside']);
+    COMMANDS.mask.run(editor);
+    editor.select(['photo']);
+    COMMANDS.intoGroup.run(editor);
+    const [group] = editor.doc.objects;
+    expect(group).toMatchObject({ kind: 'group', masked: true });
+    expect(group?.kind === 'group' && group.children.map(({ id }) => id)).toEqual([
+      ...['window', 'photo', 'inside'],
+    ]);
+  });
+});
+
 describe('keys', () => {
   let editor: Editor;
   let host: { [K in keyof KeyHost]: KeyHost[K] };

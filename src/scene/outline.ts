@@ -312,6 +312,26 @@ function lengthsOf(points: readonly [number, number][]): number[] {
 /** The length of the first contour of an outline. */
 export const lineLength = (outline: Outline): number => lengthsOf(walk(outline).points).at(-1) ?? 0;
 
+/** How far along the first contour its highest point is once it is placed, as a share of its length. */
+export function topOf(
+  outline: Outline,
+  placed: (x: number, y: number) => [number, number],
+): number {
+  const { points } = walk(outline);
+  const lengths = lengthsOf(points);
+  const whole = lengths.at(-1) ?? 0;
+  if (whole === 0) return 0;
+  const seen = points.map(([x, y]) => placed(x, y));
+  const top = Math.min(...seen.map(([, y]) => y));
+  const near = 1e-6 * whole;
+  // The whole upper edge can be the highest. Its middle is the place then.
+  const flat = (i: number) => (seen[i]?.[1] ?? Infinity) - top < near;
+  const first = seen.findIndex((_, i) => flat(i));
+  let last = first;
+  while (flat(last + 1)) last++;
+  return ((lengths[first] as number) + (lengths[last] as number)) / 2 / whole;
+}
+
 /** Along a line, with the middle of the text at a share of its length. */
 function follow(outline: Outline, at: number, inside: boolean): Track {
   const { points, closed } = walk(outline);
