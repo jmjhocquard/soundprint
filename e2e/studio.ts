@@ -13,9 +13,14 @@ const BROWSER_NOTES = [
   /appears to use a scroll-linked positioning effect/,
   // Firefox, about small faults in a table of a font, which it puts right by itself.
   /downloadable font: [\w/]{3,4}: /,
-  // Firefox, about a page that is left while it still keeps something. The note it leaves covers that.
-  /IndexedDB transaction that was not yet complete has been aborted due to page navigation/,
 ];
+
+/**
+ * Firefox, about a page that is left while it still keeps something. For tests
+ * that leave on purpose: what was not kept yet is in the note the page leaves.
+ */
+export const LEFT_EARLY =
+  /IndexedDB transaction that was not yet complete has been aborted due to page navigation/;
 
 interface Fixtures {
   /** The studio, open on its first sheet. Fails any test that leaves a problem in the console. */

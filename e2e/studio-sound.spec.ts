@@ -7,6 +7,7 @@ import {
   documentIn,
   drag,
   expect,
+  LEFT_EARLY,
   openDocument,
   type Rect,
   saveDocument,
@@ -191,24 +192,28 @@ test('moves the view with the space bar held, without playing', async ({ studio,
   expect(await documentOf(studio)).toEqual(before);
 });
 
-test('asks for the sound of a document that came without it', async ({ studio }) => {
-  const file = toneFile('night_bus.wav');
-  await openAudio(studio, file);
-  await expect(choice(studio, file.name)).toBeVisible();
-  await settled(studio);
-  const saved = await saveDocument(studio);
-  // As a file from before measurements were packed with it.
-  const document = documentIn(saved);
-  await asSomebodyElse(studio);
-  await openDocument(studio, saved.name, Buffer.from(JSON.stringify(document)));
-  await expect(bar(studio)).toContainText('drawn from night_bus.wav, which is not part of it');
+test.describe('in the browser of somebody else', () => {
+  test.use({ expected: [[LEFT_EARLY], { scope: 'test' }] });
 
-  const picker = studio.waitForEvent('filechooser');
-  await bar(studio).getByRole('button', { name: 'Open the file' }).click();
-  await (await picker).setFiles({ ...file, name: 'the same, renamed.wav' });
-  await expect(bar(studio).getByRole('button', { name: 'Play', exact: true })).toBeVisible();
-  await settled(studio);
-  // Nothing about the document is different, so there is nothing to undo.
-  expect(await documentOf(studio)).toEqual(document);
-  await expect(studio.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+  test('asks for the sound of a document that came without it', async ({ studio }) => {
+    const file = toneFile('night_bus.wav');
+    await openAudio(studio, file);
+    await expect(choice(studio, file.name)).toBeVisible();
+    await settled(studio);
+    const saved = await saveDocument(studio);
+    // As a file from before measurements were packed with it.
+    const document = documentIn(saved);
+    await asSomebodyElse(studio);
+    await openDocument(studio, saved.name, Buffer.from(JSON.stringify(document)));
+    await expect(bar(studio)).toContainText('drawn from night_bus.wav, which is not part of it');
+
+    const picker = studio.waitForEvent('filechooser');
+    await bar(studio).getByRole('button', { name: 'Open the file' }).click();
+    await (await picker).setFiles({ ...file, name: 'the same, renamed.wav' });
+    await expect(bar(studio).getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+    await settled(studio);
+    // Nothing about the document is different, so there is nothing to undo.
+    expect(await documentOf(studio)).toEqual(document);
+    await expect(studio.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+  });
 });

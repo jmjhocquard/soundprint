@@ -6,6 +6,7 @@ import {
   asSomebodyElse,
   expect,
   exportAs,
+  LEFT_EARLY,
   openDocument,
   type Rect,
   saveDocument,
@@ -159,42 +160,46 @@ test('sets the whole sheet in a pair, as one step', async ({ studio }) => {
   expect(await fontsOf(studio)).toEqual(before);
 });
 
-test('sets a text in a font from a file, and says when that file is missing', async ({
-  studio,
-}) => {
-  await open(studio);
-  const files = browser(studio).getByLabel('Font files');
-  await files.setInputFiles({
-    ...{ name: 'letter.ttf', mimeType: 'font/ttf', buffer: Buffer.from('Dear reader, no font.') },
-  });
-  await expect(browser(studio).getByRole('alert')).toContainText('letter.ttf: This is not a TTF');
-  await files.setInputFiles({
-    ...{ name: 'mine.woff2', mimeType: 'font/woff2' },
-    buffer: readFileSync(`${FONTS}pilowlava/Pilowlava-Regular.woff2`),
-  });
-  await expect(browser(studio).getByRole('alert')).toHaveCount(0);
-  await expect(chosen(studio)).toHaveAccessibleName('Pilowlava');
-  await expect(samples(studio).first()).toHaveAttribute('data-state', 'ready');
-  await shown(studio);
-  await browser(studio).getByRole('button', { name: 'Use this font' }).click();
-  await settled(studio);
-  expect((await fontsOf(studio)).title).toBe('local:Pilowlava');
-  const svg = await exportAs(studio, 'SVG');
-  expect(svg.bytes.length).toBeGreaterThan(1000);
-  await studio.keyboard.press('Escape');
+test.describe('in the browser of somebody else', () => {
+  test.use({ expected: [[LEFT_EARLY], { scope: 'test' }] });
 
-  // Another person has the document but not the file.
-  const { bytes } = await saveDocument(studio);
-  await asSomebodyElse(studio);
-  await openDocument(studio, 'sheet.json', bytes);
-  await settled(studio);
-  const { x, y, width, height } = (await studio.locator('.desk-sheet').boundingBox()) as Rect;
-  await studio.mouse.click(x + width * 0.5, y + height * 0.12);
-  await expect(panel(studio).getByText('This font came from a file.')).toBeVisible();
-  await studio.getByRole('button', { name: 'Export' }).click();
-  const exporting = studio.getByRole('dialog', { name: 'Export' });
-  await exporting.getByRole('button', { name: /^Save/ }).click();
-  await expect(exporting.getByText('The font Pilowlava is not here.')).toBeVisible();
-  await studio.keyboard.press('Escape');
-  await stage(studio).focus();
+  test('sets a text in a font from a file, and says when that file is missing', async ({
+    studio,
+  }) => {
+    await open(studio);
+    const files = browser(studio).getByLabel('Font files');
+    await files.setInputFiles({
+      ...{ name: 'letter.ttf', mimeType: 'font/ttf', buffer: Buffer.from('Dear reader, no font.') },
+    });
+    await expect(browser(studio).getByRole('alert')).toContainText('letter.ttf: This is not a TTF');
+    await files.setInputFiles({
+      ...{ name: 'mine.woff2', mimeType: 'font/woff2' },
+      buffer: readFileSync(`${FONTS}pilowlava/Pilowlava-Regular.woff2`),
+    });
+    await expect(browser(studio).getByRole('alert')).toHaveCount(0);
+    await expect(chosen(studio)).toHaveAccessibleName('Pilowlava');
+    await expect(samples(studio).first()).toHaveAttribute('data-state', 'ready');
+    await shown(studio);
+    await browser(studio).getByRole('button', { name: 'Use this font' }).click();
+    await settled(studio);
+    expect((await fontsOf(studio)).title).toBe('local:Pilowlava');
+    const svg = await exportAs(studio, 'SVG');
+    expect(svg.bytes.length).toBeGreaterThan(1000);
+    await studio.keyboard.press('Escape');
+
+    // Another person has the document but not the file.
+    const { bytes } = await saveDocument(studio);
+    await asSomebodyElse(studio);
+    await openDocument(studio, 'sheet.json', bytes);
+    await settled(studio);
+    const { x, y, width, height } = (await studio.locator('.desk-sheet').boundingBox()) as Rect;
+    await studio.mouse.click(x + width * 0.5, y + height * 0.12);
+    await expect(panel(studio).getByText('This font came from a file.')).toBeVisible();
+    await studio.getByRole('button', { name: 'Export' }).click();
+    const exporting = studio.getByRole('dialog', { name: 'Export' });
+    await exporting.getByRole('button', { name: /^Save/ }).click();
+    await expect(exporting.getByText('The font Pilowlava is not here.')).toBeVisible();
+    await studio.keyboard.press('Escape');
+    await stage(studio).focus();
+  });
 });

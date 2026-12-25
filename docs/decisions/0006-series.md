@@ -20,16 +20,16 @@ Everything, until a person lets something differ. `vary` can hold colours, layou
 
 ## How the brief's points are served
 
-| Asked for | Served by |
-| --- | --- |
-| Several tracks of one album, record collections | "Add tracks" takes many files and measures them one after another |
-| A consistent series, one visual identity | Nothing differs unless it is allowed to |
-| Comparing pieces with the same drawing | The same pattern for all, side by side in the dialog and on the contact sheet |
-| Several readings of one track | "Another version", with whatever may differ |
-| Locking type, palette, layout, margins, words, family, settings | All shared by default. "Settings that stay" holds single ones |
-| Batch generation, names, order | One ZIP with `01-title.pdf`, `02-title.pdf`, in the order of the series |
-| Contact sheets and previews | An A3 sheet as PDF (vectors) or PNG, with number, title and artist |
-| No needless memory | Only what was measured stays. The audio of a track is dropped, so it cannot be played |
+| Asked for                                                       | Served by                                                                             |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Several tracks of one album, record collections                 | "Add tracks" takes many files and measures them one after another                     |
+| A consistent series, one visual identity                        | Nothing differs unless it is allowed to                                               |
+| Comparing pieces with the same drawing                          | The same pattern for all, side by side in the dialog and on the contact sheet         |
+| Several readings of one track                                   | "Another version", with whatever may differ                                           |
+| Locking type, palette, layout, margins, words, family, settings | All shared by default. "Settings that stay" holds single ones                         |
+| Batch generation, names, order                                  | One ZIP with `01-title.pdf`, `02-title.pdf`, in the order of the series               |
+| Contact sheets and previews                                     | An A3 sheet as PDF (vectors) or PNG, with number, title and artist                    |
+| No needless memory                                              | Only what was measured stays. The audio of a track is dropped, so it cannot be played |
 
 ## Files
 

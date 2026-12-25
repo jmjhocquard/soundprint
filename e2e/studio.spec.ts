@@ -1,5 +1,6 @@
 import {
   apart,
+  documentIn,
   drag,
   expect,
   exportAs,
@@ -80,7 +81,15 @@ test('moves an object, exports what is seen, and opens it again as it was', asyn
 });
 
 test('opens a saved sheet after a reload, with its sound', async ({ studio }) => {
-  const { title } = await objects(studio);
+  /** Millimetres on the sheet, whatever room the screen leaves it. */
+  const across = async () => {
+    const { title } = await objects(studio);
+    const sheet = await studio.locator('.desk-sheet').boundingBox();
+    if (!title || !sheet) throw new Error('There is no title.');
+    return ((title.x - sheet.x) / sheet.width) * page.width;
+  };
+  const { page } = documentIn(await saveDocument(studio));
+  const before = await across();
   await stage(studio).focus();
   await studio.keyboard.press('ControlOrMeta+a');
   await studio.keyboard.press('Shift+ArrowRight');
@@ -89,7 +98,7 @@ test('opens a saved sheet after a reload, with its sound', async ({ studio }) =>
   await settled(studio);
   await openDocument(studio, saved.name, saved.bytes);
   await settled(studio);
-  expect((await objects(studio)).title?.x).toBeGreaterThan((title?.x ?? 0) + 3);
+  expect((await across()) - before).toBeCloseTo(10, 0);
   const svg = await exportAs(studio, 'SVG');
   const [far] = await apart(studio, [{ type: 'image/svg+xml', bytes: svg.bytes }]);
   expect(far).toBeLessThan(SAME);

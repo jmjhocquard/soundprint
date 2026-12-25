@@ -168,7 +168,8 @@ function Board({ session, keeper, view, tracks, close, onClose, onPick }: BoardP
       });
       setSaid({ tone: 'done', text });
     } catch (error) {
-      if (signal.aborted) setSaid({ tone: 'done', text: 'Stopped. Nothing was saved.' });
+      if (error instanceof PartlyError) setSaid({ tone: 'failed', text: error.message });
+      else if (signal.aborted) setSaid({ tone: 'done', text: 'Stopped. Nothing was saved.' });
       else setSaid({ tone: 'failed', text: why(error) });
     } finally {
       running.current = null;
@@ -206,7 +207,19 @@ function Board({ session, keeper, view, tracks, close, onClose, onPick }: BoardP
   const keepAll = () =>
     run('Keeping sheet', async (progress) => {
       await keeper.flush();
-      const { length: count } = await keepSheets(session, keeper, doc, progress);
+      let kept = 0;
+      const onStep: Progress['onStep'] = (done, all) => {
+        kept = done;
+        progress.onStep(done, all);
+      };
+      const { length: count } = await keepSheets(session, keeper, doc, {
+        ...progress,
+        onStep,
+      }).catch((error) => {
+        if (kept === 0) throw error;
+        const before = `${counted(kept)} had been kept before that, among your documents.`;
+        throw new PartlyError(`${progress.signal.aborted ? 'Stopped.' : why(error)} ${before}`);
+      });
       return `${count === 1 ? 'One sheet is' : `${count} sheets are`} now among your documents. They no longer follow this series.`;
     });
   const openAlone = (sheet: SeriesSheet) =>
@@ -420,6 +433,11 @@ function Board({ session, keeper, view, tracks, close, onClose, onPick }: BoardP
       </footer>
     </>
   );
+}
+
+/** Something stopped it when part of it was done. */
+class PartlyError extends Error {
+  override name = 'PartlyError';
 }
 
 const counted = (count: number): string => (count === 1 ? '1 sheet' : `${count} sheets`);

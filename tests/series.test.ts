@@ -8,7 +8,7 @@ import { openingDoc } from '../src/desk/start.ts';
 import { readDoc } from '../src/doc/read.ts';
 import type { ArtObject, Doc, DocObject, SeriesSheet, TextObject, Vary } from '../src/doc/types.ts';
 import { VARIES } from '../src/doc/types.ts';
-import { setFamily } from '../src/editor/artwork.ts';
+import { paramsOf, setFamily } from '../src/editor/artwork.ts';
 import { newText } from '../src/editor/make.ts';
 import { presetFrom } from '../src/editor/ownPresets.ts';
 import {
@@ -269,6 +269,10 @@ describe('versions and order', () => {
         if (reactsTo(id as FamilyId, form.id).seed) seeded++;
         const [one, two] = [artOf(sheet(doc, 0)), artOf(sheet(doc, 1))];
         expect(two.params, `${id}/${form.id}`).not.toEqual(one.params);
+        for (const { id: param, min, max } of paramsOf(id as FamilyId, form.id)) {
+          const value = two.params[param] as number;
+          expect(value >= min && value <= max, `${id}/${form.id} ${param}: ${value}`).toBe(true);
+        }
         expect(keysOf(sheet(doc, 0))).not.toEqual(keysOf(sheet(doc, 1)));
       }
     }

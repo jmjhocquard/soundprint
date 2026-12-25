@@ -11,11 +11,15 @@ import {
   documentIn,
   expect,
   has,
+  LEFT_EARLY,
   openDocument,
   saveDocument,
   settled,
   test,
 } from './studio.ts';
+
+// These tests leave the page while it may still be keeping something.
+test.use({ expected: [[LEFT_EARLY], { scope: 'test' }] });
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Series' });
 const cards = (page: Page) => dialog(page).getByRole('list', { name: 'Sheets' }).locator('> li');
