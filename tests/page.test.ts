@@ -4,6 +4,7 @@ import {
   boundsOf,
   changePage,
   type Geometry,
+  type Hold,
   type Located,
   type PageSize,
   type Pins,
@@ -52,6 +53,13 @@ describe('changing the page', () => {
   it('ends where one direct change from the last edit would, whatever the way there', () => {
     for (let trial = 0; trial < 3000; trial++) {
       const held = pins();
+      const hold: Hold = {
+        pins: held,
+        surface: random() < 0.5,
+        ...(random() < 0.3 && {
+          among: { box: { left: 10, top: 20, right: 200, bottom: 90 }, pins: pins() },
+        }),
+      };
       let page = pick(PAGES);
       let item: Located = { now: geometry() };
       let edited = { page, now: item.now };
@@ -59,16 +67,16 @@ describe('changing the page', () => {
         const to = pick(PAGES);
         const strategy = pick(STRATEGIES);
         if (to === page) {
-          expect(changePage(item, page, to, strategy, held)).toBe(item);
+          expect(changePage(item, page, to, strategy, hold)).toBe(item);
           continue;
         }
-        item = changePage(item, page, to, strategy, held);
+        item = changePage(item, page, to, strategy, hold);
         page = to;
         expect(JSON.parse(JSON.stringify(item))).toStrictEqual(item);
         if (to === edited.page) expect(item).toStrictEqual({ now: edited.now });
         else
           expect(item).toStrictEqual(
-            changePage({ now: edited.now }, edited.page, to, strategy, held),
+            changePage({ now: edited.now }, edited.page, to, strategy, hold),
           );
         // What the layout places has no page of its own.
         if (item.now.auto) edited = { page, now: item.now };
@@ -127,7 +135,7 @@ describe('the three strategies', () => {
 
   it('pin keeps the distance to the nearest edges, or to the middle', () => {
     const go = (from: Geometry, held?: Pins) =>
-      changePage({ now: from }, portrait, landscape, 'pin', held).now;
+      changePage({ now: from }, portrait, landscape, 'pin', { pins: held ?? {} }).now;
     expect(go(at(30, 280, 40, 20))).toStrictEqual(at(30, 180, 40, 20));
     expect(go(at(170, 20, 40, 20))).toStrictEqual(at(270, 20, 40, 20));
     expect(go(at(100, 150, 40, 20))).toStrictEqual(at(150, 100, 40, 20));
@@ -136,7 +144,7 @@ describe('the three strategies', () => {
 
   it('stretches what reaches from edge to edge, also when it lies on its side', () => {
     const go = (from: Geometry) =>
-      changePage({ now: from }, portrait, landscape, 'pin', { elastic: true }).now;
+      changePage({ now: from }, portrait, landscape, 'pin', { pins: { elastic: true } }).now;
     expect(go(at(100, 150, 180, 280))).toStrictEqual(at(150, 100, 280, 180));
     expect(go(at(100, 150, 280, 180, 90))).toStrictEqual(at(150, 100, 180, 280, 90));
     // At any other angle it keeps its size.
@@ -146,7 +154,7 @@ describe('the three strategies', () => {
   it('never squeezes anything away', () => {
     const stamp = { width: 10, height: 12 };
     const { now } = changePage({ now: at(100, 150, 180, 280) }, portrait, stamp, 'pin', {
-      elastic: true,
+      pins: { elastic: true },
     });
     expect(now).toStrictEqual(at(5, 6, 180, 280));
   });

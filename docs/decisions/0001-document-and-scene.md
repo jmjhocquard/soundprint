@@ -64,6 +64,13 @@ Three strategies, chosen by the person:
 - **Pin**: each object keeps its distance to the edges or centre lines it is pinned to.
 - **Reflow**: objects still under automatic layout are arranged again for the new page. Objects placed by hand, or opted out, first take the size of the new page by the ratio of the short sides and are then pinned to its shape. Turning a page leaves their size alone, and a poster made into a postcard still looks like the poster.
 
+Four rules hold for all three (added 2026-12-25, after looking at a sheet in eight sizes from 40 by 40 to 2000 by 100 mm):
+
+- A surface (texture, artwork, rectangle, or a picture that fills its frame) that reaches from edge to edge is stretched and goes on doing so. Under Scale, one that runs off a single edge stays on that edge.
+- A group moves as one. Its box, on the page its parts were last edited on, decides which edge is nearest.
+- A person can hold an object to an edge, the middle or both edges (`pins`). Under Scale only "both edges" makes a difference.
+- What a person set stays within what the new page allows: a margin that suited a poster becomes at most a quarter of a label. The limited value is what the home remembers as `put`, so going back is still exact.
+
 None of the three can be undone by arithmetic. Measured with 20,000 random placements and ten round trips each, floating point changed the last bits of 10% of scaled centres, 35% of scaled sizes and 37% of pinned positions, by at most 2e-13 mm. That is invisible, but the document would no longer be the same document.
 
 So nothing is undone by arithmetic (`src/doc/page.ts`). Each object keeps one record, its **home**: the page it was last edited on, its geometry there, and what the latest page change made of it. A page change is always worked out from home, never from the page before.

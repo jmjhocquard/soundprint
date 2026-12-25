@@ -1,5 +1,5 @@
 import { detach } from '../doc/detach.ts';
-import type { Placement } from '../doc/page.ts';
+import type { Pin, Pins, Placement } from '../doc/page.ts';
 import { readDoc } from '../doc/read.ts';
 import type { Doc, DocObject, Leaf } from '../doc/types.ts';
 import type { Evaluated } from '../scene/evaluate.ts';
@@ -213,6 +213,18 @@ export const toLayout = (doc: Doc, ids: Ids): Doc =>
       return { ...rest, auto: true };
     },
   );
+
+/** Takes objects out of the layout and leaves them exactly where they are. */
+export const outOfLayout = (doc: Doc, shown: Evaluated, ids: Ids): Doc =>
+  detach(doc, new Set(leavesIn(doc, ids).map(({ id }) => id)), shown);
+
+/** What objects keep their distance to when the sheet changes. Undefined leaves it to the nearest edge. */
+export const pin = (doc: Doc, ids: Ids, axis: 'x' | 'y', to: Pin | undefined): Doc =>
+  update(doc, ids, ({ pins, ...object }) => {
+    const { [axis]: _, ...rest } = pins ?? {};
+    const next: Pins = to ? { ...rest, [axis]: to } : rest;
+    return (Object.keys(next).length ? { ...object, pins: next } : object) as DocObject;
+  });
 
 export const show = (doc: Doc, ids: Ids, shown: boolean): Doc =>
   update(doc, ids, ({ hidden: _, ...object }) =>

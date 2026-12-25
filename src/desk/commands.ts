@@ -119,6 +119,14 @@ export const COMMANDS = {
       tree.leavesIn(view.doc, view.selection).some(({ role, auto }) => role && !auto),
     run: (editor) => editor.edit('Put back', (doc) => act.toLayout(doc, editor.view.selection)),
   },
+  outOfLayout: {
+    ...{ id: 'out-of-layout', name: 'Take out of the layout' },
+    can: ({ view }) =>
+      view.doc.layout !== null &&
+      tree.leavesIn(view.doc, view.selection).some(({ role, auto }) => role && auto),
+    run: (editor) =>
+      editor.edit('Take out', (doc, shown) => act.outOfLayout(doc, shown, editor.view.selection)),
+  },
   alignLeft: align('left', 'Align left'),
   alignCentre: align('centre', 'Align centres'),
   alignRight: align('right', 'Align right'),

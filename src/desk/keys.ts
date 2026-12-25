@@ -74,7 +74,8 @@ export class Keys {
       return press.key === 'Escape' || press.mod;
     }
     if (press.mod && !press.alt && this.#file(press)) return true;
-    if (focus === 'control' && !press.mod) return false;
+    // Escape lets go of an object from its settings too. Lists and menus keep it for themselves.
+    if (focus === 'control' && !press.mod && press.key !== 'Escape') return false;
     if (!press.mod && !press.alt && this.#plain(press)) return true;
     const again = press.mod && /^[zy]$/i.test(press.key);
     if (press.repeat && !again) return press.mod && isLetter(press);

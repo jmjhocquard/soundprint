@@ -6,7 +6,7 @@ import { COMMANDS, type Command, written } from './commands.ts';
 const C = COMMANDS;
 /** Only what can be done right now is listed, so the menu stays short. */
 const PARTS: readonly (readonly Command[])[] = [
-  [C.toLayout],
+  [C.toLayout, C.outOfLayout],
   [C.duplicate, C.remove],
   [C.group, C.mask, C.ungroup],
   [C.front, C.forward, C.backward, C.back],

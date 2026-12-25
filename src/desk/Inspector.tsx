@@ -7,7 +7,7 @@ import { find, leavesIn } from '../editor/tree.ts';
 import { InfoLine } from '../studio/InfoLine.tsx';
 import { Artwork } from './panels/Artwork.tsx';
 import { PicturePanel, TexturePanel } from './panels/Picture.tsx';
-import { Mixing, Position } from './panels/Position.tsx';
+import { Holding, Mixing, Position } from './panels/Position.tsx';
 import { ShapePanel } from './panels/Shape.tsx';
 import { SheetPanel } from './panels/Sheet.tsx';
 import { TextPanel } from './panels/Text.tsx';
@@ -82,6 +82,7 @@ export function Inspector({ session, view, onPicture }: InspectorProps) {
             {all(textures) && <TexturePanel {...{ editor, view }} objects={textures} />}
             {all(shapes) && <ShapePanel {...{ editor, view }} objects={shapes} />}
             <Mixing {...{ editor, view }} />
+            <Holding {...{ editor, view }} />
           </div>
         )}
       </div>

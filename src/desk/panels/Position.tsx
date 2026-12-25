@@ -9,6 +9,7 @@ import { FlipVerticalIcon } from '@phosphor-icons/react/dist/csr/FlipVertical';
 import { SquareSplitHorizontalIcon } from '@phosphor-icons/react/dist/csr/SquareSplitHorizontal';
 import { SquareSplitVerticalIcon } from '@phosphor-icons/react/dist/csr/SquareSplitVertical';
 import { type ReactNode, useState } from 'react';
+import type { Pin } from '../../doc/page.ts';
 import { BLENDS, type Blend, type DocObject, type Leaf } from '../../doc/types.ts';
 import * as act from '../../editor/actions.ts';
 import type { Editor, View } from '../../editor/editor.ts';
@@ -17,6 +18,7 @@ import { find, isHeld, leavesIn, update } from '../../editor/tree.ts';
 import { Button, Fader } from '../../studio/controls.tsx';
 import { COMMANDS, type Command, written } from '../commands.ts';
 import { Length, Num, Pick, Section } from '../fields.tsx';
+import { shared } from '../shared.ts';
 
 export interface PanelProps {
   editor: Editor;
@@ -172,9 +174,74 @@ export function Position({ editor, view }: PanelProps) {
           The layout places this. Moving it here or on the sheet takes it out.
         </p>
       )}
+      {COMMANDS.outOfLayout.can(editor) && (
+        <Button
+          label={COMMANDS.outOfLayout.name}
+          onClick={() => COMMANDS.outOfLayout.run(editor)}
+        />
+      )}
       {COMMANDS.toLayout.can(editor) && (
         <Button label="Put back in the layout" onClick={() => COMMANDS.toLayout.run(editor)} />
       )}
+    </Section>
+  );
+}
+
+type Held = Pin | 'auto';
+const HOLDS: Record<'x' | 'y', readonly { id: Held; name: string }[]> = {
+  x: [
+    { id: 'auto', name: 'Nearest edge' },
+    { id: 'start', name: 'Left edge' },
+    { id: 'middle', name: 'Middle' },
+    { id: 'end', name: 'Right edge' },
+    { id: 'both', name: 'Both edges' },
+  ],
+  y: [
+    { id: 'auto', name: 'Nearest edge' },
+    { id: 'start', name: 'Top edge' },
+    { id: 'middle', name: 'Middle' },
+    { id: 'end', name: 'Bottom edge' },
+    { id: 'both', name: 'Both edges' },
+  ],
+};
+
+/** What the selected objects keep their distance to when the sheet gets another size. */
+export function Holding({ editor, view }: PanelProps) {
+  const { doc, shown, selection } = view;
+  const objects = selection.flatMap((id) => find(doc, id) ?? []);
+  // The outermost group moves as one, so what one inside it is held to would do nothing.
+  const inner = objects.some(
+    ({ id, kind }) => kind === 'group' && !doc.objects.some((object) => object.id === id),
+  );
+  if (inner) return null;
+  /** Whether everything selected can be pulled along this axis. */
+  const elastic = (axis: 'x' | 'y') =>
+    objects.every(({ id }) => {
+      const leaf = shown.objects.get(id);
+      const handles = leaf && handlesOf(leaf);
+      return handles?.some(({ x, y }) => (axis === 'x' ? y === 0 && x !== 0 : x === 0 && y !== 0));
+    });
+  const pick = (axis: 'x' | 'y', label: string) => {
+    const value = shared(objects, ({ pins }): Held => pins?.[axis] ?? 'auto');
+    const options = HOLDS[axis].filter(({ id }) => id !== 'both' || value === id || elastic(axis));
+    return (
+      <Pick<Held>
+        label={label}
+        hint="What this keeps its distance to when the sheet gets another shape. Held at both edges, it is stretched."
+        value={value}
+        groups={[{ options }]}
+        onChange={(to) =>
+          editor.edit('Hold to an edge', (now) =>
+            act.pin(now, selection, axis, to === 'auto' ? undefined : to),
+          )
+        }
+      />
+    );
+  };
+  return (
+    <Section title="On another sheet" open={false}>
+      {pick('x', 'Hold across')}
+      {pick('y', 'Hold down')}
     </Section>
   );
 }

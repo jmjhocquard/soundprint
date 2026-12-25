@@ -319,7 +319,8 @@ class DocReader {
       unit: fields.choice('unit', UNITS, 'mm'),
       format: fields.text('format', 60, 'custom'),
       margin: fields.number('margin', 0, half, 0),
-      bleed: fields.number('bleed', 0, half, 0),
+      // A printer wants the same bleed around a label as around a poster.
+      bleed: fields.number('bleed', 0, Math.max(half, 10), 0),
       safe: fields.number('safe', 0, half, 0),
     };
     fields.done();

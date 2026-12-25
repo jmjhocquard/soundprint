@@ -118,3 +118,33 @@ test('changes the layout and the colours, and a held slider is one step', async 
   await studio.getByRole('button', { name: 'Undo change layout' }).click();
   expect((await sheetOf(studio)).layout.id).toBe('masthead');
 });
+
+test('holds a title to the edge that was chosen, once it is out of the layout', async ({
+  studio,
+}) => {
+  const [x, y] = middle((await objects(studio)).title as Rect);
+  await studio.mouse.click(x, y);
+  await studio.getByRole('button', { name: 'Take out of the layout' }).click();
+  await expect(studio.getByRole('button', { name: 'Put back in the layout' })).toBeVisible();
+  await studio.getByRole('button', { name: 'On another sheet' }).click();
+  await pick(studio, 'Hold across', 'Right edge');
+  // From the settings, too, Escape goes back to the sheet. A list that is still closing keeps it.
+  await expect(studio.getByRole('listbox')).toHaveCount(0);
+  await studio.keyboard.press('Escape');
+  await expect(studio.getByRole('radio', { name: 'Keep edges' })).toBeVisible();
+  await choose(studio, 'Keep edges');
+  const titleIn = async () => {
+    const { page, objects: all } = await sheetOf(studio);
+    const { place, pins } = all.find(({ id }: { id: string }) => id === 'title');
+    return { width: page.width, right: page.width - place.x, pins };
+  };
+  const before = await titleIn();
+  expect(before.pins).toEqual({ x: 'end' });
+  const width = studio.getByLabel('Sheet width');
+  await width.fill('700');
+  await width.press('Enter');
+  await settled(studio);
+  const after = await titleIn();
+  expect(after.width).toBe(700);
+  expect(after.right).toBeCloseTo(before.right, 6);
+});
