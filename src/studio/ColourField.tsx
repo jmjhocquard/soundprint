@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { isHex } from '../doc/colour.ts';
 import { useHint } from './controls.tsx';
 
@@ -10,16 +10,31 @@ interface HexFieldProps {
   onChange(hex: string): void;
 }
 
+interface Draft {
+  text: string;
+  /** The colour there was when the field was left with something that is no code. */
+  left: string | null;
+}
+
+/** `#rrggbb` for what somebody typed, or null. `#abc` is short for `#aabbcc`. */
+export function codeOf(text: string): string | null {
+  const bare = text.trim().replace(/^#/, '');
+  const hex = `#${/^[\da-f]{3}$/i.test(bare) ? bare.replace(/./g, '$&$&') : bare}`;
+  return isHex(hex) && hex.length === 7 ? hex.toLowerCase() : null;
+}
+
 /** The name of a colour and its code, which can be typed or pasted. */
 export function HexField({ label, hint, value, onChange }: HexFieldProps) {
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
   const about = useHint(hint);
+  const help = useId();
+  // The colour was changed in another way, so what was wrong no longer matters.
+  if (draft?.left && draft.left !== value) setDraft(null);
+  const wrong = !!draft?.left;
   const type = (text: string) => {
-    setDraft(text);
-    const bare = text.trim().replace(/^#/, '');
-    // `#abc` is short for `#aabbcc`.
-    const hex = `#${/^[\da-f]{3}$/i.test(bare) ? bare.replace(/./g, '$&$&') : bare}`;
-    if (isHex(hex) && hex.length === 7) onChange(hex.toLowerCase());
+    setDraft({ text, left: null });
+    const hex = codeOf(text);
+    if (hex) onChange(hex);
   };
   return (
     <>
@@ -32,13 +47,21 @@ export function HexField({ label, hint, value, onChange }: HexFieldProps) {
         className="number"
         data-hint={hint}
         aria-label={`${label}, hex value`}
-        aria-describedby={about.id}
+        aria-describedby={wrong ? `${help} ${about.id}` : about.id}
+        aria-invalid={wrong || undefined}
         spellCheck={false}
         maxLength={7}
-        value={draft ?? value.toUpperCase()}
+        value={draft?.text ?? value.toUpperCase()}
         onChange={({ target }) => type(target.value)}
-        onBlur={() => setDraft(null)}
+        onBlur={({ target: { value: text } }) =>
+          setDraft(text.trim() && !codeOf(text) ? { text, left: value } : null)
+        }
       />
+      {wrong && (
+        <p id={help} className="colour-wrong" role="alert">
+          Six digits from 0 to F, such as A1B2C3.
+        </p>
+      )}
     </>
   );
 }

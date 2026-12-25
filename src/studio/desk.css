@@ -186,6 +186,15 @@
 .colour .number {
   width: 82px;
 }
+.colour-wrong {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  margin: 0;
+}
+input[aria-invalid="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
 .colour .button-bare {
   width: 24px;
   margin-left: -6px;
@@ -2078,6 +2087,13 @@
   }
 }
 /* A phone on its side is wide but low, so the parts go beside each other again. */
+/* A foot that stays would cover most of a low window. */
+@media (max-height: 599px) {
+  .series-foot {
+    position: static;
+  }
+}
+
 @media (min-width: 600px) and (max-width: 899px) and (max-height: 499px) {
   .browser {
     grid-template: "top top top" auto "rail main about" minmax(0, 1fr) / 148px minmax(0, 1fr) 224px;

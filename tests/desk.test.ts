@@ -119,6 +119,30 @@ describe('commands', () => {
     expect(editor.view.steps.undo).toBeNull();
   });
 
+  it('move objects into a group and out of it without a drag', () => {
+    const editor = start(box('a', 20, 20), box('b', 60, 60), box('c', 100, 100));
+    editor.select(['b', 'c']);
+    runKey(editor, press('Mod+g'));
+    const [group] = editor.view.selection as [string];
+    const inside = () => {
+      const found = tree.find(editor.doc, group);
+      return found?.kind === 'group' ? found.children.map(({ id }) => id) : [];
+    };
+    expect(COMMANDS.intoGroup.can(editor)).toBe(false);
+    expect(COMMANDS.outOfGroup.can(editor)).toBe(false);
+    editor.select(['a']);
+    COMMANDS.intoGroup.run(editor);
+    expect(ids(editor)).toStrictEqual([group]);
+    expect(inside()).toStrictEqual(['a', 'b', 'c']);
+    expect(editor.view.selection).toStrictEqual(['a']);
+    COMMANDS.outOfGroup.run(editor);
+    expect(ids(editor)).toStrictEqual([group, 'a']);
+    expect(inside()).toStrictEqual(['b', 'c']);
+    editor.undo();
+    editor.undo();
+    expect(ids(editor)).toStrictEqual(['a', group]);
+  });
+
   it('leave locked objects where they are', () => {
     const editor = start({ ...box('a', 20, 20), locked: true }, box('b', 60, 60));
     editor.select(['a', 'b']);
@@ -265,6 +289,43 @@ describe('keys', () => {
     expect(placeOf(editor, 'a').flipX).toBe(true);
     down('t', 'control');
     expect(host.tool).toHaveBeenCalledTimes(4);
+  });
+
+  it('add what the tool draws with Enter, once however long it is held', () => {
+    host.place = vi.fn(() => true);
+    editor.select(['a']);
+    expect(down('Enter')).toBe(true);
+    expect(down('Enter', 'sheet', { repeat: true })).toBe(true);
+    expect(host.place).toHaveBeenCalledOnce();
+    expect(host.enter).not.toHaveBeenCalled();
+    expect(down('Enter', 'control')).toBe(false);
+  });
+
+  it('move the view with the arrows when nothing is selected', () => {
+    host.pan = vi.fn(() => true);
+    expect(down('ArrowLeft')).toBe(true);
+    down('Shift+ArrowDown');
+    const [[left], [down5]] = vi.mocked(host.pan).mock.calls as [
+      [number, number],
+      [number, number],
+    ];
+    expect(left).toBeLessThan(0);
+    expect(down5).toBe(0);
+    editor.select(['a']);
+    down('ArrowRight');
+    expect(host.pan).toHaveBeenCalledTimes(2);
+    expect(placeOf(editor, 'a').x).toBe(21);
+  });
+
+  it('leave single characters alone when somebody wants that, but nothing else', () => {
+    host.singles = () => false;
+    editor.select(['a']);
+    for (const name of ['t', 'p', '0', '[', '?', 'Shift+H', 'Shift+R']) {
+      expect(down(name), name).toBe(false);
+    }
+    expect(host.tool).not.toHaveBeenCalled();
+    expect(host.toggle).not.toHaveBeenCalled();
+    for (const name of ['ArrowRight', 'Mod+d', 'Delete', ' ']) expect(down(name), name).toBe(true);
   });
 
   it('play and stop with a tap on the space bar, once however long it repeats', () => {

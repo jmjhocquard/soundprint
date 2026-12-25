@@ -45,6 +45,8 @@ The tools add text, artwork, shapes, pictures and textures. Everything can be mo
 
 On a Mac, Cmd does what Ctrl does here.
 
+If you cannot hold a key, turn on **Select several at once** in the View menu: each click then adds to the selection. A click on the edge of a panel goes on to the next of three sizes, so nothing there has to be dragged.
+
 An object that a layout has placed stays where the layout puts it until you move it. **Put back in the layout** undoes that. **Clip to the lowest one** shows several objects only inside the shape of the one at the bottom.
 
 ## Words and type
@@ -103,31 +105,38 @@ Links and saved files carry **the file name of your sound** and a number worked 
 
 ## Keyboard
 
-Every control can be reached with Tab. These keys work while the sheet or the list of layers has the focus, and are listed in the studio too: press `?`. On a Mac, read Cmd for Ctrl.
+Everything can be reached without a mouse. Tab goes from one control to the next, `F6` from one part of the window to the next. The list of layers is one stop for Tab: go through it with the arrow keys.
+
+To add something, choose a tool with Enter, or press its letter and then Enter while the sheet has the focus. It appears in the middle of what you see, and the arrow keys move it.
+
+Most of these keys work while the sheet or the list of layers has the focus. They are listed in the studio too: press `?`. If you speak to your computer, or press keys by accident, turn off **Single-key shortcuts** there. On a Mac, read Cmd for Ctrl.
 
 ### Sound and document
 
-| To              | Press                      |
-| --------------- | -------------------------- |
-| Play or stop    | `Space`                    |
-| Open a file     | `Ctrl+O`                   |
-| Save as a file  | `Ctrl+S`                   |
-| Export          | `Ctrl+Shift+E`             |
-| Undo            | `Ctrl+Z`                   |
-| Redo            | `Ctrl+Shift+Z` or `Ctrl+Y` |
-| These shortcuts | `?`                        |
+| To                      | Press                      |
+| ----------------------- | -------------------------- |
+| Play or pause           | `Space`                    |
+| Open a file             | `Ctrl+O`                   |
+| Save as a file          | `Ctrl+S`                   |
+| Export                  | `Ctrl+Shift+E`             |
+| Undo                    | `Ctrl+Z`                   |
+| Redo                    | `Ctrl+Shift+Z` or `Ctrl+Y` |
+| Next part of the window | `F6`                       |
+| The part before it      | `Shift+F6`                 |
+| These shortcuts         | `?`                        |
 
 ### Tools
 
-| To            | Press |
-| ------------- | ----- |
-| Select        | `V`   |
-| Move the view | `H`   |
-| Text          | `T`   |
-| Artwork       | `A`   |
-| Rectangle     | `R`   |
-| Ellipse       | `O`   |
-| Line          | `L`   |
+| To                                        | Press   |
+| ----------------------------------------- | ------- |
+| Select                                    | `V`     |
+| Move the view                             | `H`     |
+| Text                                      | `T`     |
+| Artwork                                   | `A`     |
+| Rectangle                                 | `R`     |
+| Ellipse                                   | `O`     |
+| Line                                      | `L`     |
+| Add one in the middle, with a tool chosen | `Enter` |
 
 ### Selected objects
 
@@ -156,20 +165,39 @@ Every control can be reached with Tab. These keys work while the sheet or the li
 | Flip across                    | `Shift+H`      |
 | Flip upside down               | `Shift+V`      |
 
+### List of layers
+
+| To                                          | Press                      |
+| ------------------------------------------- | -------------------------- |
+| Select the next one                         | `Up` or `Down`             |
+| Select several in a row                     | `Shift+Up` or `Shift+Down` |
+| Open a group, or go to its lock and its eye | `Right`                    |
+| Go back, or close a group                   | `Left`                     |
+| Rename                                      | `F2`                       |
+
+### Edge of a panel
+
+| To                              | Press           |
+| ------------------------------- | --------------- |
+| Make it larger or smaller       | `Arrows`        |
+| As small or as large as it goes | `Home` or `End` |
+| Close it                        | `Enter`         |
+
 ### View
 
-| To                     | Press        |
-| ---------------------- | ------------ |
-| Closer                 | `+`          |
-| Further away           | `-`          |
-| The whole sheet        | `0`          |
-| Real size              | `1`          |
-| What is selected       | `2`          |
-| Move the view          | `Space+drag` |
-| Rulers                 | `Shift+R`    |
-| Guides and grid        | `Shift+G`    |
-| Line up while dragging | `Shift+S`    |
-| Layers panel           | `Shift+L`    |
-| Settings panel         | `Shift+I`    |
-| Preview without aids   | `P`          |
-| Full screen            | `Shift+F`    |
+| To                                   | Press        |
+| ------------------------------------ | ------------ |
+| Closer                               | `+`          |
+| Further away                         | `-`          |
+| The whole sheet                      | `0`          |
+| Actual size                          | `1`          |
+| What is selected                     | `2`          |
+| Move the view                        | `Space+drag` |
+| Move the view, with nothing selected | `Arrows`     |
+| Rulers                               | `Shift+R`    |
+| Margins, grid and guides             | `Shift+G`    |
+| Line up while moving                 | `Shift+S`    |
+| Layers panel                         | `Shift+L`    |
+| Settings panel                       | `Shift+I`    |
+| Preview                              | `P`          |
+| Full screen                          | `Shift+F`    |
