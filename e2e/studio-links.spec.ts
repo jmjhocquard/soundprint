@@ -4,7 +4,10 @@ import { encodeSettings } from '../tests/support/v1/settings.ts';
 import { documentOf } from './sound.ts';
 import { expect, HOME, settled, test } from './studio.ts';
 
-const opening = openingSettings({ title: 'Ballast', artist: 'Soundprint demo', note: '' }, '');
+const opening = openingSettings(
+  { title: 'Ballast', artist: 'Soundprint demo', note: '' },
+  'headland',
+);
 /** A link as version 1 wrote it. */
 const OLD = `#s=${encodeSettings({ ...opening, title: 'Été & 夜' })}`;
 
