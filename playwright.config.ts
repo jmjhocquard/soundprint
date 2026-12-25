@@ -34,6 +34,7 @@ export default defineConfig({
         'studio-steering.spec.ts',
         'studio-fonts.spec.ts',
         'studio-colour.spec.ts',
+        'studio-layout.spec.ts',
       ],
     },
   ],

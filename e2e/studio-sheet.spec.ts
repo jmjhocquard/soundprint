@@ -96,7 +96,10 @@ test('changes the layout and the colours, and a held slider is one step', async 
   studio,
   isMobile,
 }) => {
+  await studio.getByRole('button', { name: /^Arrange/ }).click();
   await choose(studio, 'Spine');
+  await studio.keyboard.press('Escape');
+  await expect(studio.getByRole('dialog', { name: 'Layouts' })).toBeHidden();
   await studio.getByRole('button', { name: /^Palette/ }).click();
   await choose(studio, 'Cobalt');
   await studio.keyboard.press('Escape');
