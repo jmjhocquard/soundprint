@@ -27,13 +27,13 @@ const shapes = (count: number, name = 's'): DocObject[] => {
   });
   return Array.from({ length: count }, (_, i) => ({ ...one, id: `${name}${i}` }));
 };
-const nested = (depth: number): DocObject =>
-  depth === 0
-    ? (shapes(1, 'deep')[0] as DocObject)
-    : ({
-        ...{ ...shapes(1)[0], kind: 'group', id: `g${depth}`, name: 'Group' },
-        children: [nested(depth - 1)],
-      } as unknown as DocObject);
+const nested = (depth: number): DocObject => {
+  const [one] = shapes(1, 'deep') as [DocObject];
+  if (depth === 0) return one;
+  const { place, opacity, blend } = one;
+  const children = [nested(depth - 1)];
+  return { kind: 'group', id: `g${depth}`, name: 'Group', place, opacity, blend, children };
+};
 
 describe('what a sheet can hold', () => {
   it('is never more than what can be read back', () => {
