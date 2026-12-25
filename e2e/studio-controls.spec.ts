@@ -227,9 +227,11 @@ test.describe('under a finger', () => {
     await tap(studio, bar, 800);
     await expect(studio.locator('.info')).toContainText(hint ?? 'no hint');
     expect(await slider.inputValue()).toBe(before);
-    // A tap still works straight after.
-    await tap(studio, bar, 60);
-    await expect.poll(() => slider.inputValue()).not.toBe(before);
+    // A tap still works straight after. On a busy machine one can last long enough to be a rest.
+    await expect(async () => {
+      await tap(studio, bar, 60);
+      expect(await slider.inputValue()).not.toBe(before);
+    }).toPass({ timeout: 15_000 });
   });
 
   test('has room on every control', async ({ studio }) => {

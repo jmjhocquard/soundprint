@@ -38,6 +38,9 @@ test('brings the whole sheet to somebody else', async ({ studio, browser }) => {
   const mine = await documentOf(studio);
   const hash = await copyLink(studio);
   expect(hash).toMatch(/^#d=/);
+  // It stays there while the document is written, as long as the sheet is the same.
+  await studio.waitForTimeout(1500);
+  expect(new URL(studio.url()).hash).toBe(hash);
   const other = await browser.newContext({ baseURL: new URL('./', studio.url()).href });
   const page = await other.newPage();
   await page.goto(HOME + hash);
@@ -74,7 +77,11 @@ test('follows a link opened in the same tab, and keeps what was there', async ({
   expect((await documentOf(studio)).details.title).toBe('Été & 夜');
   await studio.locator('.header .sound').click();
   await studio.getByRole('menuitem', { name: 'Documents' }).click();
-  await expect(studio.getByRole('dialog', { name: 'Documents' })).toContainText('Before the link');
+  // It is called after its sound, and holds the title that was typed.
+  const list = studio.getByRole('dialog', { name: 'Documents' });
+  await list.getByRole('button', { name: 'Open Ballast', exact: true }).click();
+  await settled(studio);
+  expect((await documentOf(studio)).details.title).toBe('Before the link');
 });
 
 test('opens on the first sheet when a link is damaged, and says so', async ({ page }) => {

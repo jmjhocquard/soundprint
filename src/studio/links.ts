@@ -15,6 +15,15 @@ const MOST_LETTERS = 16_000;
 
 export type Linked = { doc: Doc } | 'broken' | 'newer' | null;
 
+let shown: Doc | null = null;
+/** The document that the link in the address stands for, as it was then. */
+export const inAddress = (): Doc | null => shown;
+/** Puts a link into the address, or says which document the one there has become. */
+export function setAddress(doc: Doc, hash?: string): void {
+  shown = doc;
+  if (hash) window.history.replaceState(null, '', hash);
+}
+
 let following = false;
 /** Whether the page is about to load again for the link in its address, which has to stay there. */
 export const isFollowing = (): boolean => following;

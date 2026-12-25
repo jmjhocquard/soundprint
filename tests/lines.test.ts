@@ -6,7 +6,7 @@ import { adjust } from '../src/editor/adjust.ts';
 import { LINES, lineOf, putOnShape, setLine } from '../src/editor/lines.ts';
 import { newShape } from '../src/editor/make.ts';
 import { find, insert } from '../src/editor/tree.ts';
-import { setCurve } from '../src/editor/type.ts';
+import { setCurve, setStyle } from '../src/editor/type.ts';
 import { type Evaluated, evaluate } from '../src/scene/evaluate.ts';
 import {
   eachPoint,
@@ -231,7 +231,11 @@ describe('a text on a shape', () => {
           ...{ ...titleOf(start).place, x: 120, y: 90, width: 100, height: 100, turn: 0 },
           ...{ flipX, flipY },
         };
-        const ready = insert(start, [
+        const small = change(start, (title) => ({
+          ...setStyle(title, { size: 6 }),
+          sizing: { mode: 'natural' },
+        }));
+        const ready = insert(small, [
           {
             ...newShape(start, kind, place),
             ...(kind === 'rect' ? {} : { points: 5 }),
@@ -243,10 +247,8 @@ describe('a text on a shape', () => {
         if (!block) throw new Error('not on the shape');
         const ys: number[] = [];
         eachPoint(textOutline(block), (_, y) => ys.push(y));
-        // Outside of the upper edge or tip, and not below the shape on its head.
-        expect(Math.min(...ys), `${kind} ${flipX} ${flipY}`).toBeLessThan(
-          kind === 'star' ? 40 : 25,
-        );
+        // At the upper edge or tip, and not below the shape on its head.
+        expect(Math.max(...ys), `${kind} ${flipX} ${flipY}`).toBeLessThan(50);
       }
     }
   });

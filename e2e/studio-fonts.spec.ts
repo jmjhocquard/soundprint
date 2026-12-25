@@ -197,7 +197,7 @@ test.describe('in the browser of somebody else', () => {
     await expect(panel(studio).getByText('This font came from a file.')).toBeVisible();
     await studio.getByRole('button', { name: 'Export' }).click();
     const exporting = studio.getByRole('dialog', { name: 'Export' });
-    await exporting.getByRole('button', { name: /^Save/ }).click();
+    await exporting.locator('.export-save').click();
     await expect(exporting.getByText('The font Pilowlava is not here.')).toBeVisible();
     await studio.keyboard.press('Escape');
     await stage(studio).focus();
