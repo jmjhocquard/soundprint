@@ -409,11 +409,13 @@ export function App({ session, keeper, shelf, came }: Studio) {
 
   const loader = useLoader((source) => {
     const id = source.demo ?? source.key ?? source.id;
+    const open = editor.doc.sound;
     // One that is here already is not kept twice.
     if (session.sound(id)?.url) URL.revokeObjectURL(source.url);
     else session.addSound(id, source);
     editor.edit('Change sound', (now) => setSound(now, { id, name: source.name }));
-    say(`${source.name} is open.`);
+    // The same recording changes nothing, whatever its file is called now.
+    say(open?.id === id ? `${open.name} is open already.` : `${source.name} is open.`);
     if (source.map.peak === 0) alert('This file is silent, so there is nothing to draw.');
   });
   const openDemo = (id: DemoId) => {

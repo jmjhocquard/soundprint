@@ -28,16 +28,16 @@ const poster = (
 
 /** Names nobody has: they are made up for these pictures. */
 const POSTERS: readonly Poster[] = [
-  poster('lakeside', 'Tidewater', 'First Ferry', 'Ines Halloran', 'Lake recordings, 5:40'),
   poster('quartet', 'Glasswork', 'Low Lamps', 'The Orin Vale Quartet', 'Live at the Glass House'),
   poster('cool-side', 'Ballast', 'Cool Side', 'Marguerite Oyelaran', 'Seven pieces for bass'),
-  poster('import-copy', 'Ballast', 'Overnight Freight', 'Dockyard Unit', 'White label no. 3'),
   poster('main-stage', 'Ballast', 'Kettle Drum Parade', 'Brass & Bother', 'Saturday, main stage'),
-  poster('pink-pages', 'Glasswork', 'Letters Unsent', 'Teodora Finch', 'For prepared piano'),
-  poster('lilac-interview', 'Tidewater', 'Swarm', 'Aya Lindqvist', 'Issue twelve'),
-  poster('tied-off', 'Glasswork', 'Slipknot', 'Pell & Marrow', 'Studies in one ink'),
-  poster('playbill', 'Ballast', 'The Tin Theatre', 'Company of Nine', 'Overture and four scenes'),
-  poster('drum-tunnel', 'Ballast'),
+  poster('indigo-obi', 'Glasswork', 'Paper Rain', 'Hana Brandt', 'For two pianos'),
+  poster('dawn-chorus', 'Tidewater', 'First Light', 'Teodora Finch', 'Field recordings'),
+  poster('last-train-home', 'Ballast', 'Last Train Home', 'Dockyard Unit', 'White label no. 3'),
+  poster('pink-pages', 'Glasswork', 'Letters Unsent', 'Ines Halloran', 'For prepared piano'),
+  poster('four-to-the-floor', 'Ballast', 'Totem', 'Company of Nine', 'All night, all floors'),
+  poster('lilac-interview', 'Glasswork', 'Swarm', 'Aya Lindqvist', 'Issue twelve'),
+  poster('lakeside', 'Tidewater', 'North Ferry', 'Pell & Marrow', 'Studies in one tide'),
 ];
 
 /** The sheet is finished, and so is every sample in sight. */
@@ -151,6 +151,8 @@ if (wants('gallery')) {
       const bar = page.getByRole('region', { name: 'Playback and passage' });
       await bar.getByRole('button', { name: new RegExp(playing) }).click();
       await page.getByRole('menuitem', { name: new RegExp(`^${sound}`) }).click();
+      // The sheet before it stays in use until the new sound is measured.
+      await bar.getByRole('button', { name: new RegExp(sound) }).waitFor();
       await settled(page);
       playing = sound;
     }
@@ -168,7 +170,7 @@ if (wants('screens')) {
   await wear(page, 'cool-side');
   const layers = page.getByRole('complementary', { name: 'Layers' });
   await layers
-    .getByRole('button', { name: /^Strata|^Wave/ })
+    .getByRole('button', { name: /^Ribbon/ })
     .first()
     .click();
   await page.mouse.move(5, 500);

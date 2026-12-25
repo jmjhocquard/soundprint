@@ -110,10 +110,22 @@ test('starts one decode at a time and draws only the last file', async ({ studio
       return buffer;
     };
   });
-  for (const name of ['one.wav', 'two.wav', 'three.wav']) await openAudio(studio, toneFile(name));
+  // Each its own recording, because the same one is not opened twice.
+  for (const [i, name] of ['one.wav', 'two.wav', 'three.wav'].entries()) {
+    await openAudio(studio, wavFile(name, [sine(2, 44_100, 220 * (i + 1), 0.5)], 44_100));
+  }
   await expect(choice(studio, 'three.wav')).toBeVisible();
   await expect(studio.locator('html')).toHaveAttribute('data-most', '1');
   expect((await documentOf(studio)).details.title).toBe('three');
+});
+
+test('says that a recording is open already, and leaves the sheet as it is', async ({ studio }) => {
+  await openAudio(studio, toneFile('first.wav'));
+  await expect(choice(studio, 'first.wav')).toBeVisible();
+  const before = await documentOf(studio);
+  await openAudio(studio, toneFile('renamed.wav'));
+  await expect(studio.getByText('first.wav is open already.')).toBeAttached();
+  expect(await documentOf(studio)).toEqual(before);
 });
 
 test.describe('files it cannot use', () => {
