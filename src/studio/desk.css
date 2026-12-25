@@ -1338,6 +1338,16 @@
 .preset-browser .browser-top .button:not(.button-bare) {
   background: var(--well);
 }
+.preset-keep {
+  display: flex;
+  flex: none;
+  gap: 8px 28px;
+  padding: 2px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.preset-keep .toggle {
+  gap: 10px;
+}
 .preset-said:not(:empty) {
   display: flex;
   gap: 10px;
@@ -2033,6 +2043,10 @@
   .preset-browser .browser-filters .pick {
     flex: none;
     width: 148px;
+  }
+  .preset-keep {
+    justify-content: space-between;
+    padding: 2px 12px;
   }
   .preset-list {
     padding: 12px 12px 32px;

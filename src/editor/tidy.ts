@@ -16,7 +16,7 @@ export type Problem =
   /** Two texts are printed over each other. */
   | { kind: 'over'; ids: readonly [string, string] };
 
-interface Words {
+export interface Words {
   id: string;
   edges: Edges;
   size: number;
@@ -40,7 +40,8 @@ function edgesOfWords(place: Placement, { lines, size, depth }: TextBlock): Edge
   return { left: x - width / 2, top: y - height / 2, right: x + width / 2, bottom: y + height / 2 };
 }
 
-function wordsOn(doc: Doc, { objects, blocks }: Evaluated): Words[] {
+/** The texts that can be read across: neither turned at a slant nor bent. */
+export function wordsOn(doc: Doc, { objects, blocks }: Evaluated): Words[] {
   const seen = (list: readonly DocObject[]): Words[] =>
     list.flatMap((object) => {
       if (object.hidden || object.locked) return [];

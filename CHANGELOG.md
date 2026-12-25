@@ -1,5 +1,34 @@
 # Changelog
 
+## 2.0.0
+
+The poster maker has become a studio. Everything on a sheet is now an object that can be moved, turned, set, mixed and layered, and 1.1 is one corner of it. Links made with 1.x still open.
+
+### Added
+
+- **A sheet you can work on.** Text, artwork, shapes, pictures and textures as objects, with layers, groups, masks, blend modes, alignment, snapping, guides, rulers, a grid and keyboard shortcuts for all of it.
+- **18 new families of drawing,** which makes 24 families with 56 forms. Any setting can follow what happens in the sound: loudness, lows, highs, brightness, attacks, width, noise and more. Settings can be varied at random, and held where they are.
+- **99 presets in 20 collections,** 22 layouts that answer to the size of the sheet and the length of the words, and presets of your own.
+- **300 font families,** all under free licences, with a browser that sorts them by style, job, foundry and language. Fonts from your own files. Variable axes, OpenType features, text on curves, and proper setting of Arabic, Hebrew, Devanagari, Japanese and many other scripts.
+- **56 palettes,** gradients, colours taken from a picture or a sound, mixing in OKLCH, and print finishes such as Risograph and newsprint.
+- **Any size of sheet** in millimetres, inches or pixels, with bleed, safe area and crop marks. A sheet can be turned or resized without losing its composition.
+- **Motion.** A drawing builds up, passes by or pulses with its sound, and can be saved as an MP4 or WebM film or as numbered pictures.
+- **Series** for the tracks of an album or versions of one track, saved together as a ZIP or on a contact sheet.
+- **JPEG and WebP** beside PDF, SVG and PNG, PNG up to 12,000 pixels, and starting points for a print shop, a photo lab or a post.
+- **Documents** are kept in your browser as you work, and can be saved as files.
+
+### Changed
+
+- Every script is printed as outlines, in every kind of file. Characters that a font lacks come from another one that has them, no longer from the system.
+- PDF files can hold any sheet. 1.1 could not write a title in Cyrillic or Japanese into one.
+- Attacks are now found in quiet recordings too. A file whose peak is below -24 dBFS can therefore draw differently than in 1.x.
+- The page loads fonts only when they are shown.
+- A content security policy keeps the page from loading or sending anything beyond its own site.
+
+### Removed
+
+- The variation number. **Vary the settings** takes its place, with undo to go back.
+
 ## 1.1.0
 
 A new instrument around the same idea. The interface, the artwork and the analysis are all new.

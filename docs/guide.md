@@ -10,7 +10,7 @@ Under the sheet is the sound itself. Drag its two handles to choose the passage 
 
 ## Start from a preset
 
-**Presets** holds 99 finished designs in 20 collections, all drawn from the sound that is open. Search them by name, drawing, font or mood, or narrow them down by layout, lettering, colour and use. A preset brings its artwork, type, colours and layout, and keeps your words and your sound.
+**Presets** holds 99 finished designs in 20 collections, all drawn from the sound that is open. Search them by name, drawing, font or mood, or narrow them down by layout, lettering, colour and use. A preset brings its artwork, type, colours and layout, and keeps your words and your sound. **Keep my colours** and **Keep my lettering** show every preset in the palette or the fonts of your own sheet.
 
 Save a sheet as a preset of your own with **Save this sheet**. Your presets can be put into groups, saved as a file and imported again.
 
@@ -19,6 +19,7 @@ Save a sheet as a preset of your own with **Save this sheet**. Your presets can 
 There are 24 families of drawing with 56 forms between them. Each reads the sound in its own way: as stacked profiles, a groove, cut paper, a braid of registers, an etching, a woven cloth. Select the artwork to change its form, its settings and its colours. A sheet can hold several artworks, each with a form and colours of its own.
 
 - **Draw another version** gives another arrangement where a form scatters its marks. The same number always gives the same drawing.
+- **Vary the settings** moves every setting a little. Press it until something catches your eye, and undo when you went too far. Whatever is chosen under **Settings that stay** does not move.
 - **Follows the sound** steers a setting by what happens in the sound: loudness, lows, middles, highs, brightness, change, attacks, stereo width and balance, noise, repetition, or plain time. A sentence says what the setting then does. **Curve**, **Smoothing**, **Gate** and **Steps** shape it, and a second measurement can be joined to the first.
 - **Reading** decides how much of the quiet parts is drawn, and how strongly loud and soft differ.
 - **Colours from** gives an artwork separate inks or the steps of a gradient. They can follow the pitch, the level or the part of the piece.
@@ -56,7 +57,7 @@ Text can keep to one line, fill a box or shrink to fit it, run along an arc, a c
 
 ## Colour and print
 
-Choose one of 56 palettes, let the sound or a picture suggest one, or mix your own. A sheet has a paper and as many inks as it needs. Palettes can be read from Adobe Swatch Exchange and GIMP files, and saved.
+Choose one of 56 palettes, let the sound or a picture suggest one, or mix your own. A sheet has a paper and as many inks as it needs. Palettes can be read from Adobe Swatch Exchange and GIMP files, and saved. When words are too close to the colour of the paper, the panel says so and offers an ink that can be read.
 
 **Print finish** gives the whole sheet the look of a Risograph, a screen print, a photocopy, newsprint or rag paper. A picture can be printed as it is, in greys, in one ink, as halftone dots or dithered.
 

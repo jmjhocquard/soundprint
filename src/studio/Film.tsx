@@ -5,7 +5,7 @@ import { formatDuration } from '../doc/figures.ts';
 import type { View } from '../editor/editor.ts';
 import { type Way, wayFor } from '../output/film.ts';
 import { ZipError } from '../output/zip.ts';
-import { Button, Choice, Toggle } from './controls.tsx';
+import { Button, Choice, onSinglePress, Toggle } from './controls.tsx';
 import { sizeOf } from './Documents.tsx';
 import { download } from './download.ts';
 import { Pick } from './fields.tsx';
@@ -227,7 +227,7 @@ function Settings({ session, view, close, onClose }: SettingsProps) {
       <div className="film-foot">
         <p className="film-facts">{facts}</p>
         {busy ? (
-          <Button label="Stop" onClick={() => running.current?.abort()} />
+          <Button label="Stop" onClick={onSinglePress(() => running.current?.abort())} />
         ) : (
           <Button
             solid

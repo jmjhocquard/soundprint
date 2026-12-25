@@ -81,6 +81,36 @@ test('puts a preset on the sheet in one step, and keeps the words and what was a
   expect(await documentOf(studio)).toEqual(before);
 });
 
+test('shows and uses presets in the colours and the lettering of the sheet', async ({ studio }) => {
+  const before = await documentOf(studio);
+  const fontOf = ({ objects }: Doc) =>
+    objects.flatMap((one) => (one.kind === 'text' && one.role === 'title' ? [one.style.font] : []));
+  await open(studio);
+  await browser(studio).getByRole('switch', { name: 'Keep my colours' }).click();
+  await browser(studio).getByRole('switch', { name: 'Keep my lettering' }).click();
+  await search(studio).fill('quartet');
+  await shown(studio);
+  await card(studio, 'quartet').click();
+  await settled(studio);
+  const after = await documentOf(studio);
+  expect(after.layout?.id).toBe('masthead');
+  expect(after.palette).toEqual(before.palette);
+  expect(fontOf(after)).toEqual(fontOf(before));
+  // The choice is still there for the next one, and can be taken back.
+  await open(studio);
+  const colours = browser(studio).getByRole('switch', { name: 'Keep my colours' });
+  await expect(colours).toBeChecked();
+  await colours.click();
+  await browser(studio).getByRole('switch', { name: 'Keep my lettering' }).click();
+  await search(studio).fill('quartet');
+  await shown(studio);
+  await card(studio, 'quartet').click();
+  await settled(studio);
+  const plain = await documentOf(studio);
+  expect(plain.palette.id).toBe('midnight-quartet');
+  expect(fontOf(plain)).not.toEqual(fontOf(before));
+});
+
 test('is worked with the keyboard, and has one stop for all of its pictures', async ({
   studio,
   hasTouch,

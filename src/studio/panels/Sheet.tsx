@@ -17,6 +17,7 @@ import {
   type LengthUnit,
   type Motion,
 } from '../../doc/types.ts';
+import { clearWords, faintWords } from '../../editor/faint.ts';
 import { FINISHES, finishOf, setFinish } from '../../editor/finish.ts';
 import { addGuide, dropGuide, guidesOf, moveGuide } from '../../editor/guides.ts';
 import { motionOf, setMotion } from '../../editor/motion.ts';
@@ -297,6 +298,7 @@ function Layout({ session, editor, view }: SheetProps) {
 function Colours({ session, editor, view }: PanelProps & { session: Session }) {
   const { palette } = view.doc;
   const { inks, paper } = palette;
+  const faint = faintWords(view.doc, view.shown);
   return (
     <Section
       title="Colours"
@@ -385,6 +387,22 @@ function Colours({ session, editor, view }: PanelProps & { session: Session }) {
           icon={<PlusIcon size={14} />}
           onClick={() => editor.edit('Add ink', pages.addInk)}
         />
+      )}
+      {faint.length > 0 && (
+        <div className="advice">
+          <p>
+            {faint.length === 1 ? 'A text is' : `${faint.length} texts are`} hard to read on this
+            paper. Leave it if you mean it.
+          </p>
+          <div className="keys">
+            <Button label="Show" hint="Selects them." onClick={() => editor.select(faint)} />
+            <Button
+              label="Make them readable"
+              hint="Prints them in the main ink, or in one like it with more contrast."
+              onClick={() => editor.edit('Make words readable', clearWords)}
+            />
+          </div>
+        </div>
       )}
       <fieldset className="tones">
         <legend>Print in fewer colours</legend>

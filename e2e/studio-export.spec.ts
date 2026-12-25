@@ -192,3 +192,96 @@ test('passes a photograph on as it is', async ({ studio }) => {
   const [near] = await apart(studio, [{ type: 'image/svg+xml', bytes: svg.bytes }]);
   expect(near).toBeLessThan(0.03);
 });
+
+test('says so when the browser cannot draw a picture that large, or not pack it', async ({
+  studio,
+}) => {
+  const files: string[] = [];
+  studio.on('download', (file) => files.push(file.suggestedFilename()));
+  await openExport(studio);
+  // What a canvas past the limit of a browser does: it takes every order and stays empty.
+  await studio.evaluate(() => {
+    const read = OffscreenCanvasRenderingContext2D.prototype.getImageData;
+    Object.assign(window, { read });
+    OffscreenCanvasRenderingContext2D.prototype.getImageData = function (...args) {
+      const found = read.apply(this, args);
+      found.data.fill(0);
+      return found;
+    };
+  });
+  for (const kind of ['PNG', 'JPEG']) {
+    await panel(studio).getByRole('radio', { name: kind, exact: true }).click();
+    await panel(studio)
+      .getByRole('button', { name: `Save ${kind}` })
+      .click();
+    await expect(status(studio)).toContainText('cannot make a picture that large');
+  }
+  // What one does that cannot write a kind of file: it hands over another.
+  await studio.evaluate(() => {
+    OffscreenCanvasRenderingContext2D.prototype.getImageData = (
+      window as unknown as { read: OffscreenCanvasRenderingContext2D['getImageData'] }
+    ).read;
+    OffscreenCanvas.prototype.convertToBlob = async () => new Blob([], { type: 'image/png' });
+  });
+  await panel(studio).getByRole('button', { name: 'Save JPEG' }).click();
+  await expect(status(studio)).toContainText('cannot make a picture that large');
+  expect(files).toEqual([]);
+  // The sheet itself is as it was, and other files still work.
+  await exportAs(studio, 'SVG');
+});
+
+test('makes one file at a time, and goes on while the panel is closed', async ({ studio }) => {
+  const files: string[] = [];
+  studio.on('download', (file) => files.push(file.suggestedFilename()));
+  // Holds the encoder back, so there is time to be impatient.
+  await studio.evaluate(() => {
+    const encode = OffscreenCanvas.prototype.convertToBlob;
+    OffscreenCanvas.prototype.convertToBlob = async function (...args) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      return encode.apply(this, args);
+    };
+  });
+  await openExport(studio);
+  const jpeg = panel(studio).getByRole('radio', { name: 'JPEG' });
+  await jpeg.click();
+  await panel(studio).getByRole('button', { name: 'Save JPEG' }).dblclick();
+  await expect(jpeg).toBeDisabled();
+  await studio.keyboard.press('Escape');
+  await expect(panel(studio)).toBeHidden();
+  await openExport(studio);
+  await expect(panel(studio).getByRole('button', { name: 'Stop' })).toBeVisible();
+  await expect(status(studio)).toContainText('Saved ballast.jpg');
+  await expect(panel(studio).getByRole('button', { name: 'Save JPEG' })).toBeEnabled();
+  expect(files).toEqual(['ballast.jpg']);
+});
+
+test('saves from a small window, with the message in sight', async ({ studio }) => {
+  for (const [width, height] of [
+    [320, 640],
+    [844, 390],
+  ] as const) {
+    await studio.setViewportSize({ width, height });
+    await settled(studio);
+    await openExport(studio);
+    for (const kind of ['PNG', 'SVG'] as const) {
+      await panel(studio).getByRole('radio', { name: kind, exact: true }).click();
+      await save(studio, kind);
+      const message = status(studio);
+      await expect(message).toContainText('Saved ballast');
+      await message.scrollIntoViewIfNeeded();
+      await expect(message).toBeInViewport({ ratio: 1 });
+      // Whatever lies on top of the middle of the message has to be the message.
+      expect(
+        await message.evaluate((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          const top = document.elementFromPoint(x + width / 2, y + height / 2);
+          return element.contains(top);
+        }),
+      ).toBe(true);
+    }
+    const box = await panel(studio).boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
+    await studio.keyboard.press('Escape');
+    await expect(panel(studio)).toBeHidden();
+  }
+});

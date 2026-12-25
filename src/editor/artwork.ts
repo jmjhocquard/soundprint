@@ -4,6 +4,7 @@ import { type InkMode, MOST_STEPS } from '../art/inks.ts';
 import { isMarkTarget } from '../art/marks.ts';
 import type { Reading } from '../art/passage.ts';
 import type { ParamSpec, Params } from '../art/types.ts';
+import { varied } from '../art/vary.ts';
 import { resolveColour, toOklab } from '../doc/colour.ts';
 import type { ArtColours, ArtObject, Colour, Palette, Stop } from '../doc/types.ts';
 import { startOf } from './make.ts';
@@ -78,6 +79,29 @@ export function resetForm(object: ArtObject): ArtObject {
 /** A number that has not been used here, so every press gives another drawing. */
 export const nextSeed = (seed: number): number =>
   (Math.imul(seed ^ 0x5bd1e995, 0x9e3779b1) + 0x6d2b79f5) >>> 0;
+
+/** A setting that the person wants to stay when the others move, or no longer. */
+export function setHold(object: ArtObject, param: string, on: boolean): ArtObject {
+  const { held = [], ...rest } = object;
+  const next = held.filter((id) => id !== param);
+  if (on) next.push(param);
+  return next.length > 0 ? { ...rest, held: next } : rest;
+}
+
+/** Every setting moved a little, but those that stay. The same number moves them the same way. */
+export function varyParams(object: ArtObject, turn: number): ArtObject {
+  const { family, form, params, held = [] } = object;
+  const kept = Object.fromEntries(
+    held.flatMap((id) => (params[id] === undefined ? [] : [[id, params[id]]])),
+  );
+  return { ...object, params: { ...varied(params, familyOf(family).params, form, turn), ...kept } };
+}
+
+/** Another one like it. The seed counts the presses, so the way there can be gone again. */
+export function vary(object: ArtObject): ArtObject {
+  const seed = nextSeed(object.seed);
+  return { ...varyParams(object, seed), seed };
+}
 
 /** The choices for `by` that have a name of their own. The others are measurements. */
 export const INK_RULES: readonly { id: Exclude<InkMode, FeatureId>; name: string; hint: string }[] =

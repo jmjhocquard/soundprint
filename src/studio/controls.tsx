@@ -284,8 +284,19 @@ interface ButtonProps {
   pressed?: boolean;
   className?: string;
   ref?: Ref<HTMLButtonElement>;
-  onClick: () => void;
+  /** `detail` counts presses in quick succession. */
+  onClick: (event: { detail: number }) => void;
 }
+
+/**
+ * For a button that takes the place of the one that began something. The second
+ * half of a double click there was not meant to end it again.
+ */
+export const onSinglePress =
+  (action: () => void) =>
+  ({ detail }: { detail: number }): void => {
+    if (detail < 2) action();
+  };
 
 export function Button({
   label,

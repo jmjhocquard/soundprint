@@ -178,6 +178,11 @@ export function painter(scene: Scene, options: PngOptions) {
   const canvas = new OffscreenCanvas(width, Math.min(height, BAND));
   const context: Context | null = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) throw new CanvasError('This browser did not provide a canvas to draw on.');
+  // A canvas that is too large, or that finds no memory, takes every order and stays empty.
+  context.fillRect(width - 1, canvas.height - 1, 1, 1);
+  if (context.getImageData(width - 1, canvas.height - 1, 1, 1).data[3] !== 255) {
+    throw new CanvasError('This browser cannot draw a picture that large.');
+  }
   const draw = (from: number): OffscreenCanvas => {
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, width, canvas.height);

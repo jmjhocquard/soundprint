@@ -1,5 +1,4 @@
 import { ALL_FAMILIES, type FamilyId, familyOf } from '../art/families.ts';
-import { varied } from '../art/vary.ts';
 import { LAYOUT_GROUPS, layoutOf } from '../doc/layouts.ts';
 import { NAMED_PALETTES, PALETTE_GROUPS } from '../doc/palettes.ts';
 import { LIMITS } from '../doc/read.ts';
@@ -17,7 +16,7 @@ import type {
 import { DETAIL_FIELDS, VARIES } from '../doc/types.ts';
 import { CATALOGUE } from '../fonts/catalogue.ts';
 import { PAIRINGS } from '../fonts/collections.ts';
-import { setFamily, setForm } from './artwork.ts';
+import { setFamily, setForm, setHold, varyParams } from './artwork.ts';
 import { withParts } from './page.ts';
 import { setPalette } from './palettes.ts';
 import { setSound, wordsOf } from './sound.ts';
@@ -91,14 +90,7 @@ function withArt(art: ArtObject, vary: ReadonlySet<Vary>, turn: number): ArtObje
     const form = onward(familyOf(next.family).forms, ({ id }) => id === next.form, turn);
     if (form) next = setForm(next, form.id);
   }
-  if (vary.has('params')) {
-    const { params, held = [] } = next;
-    const kept = Object.fromEntries(
-      held.flatMap((id) => (params[id] === undefined ? [] : [[id, params[id]]])),
-    );
-    const moved = varied(params, familyOf(next.family).params, next.form, turn);
-    next = { ...next, params: { ...moved, ...kept } };
-  }
+  if (vary.has('params')) next = varyParams(next, turn);
   if (vary.has('seed')) next = { ...next, seed: (next.seed + Math.imul(turn, 0x9e3779b1)) >>> 0 };
   return next;
 }
@@ -220,13 +212,11 @@ export function setVary(doc: Doc, what: Vary, on: boolean): Doc {
 
 /** Settings of every artwork that stay as they are while the others move. */
 export const setHeld = (doc: Doc, param: string, on: boolean): Doc =>
-  rebuild(doc, (object) => {
-    if (object.kind !== 'art' || object.params[param] === undefined) return object;
-    const { held = [], ...rest } = object;
-    const next = held.filter((id) => id !== param);
-    if (on) next.push(param);
-    return next.length > 0 ? { ...rest, held: next } : rest;
-  });
+  rebuild(doc, (object) =>
+    object.kind === 'art' && object.params[param] !== undefined
+      ? setHold(object, param, on)
+      : object,
+  );
 
 /** The details that the words of the pattern show, title first. The others would change nothing. */
 export function detailsShown(doc: Doc): (typeof DETAIL_FIELDS)[number][] {

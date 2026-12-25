@@ -5,7 +5,7 @@ import { inUnit } from '../doc/formats.ts';
 import type { View } from '../editor/editor.ts';
 import { canPack } from '../output/photo.ts';
 import { pngSize } from '../output/png.ts';
-import { Button, Choice, Fader, TextField, Toggle } from './controls.tsx';
+import { Button, Choice, Fader, onSinglePress, TextField, Toggle } from './controls.tsx';
 import { sizeOf } from './Documents.tsx';
 import { download } from './download.ts';
 import {
@@ -287,7 +287,7 @@ export function Export({ session, view, open, onOpen, onFilm }: ExportProps) {
                 <Button
                   className="export-save"
                   label="Stop"
-                  onClick={() => running.current?.abort()}
+                  onClick={onSinglePress(() => running.current?.abort())}
                 />
               ) : (
                 <Button solid className="export-save" label={`Save ${type}`} onClick={save} />

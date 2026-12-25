@@ -14,6 +14,7 @@ import {
 import { ALL_FAMILIES } from '../art/families.ts';
 import { LAYOUT_GROUPS } from '../doc/layouts.ts';
 import type { Doc } from '../doc/types.ts';
+import { KEEP_NOTHING, type Keeping, keeping } from '../editor/keeping.ts';
 import { type OwnPreset, writePresets } from '../editor/ownPresets.ts';
 import { PRESET_GROUPS, type Preset } from '../editor/presets.ts';
 import { USES, type Use } from '../presets/library.ts';
@@ -27,7 +28,7 @@ import {
   presetsFor,
 } from '../presets/shelf.ts';
 import { nameOf } from '../storage/store.ts';
-import { Button } from './controls.tsx';
+import { Button, Toggle } from './controls.tsx';
 import { download } from './download.ts';
 import { NameField, Pick } from './fields.tsx';
 import { slugOf } from './messages.ts';
@@ -47,12 +48,14 @@ interface PresetBrowserProps {
 /** Every preset, each shown on the sheet that is open. */
 export function PresetBrowser({ open, onOpen, ...rest }: PresetBrowserProps) {
   const search = useRef<HTMLInputElement>(null);
+  // Lasts while the page does, so that several presets can be tried in the same colours.
+  const [keep, setKeep] = useState(KEEP_NOTHING);
   return (
     <Dialog.Root open={open} onOpenChange={onOpen}>
       <Dialog.Portal>
         <Dialog.Backdrop className="shade" />
         <Dialog.Popup className="browser preset-browser" initialFocus={search}>
-          <Browser {...rest} search={search} onClose={() => onOpen(false)} />
+          <Browser {...rest} {...{ search, keep }} onKeep={setKeep} onClose={() => onOpen(false)} />
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
@@ -61,6 +64,8 @@ export function PresetBrowser({ open, onOpen, ...rest }: PresetBrowserProps) {
 
 type BrowserProps = Omit<PresetBrowserProps, 'open' | 'onOpen'> & {
   search: RefObject<HTMLInputElement | null>;
+  keep: Keeping;
+  onKeep(keep: Keeping): void;
   onClose(): void;
 };
 
@@ -91,7 +96,7 @@ function cardFrom(at: HTMLElement, cards: readonly HTMLElement[], key: string) {
 /** What is being typed for one of a person's own presets. */
 type Naming = { id: string; what: 'name' | 'group' };
 
-function Browser({ session, shelf, onUse, search, onClose }: BrowserProps) {
+function Browser({ session, shelf, onUse, search, keep, onKeep, onClose }: BrowserProps) {
   const [doc] = useState<Doc>(() => session.editor.doc);
   const [wish, setWish] = useState<PresetWish>(NO_PRESET_WISH);
   const list = useRef<HTMLDivElement>(null);
@@ -258,6 +263,20 @@ function Browser({ session, shelf, onUse, search, onClose }: BrowserProps) {
             onChange={(next) => want({ use: (next || null) as Use | null })}
           />
         </div>
+        <fieldset className="preset-keep" aria-label="Keep in every preset">
+          <Toggle
+            label="Keep my colours"
+            hint="Shows every preset in the palette of the open sheet."
+            checked={keep.colours}
+            onChange={(colours) => onKeep({ ...keep, colours })}
+          />
+          <Toggle
+            label="Keep my lettering"
+            hint="Shows every preset in the fonts of the open sheet."
+            checked={keep.type}
+            onChange={(type) => onKeep({ ...keep, type })}
+          />
+        </fieldset>
         <div className="preset-said" role="status">
           {said && (
             <>
@@ -284,12 +303,13 @@ function Browser({ session, shelf, onUse, search, onClose }: BrowserProps) {
                 {presets.map((preset) => (
                   <Card
                     key={preset.id}
-                    {...{ session, doc, preset }}
+                    {...{ session, doc, preset, keep }}
                     own={ownOf(preset)}
                     stop={preset.id === tab}
                     onReach={() => setStop(preset.id)}
                     onUse={() => {
-                      onUse(preset);
+                      const { apply } = preset;
+                      onUse({ ...preset, apply: (now) => keeping(now, apply(now), keep) });
                       onClose();
                     }}
                     naming={naming?.id === preset.id ? naming.what : null}
@@ -325,6 +345,7 @@ interface CardProps {
   session: Session;
   doc: Doc;
   preset: Preset;
+  keep: Keeping;
   /** Set for one that the person made. */
   own: OwnPreset | null;
   naming: 'name' | 'group' | null;
@@ -337,8 +358,8 @@ interface CardProps {
 }
 
 function Card(props: CardProps) {
-  const { session, doc, preset, own, naming, stop, onReach, onUse, onName, onDo } = props;
-  const dressed = useMemo(() => preset.apply(doc), [preset, doc]);
+  const { session, doc, preset, keep, own, naming, stop, onReach, onUse, onName, onDo } = props;
+  const dressed = useMemo(() => keeping(doc, preset.apply(doc), keep), [preset, doc, keep]);
   const card = (
     <button
       type="button"

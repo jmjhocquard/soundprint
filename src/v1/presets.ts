@@ -1,4 +1,3 @@
-import type { FamilyId } from '../art/families.ts';
 import type { Look } from './options.ts';
 
 export interface Preset {

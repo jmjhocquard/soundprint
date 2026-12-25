@@ -1,4 +1,5 @@
 import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
+import { DiceFiveIcon } from '@phosphor-icons/react/dist/csr/DiceFive';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { ShuffleIcon } from '@phosphor-icons/react/dist/csr/Shuffle';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
@@ -133,6 +134,33 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
             );
           })}
       </Section>
+      {alike && (
+        <Section title="Variation">
+          <Button
+            className="hold"
+            label="Vary the settings"
+            hint="Moves every setting of the drawing a little, at random. Undo goes back."
+            icon={<DiceFiveIcon size={16} />}
+            onClick={() => edit('Vary the settings', art.vary)}
+          />
+          <details className="steered-more">
+            <summary>
+              Settings that stay{first.held?.length ? ` (${first.held.length})` : ''}
+            </summary>
+            {art.paramsOf(family, form).map(({ id, label }) => (
+              <Toggle
+                key={id}
+                label={label}
+                hint={`Keeps ${label.toLowerCase()} as it is when the others move, here and in a series.`}
+                checked={first.held?.includes(id) ?? false}
+                onChange={(on) =>
+                  edit(on ? 'Hold a setting' : 'Let a setting move', (o) => art.setHold(o, id, on))
+                }
+              />
+            ))}
+          </details>
+        </Section>
+      )}
       {alike && reacts.floor && (
         <Section title="Reading">
           <Fader

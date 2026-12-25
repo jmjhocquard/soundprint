@@ -86,6 +86,26 @@ test('draws another artwork, sets it, and undoes each step', async ({ studio }) 
   expect(await kept<ArtObject>(studio, 'art')).toEqual(before);
 });
 
+test('varies the settings, but not one that is held', async ({ studio }) => {
+  await selectArt(studio);
+  const before = await kept<ArtObject>(studio, 'art');
+  await panel(studio).getByText('Settings that stay').click();
+  await panel(studio).getByRole('switch', { name: 'Relief' }).click();
+  await expect(panel(studio).getByText('Settings that stay (1)')).toBeVisible();
+  const vary = panel(studio).getByRole('button', { name: 'Vary the settings' });
+  for (let press = 0; press < 3; press++) await vary.click();
+  await settled(studio);
+  const after = await kept<ArtObject>(studio, 'art');
+  expect(after.held).toEqual(['relief']);
+  expect(after.params.relief).toBe(before.params.relief);
+  expect(after.params).not.toEqual(before.params);
+  expect([after.family, after.form]).toEqual([before.family, before.form]);
+  const undo = studio.getByRole('button', { name: /^Undo/ });
+  for (let step = 0; step < 4; step++) await undo.click();
+  await settled(studio);
+  expect(await kept<ArtObject>(studio, 'art')).toEqual(before);
+});
+
 test('sets the words of a title in another font, colour and shape', async ({ studio }) => {
   test.slow();
   await selectTitle(studio);
