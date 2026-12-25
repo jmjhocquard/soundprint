@@ -3,7 +3,7 @@ import { Select } from '@base-ui/react/select';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { UNITS } from '../doc/formats.ts';
 import type { LengthUnit } from '../doc/types.ts';
 import { useHint } from '../studio/controls.tsx';
@@ -236,5 +236,49 @@ export function Section({ title, open = true, extra, children }: SectionProps) {
       </div>
       {shown && <div className="section-body">{children}</div>}
     </section>
+  );
+}
+
+interface NameFieldProps {
+  label: string;
+  value: string;
+  /** With what was typed, or with the old value when it was given up. */
+  onDone(text: string): void;
+}
+
+/** Takes the place of a name while it is changed. */
+export function NameField({ label, value, onDone }: NameFieldProps) {
+  const field = useRef<HTMLInputElement>(null);
+  const done = useRef(false);
+  const end = (text: string) => {
+    // Going away takes the focus with it, which would end it once more.
+    if (done.current) return;
+    done.current = true;
+    onDone(text);
+  };
+  useEffect(() => {
+    // The menu it was called from gives the focus back when it closes, so this waits for that.
+    const wait = setTimeout(() => field.current?.select(), 60);
+    return () => clearTimeout(wait);
+  }, []);
+  return (
+    <input
+      ref={field}
+      className="name-field"
+      aria-label={label}
+      defaultValue={value}
+      maxLength={200}
+      spellCheck={false}
+      onBlur={({ target }) => end(target.value)}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === 'Escape') {
+          // Otherwise the dialog would close as well.
+          event.preventDefault();
+          end(value);
+        }
+        if (event.key === 'Enter') end(event.currentTarget.value);
+      }}
+    />
   );
 }

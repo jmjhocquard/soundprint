@@ -404,6 +404,30 @@ describe('a document with pictures', () => {
     expect(pictures.size).toBe(0);
   });
 
+  it('takes along what was measured in a sound, and nothing that was not asked for', async () => {
+    const map = demoMap('ballast');
+    const drawn: Doc = { ...doc, sound: { id: 's-1', name: 'mine.wav' } };
+    const soundOf = (id: string) => (id === 's-1' ? { name: 'mine.wav', map } : null);
+    const file = await docFile(drawn, () => undefined, soundOf);
+    const { read, sounds } = await readDocFile(file);
+    expect(read).toEqual({ ok: true, doc: drawn, notes: [] });
+    expect([...sounds]).toEqual([['s-1', { name: 'mine.wav', map }]]);
+    // A demo is made again wherever the file is opened.
+    const demo = await docFile(
+      doc,
+      () => undefined,
+      () => ({ name: 'Ballast', map }),
+    );
+    expect(JSON.parse(await demo.text())).toEqual(doc);
+    const good = JSON.parse(await file.text());
+    const from = async (given: unknown) =>
+      (await readDocFile(new Blob([JSON.stringify({ ...good, sounds: given })]))).sounds.size;
+    expect(await from({ other: good.sounds['s-1'] })).toBe(0);
+    for (const odd of [null, [], 'x', { 's-1': null }, { 's-1': { map: { frames: 1 } } }]) {
+      expect(await from(odd), JSON.stringify(odd)).toBe(0);
+    }
+  });
+
   it('takes nothing but pictures that the document shows', async () => {
     const good = JSON.parse(await (await packed()).text());
     const from = async (pictures: unknown) => {

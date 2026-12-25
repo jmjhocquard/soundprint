@@ -1,9 +1,20 @@
 import { Dialog } from '@base-ui/react/dialog';
+import { Menu } from '@base-ui/react/menu';
+import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
-import { type KeyboardEvent, type RefObject, useMemo, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { ALL_FAMILIES } from '../art/families.ts';
 import { LAYOUT_GROUPS } from '../doc/layouts.ts';
 import type { Doc } from '../doc/types.ts';
+import { type OwnPreset, writePresets } from '../editor/ownPresets.ts';
 import { PRESET_GROUPS, type Preset } from '../editor/presets.ts';
 import { USES, type Use } from '../presets/library.ts';
 import {
@@ -15,13 +26,19 @@ import {
   type PresetWish,
   presetsFor,
 } from '../presets/shelf.ts';
+import { download } from '../render/download.ts';
+import { nameOf } from '../storage/store.ts';
 import { Button } from '../studio/controls.tsx';
-import { Pick } from './fields.tsx';
+import { slugOf } from '../studio/messages.ts';
+import { NameField, Pick } from './fields.tsx';
+import { MINE, type PresetShelf } from './presetShelf.ts';
 import { SheetSample } from './SheetSample.tsx';
 import type { Session } from './session.ts';
 
 interface PresetBrowserProps {
   session: Session;
+  /** The presets that a person made. */
+  shelf: PresetShelf;
   open: boolean;
   onOpen(open: boolean): void;
   onUse(preset: Preset): void;
@@ -71,18 +88,81 @@ function cardFrom(at: HTMLElement, cards: readonly HTMLElement[], key: string) {
   return near[0]?.card;
 }
 
-function Browser({ session, onUse, search, onClose }: BrowserProps) {
+/** What is being typed for one of a person's own presets. */
+type Naming = { id: string; what: 'name' | 'group' };
+
+function Browser({ session, shelf, onUse, search, onClose }: BrowserProps) {
   const [doc] = useState<Doc>(() => session.editor.doc);
   const [wish, setWish] = useState<PresetWish>(NO_PRESET_WISH);
   const list = useRef<HTMLDivElement>(null);
   /** The one card that Tab stops at. */
   const [stop, setStop] = useState<string | null>(null);
-  const groups = useMemo(() => presetsFor(wish), [wish]);
+  const mine = useSyncExternalStore(shelf.subscribe, shelf.groups);
+  const [naming, setNaming] = useState<Naming | null>(null);
+  const [said, setSaid] = useState('');
+  const [gone, setGone] = useState<OwnPreset | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+  useEffect(() => void shelf.load(), [shelf]);
+  const groups = useMemo(() => presetsFor(wish, mine), [wish, mine]);
   const found = groups.flatMap(({ presets }) => presets);
   const tab = found.some(({ id }) => id === stop) ? stop : found[0]?.id;
   const want = (part: Partial<PresetWish>) => {
     setWish((now) => ({ ...now, ...part }));
     list.current?.scrollTo({ top: 0 });
+  };
+  const say = (text: string, removed: OwnPreset | null = null) => {
+    setSaid(text);
+    setGone(removed);
+  };
+  /** Shows the group that something of one's own is in. */
+  const showOwn = ({ group }: OwnPreset) => want({ ...NO_PRESET_WISH, collection: `own:${group}` });
+  const save = async () => {
+    const made = await shelf.make(doc, nameOf(doc));
+    showOwn(made);
+    say('');
+    setNaming({ id: made.id, what: 'name' });
+  };
+  const bring = async (files: readonly File[]) => {
+    let last: OwnPreset | undefined;
+    let count = 0;
+    for (const one of files) {
+      const come = one.size > 100_000_000 ? [] : await shelf.bring(await one.text());
+      count += come.length;
+      last = come[0] ?? last;
+    }
+    if (last) showOwn(last);
+    say(
+      count === 0
+        ? 'There is no preset in that file.'
+        : `${count === 1 ? 'One preset' : `${count} presets`} added.`,
+    );
+  };
+  const rename = async (own: OwnPreset, text: string) => {
+    const what = naming?.what ?? 'name';
+    setNaming(null);
+    const next = text.trim().slice(0, 200);
+    if (next === own[what] || (what === 'name' && !next)) return;
+    const group = next === MINE ? '' : next;
+    await shelf.change(own.id, what === 'name' ? { name: next } : { group });
+    if (what === 'group' && wish.collection !== null) showOwn({ ...own, group });
+  };
+  const ownOf = ({ id }: Preset) => shelf.all.find((one) => one.id === id) ?? null;
+  const act = async (own: OwnPreset, what: Deed) => {
+    if (what === 'name' || what === 'group') return setNaming({ id: own.id, what });
+    if (what === 'copy') {
+      await shelf.add([{ ...own, name: `${own.name} copy` }]);
+      return say(`${own.name} was duplicated.`);
+    }
+    if (what === 'file') {
+      const blob = new Blob([writePresets([own])], { type: 'application/json' });
+      return download(blob, `${slugOf(own.name) || 'preset'}.soundprint-preset.json`);
+    }
+    await shelf.remove(own.id);
+    // The group may have gone with it.
+    if (wish.collection && !shelf.groups().some(({ id }) => id === wish.collection)) {
+      want({ collection: null });
+    }
+    say(`${own.name} was deleted.`, own);
   };
   const press = (event: KeyboardEvent<HTMLElement>) => {
     const card = (event.target as HTMLElement).closest<HTMLElement>('.preset-card');
@@ -111,10 +191,29 @@ function Browser({ session, onUse, search, onClose }: BrowserProps) {
         <p className="browser-count" role="status">
           {found.length === 1 ? '1 preset' : `${found.length} presets`}
         </p>
+        <Button
+          label="Save this sheet"
+          hint="Makes a preset of how the open sheet looks, without its words and pictures."
+          onClick={save}
+        />
+        <Button label="Import" onClick={() => file.current?.click()} />
+        <input
+          ref={file}
+          type="file"
+          hidden
+          multiple
+          accept=".json,.soundprint,application/json"
+          aria-label="Preset files"
+          onChange={({ target }) => {
+            const files = [...(target.files ?? [])];
+            target.value = '';
+            if (files.length > 0) bring(files);
+          }}
+        />
         <Button bare label="Close" icon={<XIcon size={18} />} onClick={onClose} />
       </div>
       <nav className="browser-rail" aria-label="Collections">
-        {[{ id: null, name: 'All presets' }, ...PRESET_GROUPS].map(({ id, name }) => (
+        {[{ id: null, name: 'All presets' }, ...mine, ...PRESET_GROUPS].map(({ id, name }) => (
           <button
             key={id}
             type="button"
@@ -159,6 +258,22 @@ function Browser({ session, onUse, search, onClose }: BrowserProps) {
             onChange={(next) => want({ use: (next || null) as Use | null })}
           />
         </div>
+        <div className="preset-said" role="status">
+          {said && (
+            <>
+              {said}
+              {gone && (
+                <Button
+                  label="Undo"
+                  onClick={async () => {
+                    await shelf.restore(gone);
+                    say('');
+                  }}
+                />
+              )}
+            </>
+          )}
+        </div>
         {/* biome-ignore lint/a11y/noStaticElementInteractions: arrow keys move between the buttons in it */}
         <div className="preset-list" ref={list} onKeyDown={press}>
           {groups.map(({ id, name, says, presets }) => (
@@ -170,12 +285,16 @@ function Browser({ session, onUse, search, onClose }: BrowserProps) {
                   <Card
                     key={preset.id}
                     {...{ session, doc, preset }}
+                    own={ownOf(preset)}
                     stop={preset.id === tab}
                     onReach={() => setStop(preset.id)}
                     onUse={() => {
                       onUse(preset);
                       onClose();
                     }}
+                    naming={naming?.id === preset.id ? naming.what : null}
+                    onName={rename}
+                    onDo={act}
                   />
                 ))}
               </div>
@@ -193,19 +312,34 @@ function Browser({ session, onUse, search, onClose }: BrowserProps) {
   );
 }
 
+type Deed = 'name' | 'group' | 'copy' | 'file' | 'remove';
+const DEEDS: readonly (readonly [Deed, string])[] = [
+  ['name', 'Rename'],
+  ['group', 'Put in a group'],
+  ['copy', 'Duplicate'],
+  ['file', 'Save as a file'],
+  ['remove', 'Delete'],
+];
+
 interface CardProps {
   session: Session;
   doc: Doc;
   preset: Preset;
+  /** Set for one that the person made. */
+  own: OwnPreset | null;
+  naming: 'name' | 'group' | null;
   /** Whether Tab stops here. */
   stop: boolean;
   onReach(): void;
   onUse(): void;
+  onName(own: OwnPreset, text: string): void;
+  onDo(own: OwnPreset, what: Deed): void;
 }
 
-function Card({ session, doc, preset, stop, onReach, onUse }: CardProps) {
+function Card(props: CardProps) {
+  const { session, doc, preset, own, naming, stop, onReach, onUse, onName, onDo } = props;
   const dressed = useMemo(() => preset.apply(doc), [preset, doc]);
-  return (
+  const card = (
     <button
       type="button"
       className="preset-card"
@@ -221,5 +355,42 @@ function Card({ session, doc, preset, stop, onReach, onUse }: CardProps) {
       <span className="preset-card-name">{preset.name}</span>
       <span className="preset-says">{factsOf(preset).says}</span>
     </button>
+  );
+  if (!own) return card;
+  return (
+    <div className="preset-own">
+      {card}
+      {naming && (
+        <NameField
+          key={naming}
+          label={naming === 'name' ? 'Name of the preset' : 'Name of its group'}
+          value={own[naming]}
+          onDone={(text) => onName(own, text)}
+        />
+      )}
+      <Menu.Root>
+        <Menu.Trigger
+          className="button button-bare preset-more"
+          aria-label={`More for ${own.name}`}
+        >
+          <DotsThreeIcon size={20} weight="bold" />
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner className="popup-positioner" sideOffset={4} align="end">
+            <Menu.Popup className="popup menu menu-narrow">
+              {DEEDS.map(([what, name]) => (
+                <Menu.Item
+                  key={what}
+                  className="menu-item menu-item-plain"
+                  onClick={() => onDo(own, what)}
+                >
+                  {name}
+                </Menu.Item>
+              ))}
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    </div>
   );
 }

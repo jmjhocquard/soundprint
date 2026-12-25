@@ -1156,7 +1156,7 @@
   grid-template: "top top" auto "rail main" minmax(0, 1fr) / 196px minmax(0, 1fr);
 }
 .preset-browser .browser-top {
-  grid-template-columns: 172px minmax(0, 420px) minmax(0, 1fr) auto;
+  grid-template-columns: 172px minmax(0, 420px) minmax(0, 1fr) auto auto auto;
 }
 .preset-browser .browser-filters {
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1240,6 +1240,236 @@
   }
 }
 
+.preset-browser .browser-top .button:not(.button-bare) {
+  background: var(--well);
+}
+.preset-said:not(:empty) {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.preset-said .button {
+  background: var(--well);
+}
+.preset-own {
+  position: relative;
+  min-width: 0;
+}
+.preset-own .preset-card {
+  width: 100%;
+}
+.preset-own :is(.preset-card-name, .preset-says) {
+  margin-right: 34px;
+}
+.preset-more {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+.preset-own .name-field {
+  position: absolute;
+  right: 40px;
+  bottom: 14px;
+  left: 0;
+}
+
+/* Documents that this browser keeps */
+.browser.documents {
+  grid-template: "top" auto "main" minmax(0, 1fr) "foot" auto / minmax(0, 1fr);
+  max-width: 1080px;
+}
+.documents .browser-top {
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+}
+.documents .browser-top .button:not(.button-bare),
+.documents-line .button,
+.documents-row .button,
+.documents-foot .button {
+  background: var(--well);
+}
+.documents-main {
+  padding: 14px 18px 28px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.documents :is(ul, p) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.documents-trouble {
+  border-radius: var(--radius);
+  color: var(--panel);
+  background: var(--ink);
+}
+.documents .documents-trouble {
+  margin-bottom: 14px;
+  padding: 9px 12px;
+}
+.documents-none {
+  max-width: 46ch;
+}
+.documents-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 20px 14px;
+}
+.document {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+}
+.document-pick {
+  grid-column: 1 / -1;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.document-frame {
+  display: grid;
+  height: 210px;
+  margin-bottom: 6px;
+  padding: 10px;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--well);
+  transition: background-color 120ms var(--out);
+}
+.document-frame img {
+  display: block;
+  max-width: 100%;
+  max-height: 190px;
+}
+.document[data-open] .document-frame {
+  background: var(--well-deep);
+}
+.document-pick:focus-visible {
+  outline: 0;
+}
+.document-pick:focus-visible .document-frame {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.document-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name-field {
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  font: inherit;
+  color: inherit;
+  background: var(--field, #fff);
+}
+.document-says {
+  grid-row: 3;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--soft);
+}
+.document-more {
+  grid-row: 2 / span 2;
+  grid-column: 2;
+}
+.documents-bin {
+  margin-top: 30px;
+}
+.documents-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+.documents-line p {
+  flex: 1;
+  min-width: 16ch;
+  color: var(--soft);
+}
+.documents-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+.documents-row > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.documents-row > :nth-child(2) {
+  color: var(--soft);
+}
+.documents-foot {
+  display: flex;
+  grid-area: foot;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 18px;
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+}
+.documents-foot .button {
+  flex: none;
+  color: var(--ink);
+}
+.header-unkept {
+  color: var(--panel);
+  background: var(--ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .document-pick:hover .document-frame {
+    background: var(--well-deep);
+  }
+}
+
+/* A question that has to be answered */
+.shade-ask {
+  z-index: 10;
+}
+.ask {
+  position: fixed;
+  z-index: 11;
+  top: 50%;
+  left: 50%;
+  width: min(420px, 100vw - 24px);
+  padding: 18px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 24px 60px -16px rgb(18 20 19 / 55%);
+  transform: translate(-50%, -50%);
+}
+.ask p {
+  margin: 6px 0 16px;
+}
+.ask-title {
+  font-size: 17px;
+  font-weight: 600;
+}
+.ask-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ask-ways .button:not(.button-solid) {
+  background: var(--well);
+}
+
 @media (max-width: 1279px) {
   .preset-browser .browser-filters .pick {
     grid-template-columns: minmax(0, 1fr);
@@ -1248,7 +1478,7 @@
 }
 @media (max-width: 1099px) {
   .preset-browser .browser-top {
-    grid-template-columns: 148px minmax(0, 1fr) auto auto;
+    grid-template-columns: 148px minmax(0, 1fr) auto auto auto auto;
   }
   .browser {
     inset: 8px;
@@ -1313,6 +1543,26 @@
     gap: 4px 10px;
     padding: 6px 12px;
   }
+  .documents .browser-top {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+  }
+  .documents .browser-count {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .documents-main {
+    padding: 12px 12px 24px;
+  }
+  .documents-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .documents-foot {
+    padding: 8px 12px;
+  }
   .preset-browser.preset-browser {
     grid-template: "top" auto "rail" auto "main" minmax(0, 1fr) / minmax(0, 1fr);
   }
@@ -1324,7 +1574,12 @@
     grid-column: 2;
   }
   .preset-browser .browser-count {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .preset-browser .browser-filters {
     display: flex;

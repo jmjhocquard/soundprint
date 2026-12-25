@@ -62,6 +62,7 @@ export function SoundBar({ session, editor, view, player, onOpen, onDemo }: Soun
         <Transport
           lead={menu}
           {...{ source: sound, range, player }}
+          onListen={sound.url ? undefined : onOpen}
           onRange={({ from, to }) =>
             editor.edit('Change passage', (now) => setRange(now, from, to), 'passage')
           }

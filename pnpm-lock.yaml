@@ -50,6 +50,9 @@ importers:
       harfbuzzjs:
         specifier: 1.6.4
         version: 1.6.4
+      idb:
+        specifier: 8.0.4
+        version: 8.0.4
       opentype.js:
         specifier: 2.0.2
         version: 2.0.2
@@ -90,6 +93,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: 6.4.0
         version: 6.4.0(vite@8.4.5(@types/node@26.6.12))
+      fake-indexeddb:
+        specifier: 6.2.9
+        version: 6.2.9
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -599,6 +605,10 @@ packages:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
     engines: {node: '>=12.0.0'}
 
+  fake-indexeddb@6.2.9:
+    resolution: {integrity: sha512-riYRHgdGy2MzV5yqahreP5RmPUFNSQqQvJo1NfJri+p3OjBE9x1wF4xx1Ibvr47AZEjHOsBUVSLl5ihaGkmEWg==}
+    engines: {node: '>=18'}
+
   fdir@6.5.0:
     resolution: {integrity: sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==}
     engines: {node: '>=12.0.0'}
@@ -618,6 +628,9 @@ packages:
 
   harfbuzzjs@1.6.4:
     resolution: {integrity: sha512-T/PyfhVt1gGR2Tkf5KJUj1DQFkVBXHw552lS1iLEEDhV1Lukb3eq1pk2ov85kgbT2YUiZtJBTak9w+M7YgzUEQ==}
+
+  idb@8.0.4:
+    resolution: {integrity: sha512-jd0ITCrN+Zah4J7R/Z2jnR3W7A4BXDAjmo62MwWuSjxCiueUAf7X5rbodEdidWzeknwXHmLpdZkoiiCppNi30Q==}
 
   internmap@2.0.3:
     resolution: {integrity: sha512-5Hh7Y1wQbvY5ooGgPbDaL5iYLAPzMTUrjMulskHLH6wnv/A+1q5rgEaiuqEjB+oxGXIVZs1FF+R/KPN3ZSQYYg==}
@@ -1211,6 +1224,8 @@ snapshots:
 
   expect-type@1.4.0: {}
 
+  fake-indexeddb@6.2.9: {}
+
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
@@ -1221,6 +1236,8 @@ snapshots:
     optional: true
 
   harfbuzzjs@1.6.4: {}
+
+  idb@8.0.4: {}
 
   internmap@2.0.3: {}
 

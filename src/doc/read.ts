@@ -490,6 +490,7 @@ class DocReader {
     const optional = {
       name: fields.maybe('name', () => fields.text('name', LIMITS.line)),
       role: fields.maybe('role', () => fields.choice('role', ROLES, 'fact')),
+      brought: fields.maybe('brought', () => fields.boolean('brought')),
       auto: fields.maybe('auto', () => fields.boolean('auto')),
       home: fields.maybe('home', () => this.#home(fields.record('home'))),
       pins: fields.maybe('pins', () => this.#pins(fields.record('pins'))),

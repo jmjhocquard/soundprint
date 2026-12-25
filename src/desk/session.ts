@@ -16,7 +16,11 @@ export class NotReadyError extends Error {
 }
 
 /** A sound that can be drawn, and played if it still has its audio. */
-export type Sound = Pick<Source, 'name' | 'map'> & { url?: string };
+export type Sound = Pick<Source, 'name' | 'map'> & {
+  url?: string;
+  /** The audio itself, for keeping it. */
+  file?: Blob;
+};
 
 export type SoundState = 'ready' | 'loading' | 'failed' | 'absent';
 
@@ -29,15 +33,19 @@ export interface SessionParts {
   library: FontLibrary;
   art: (changed: () => void) => ArtStore;
   /** Fetches a sound by its id. Null for one that only its owner can bring back. */
-  fetch(id: string): Promise<Sound> | null;
+  fetch(id: string): Promise<Sound | null> | null;
+  /** Told of each font file that was added. */
+  keepFont?: ((file: File) => void) | undefined;
 }
 
-const parts = (fetchSound: SessionParts['fetch']): SessionParts => ({
+type Outside = Pick<SessionParts, 'fetch' | 'keepFont'>;
+
+const parts = (outside: Outside): SessionParts => ({
+  ...outside,
   library: new FontLibrary(FAMILIES, (path) =>
     fetchFile(`${import.meta.env.BASE_URL}fonts/${path}`),
   ),
   art: (changed) => new ArtStore(changed),
-  fetch: fetchSound,
 });
 
 /** The open document with everything it is drawn from: fonts, sounds, finished artwork, pictures. */
@@ -49,17 +57,19 @@ export class Session {
   /** Fonts that a person brought along, by name. Another list whenever one was added. */
   ownFonts: readonly CatalogueFamily[] = [];
   readonly #files = new Map<CatalogueFace, ArrayBuffer>();
-  readonly #fetch: SessionParts['fetch'];
+  readonly #outside: Outside;
   readonly #resources: Resources;
   readonly #sounds = new Map<string, Sound>();
   readonly #loading = new Set<string>();
   readonly #failed = new Set<string>();
+  /** Sounds that were looked for and are not here. */
+  readonly #gone = new Set<string>();
   #waiting = false;
 
-  constructor(doc: Doc, from: SessionParts | SessionParts['fetch']) {
-    const { library, art: makeArt, fetch: get } = typeof from === 'function' ? parts(from) : from;
+  constructor(doc: Doc, from: SessionParts | Outside) {
+    const { library, art: makeArt } = 'library' in from ? from : parts(from);
     this.library = library;
-    this.#fetch = get;
+    this.#outside = from;
     this.art = makeArt(() => this.#refresh());
     const { art } = this;
     this.#resources = {
@@ -86,8 +96,11 @@ export class Session {
     return this.#files.get(face);
   }
 
-  /** Opens a font file. It stays in this page. Throws a `FontError` when it is none. */
-  async addFont(file: File): Promise<CatalogueFamily> {
+  /**
+   * Opens a font file, which never leaves this computer. Throws a `FontError`
+   * when it is none. `known` when it was kept from an earlier visit.
+   */
+  async addFont(file: File, known = false): Promise<CatalogueFamily> {
     const { family: read, face, font, bytes } = await readLocalFont(file);
     const family = joined(this.family(read.id) ?? undefined, read);
     this.#files.set(face, bytes);
@@ -95,6 +108,7 @@ export class Session {
       a.name.localeCompare(b.name, 'en'),
     );
     this.library.add(family, face, font);
+    if (!known) this.#outside.keepFont?.(file);
     return family;
   }
 
@@ -111,9 +125,14 @@ export class Session {
   addSound(id: string, sound: Sound): void {
     this.#loading.delete(id);
     this.#failed.delete(id);
-    if (!this.#sounds.has(id)) {
+    this.#gone.delete(id);
+    const here = this.#sounds.get(id);
+    if (!here) {
       this.#sounds.set(id, sound);
       this.art.addSound(id, sound.map);
+    } else if (!here.url && sound.url) {
+      // What was measured was kept without its audio, which has now come back.
+      this.#sounds.set(id, { ...sound, map: here.map });
     }
     this.#refresh();
   }
@@ -175,12 +194,18 @@ export class Session {
     const { shown } = this.editor;
     this.art.want(shown.art.values());
     for (const { kind, detail: id } of shown.notices) {
-      if (kind !== 'sound' || !id || this.soundState(id) !== 'absent') continue;
-      const coming = this.#fetch(id);
+      if (kind !== 'sound' || !id || this.#gone.has(id)) continue;
+      if (this.soundState(id) !== 'absent') continue;
+      const coming = this.#outside.fetch(id);
       if (!coming) continue;
       this.#loading.add(id);
       coming.then(
-        (sound) => this.addSound(id, sound),
+        (sound) => {
+          if (sound) return this.addSound(id, sound);
+          this.#loading.delete(id);
+          this.#gone.add(id);
+          this.#refresh();
+        },
         () => {
           this.#loading.delete(id);
           this.#failed.add(id);

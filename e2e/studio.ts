@@ -119,7 +119,8 @@ export interface Saved {
   bytes: Buffer;
 }
 
-const kept = async (page: Page, press: () => Promise<void>): Promise<Saved> => {
+/** The file that a press of a button hands over. */
+export const kept = async (page: Page, press: () => Promise<void>): Promise<Saved> => {
   const pending = page.waitForEvent('download');
   await press();
   const file = await pending;

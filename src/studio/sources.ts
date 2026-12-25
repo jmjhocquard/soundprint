@@ -17,6 +17,8 @@ export interface Source {
   map: SoundMap;
   /** Points at audio in this page's own memory. */
   url: string;
+  /** The file it was read from. Demos have none. */
+  file?: File;
 }
 
 export type Activity =
@@ -117,6 +119,7 @@ export function useLoader(onLoaded: (source: Source) => void) {
         name: file.name,
         map,
         url: URL.createObjectURL(file),
+        file,
       };
     });
 

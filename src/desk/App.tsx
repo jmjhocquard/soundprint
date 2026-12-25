@@ -1,3 +1,4 @@
+import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Menu } from '@base-ui/react/menu';
 import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
 import { ArrowUUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpRight';
@@ -23,6 +24,7 @@ import { useLoader } from '../studio/sources.ts';
 import { useFileDrop } from '../studio/useFileDrop.ts';
 import { usePlayer } from '../studio/usePlayer.ts';
 import { COMMANDS, written } from './commands.ts';
+import { Documents, TROUBLES } from './Documents.tsx';
 import { Export } from './Export.tsx';
 import {
   DOC_ENDING,
@@ -32,9 +34,11 @@ import {
   openFailure,
   readDocFile,
   stemOf,
+  type Unpacked,
 } from './files.ts';
 import { areaOf, type Drawable, type Point, type Tool } from './hand.ts';
 import { Inspector } from './Inspector.tsx';
+import type { Keeper } from './keeper.ts';
 import type { SIGHT_KEYS } from './keys.ts';
 import { ObjectMenu } from './ObjectMenu.tsx';
 import { PresetBrowser } from './PresetBrowser.tsx';
@@ -42,7 +46,7 @@ import { Layers } from './panels/Layers.tsx';
 import { PictureError } from './pictures.ts';
 import { SoundBar } from './SoundBar.tsx';
 import { Stage, type StageHandle } from './Stage.tsx';
-import type { Session } from './session.ts';
+import { openingDoc, type Studio } from './start.ts';
 import { Toolbar } from './Toolbar.tsx';
 import { useClipboard } from './useClipboard.ts';
 import { useKeys } from './useKeys.ts';
@@ -57,7 +61,7 @@ const SNAPS = [
   ['objects', 'Other objects'],
 ] as const;
 
-export function App({ session }: { session: Session }) {
+export function App({ session, keeper, shelf, rescued }: Studio) {
   const { editor } = session;
   const view = useSyncExternalStore(editor.subscribe, () => editor.view);
   const stage = useRef<StageHandle>(null);
@@ -69,6 +73,10 @@ export function App({ session }: { session: Session }) {
   const [writing, setWriting] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [browsing, setBrowsing] = useState(false);
+  const [listing, setListing] = useState(false);
+  /** What waits until a person has decided about a document that could not be kept. */
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const keeping = useSyncExternalStore(keeper.subscribe, () => keeper.keeping);
   const [tool, setTool] = useState<Tool>('select');
   const [zoom, setZoom] = useState(1);
   const { said, note, alert, hush } = useSaid();
@@ -94,31 +102,96 @@ export function App({ session }: { session: Session }) {
   const { unit } = view.doc.page;
   const length = useCallback((mm: number) => writeLength(mm, unit), [unit]);
 
+  const why = keeping.state === 'failed' ? keeping.why : null;
+  useEffect(() => {
+    if (why) alert(`This document is not kept. ${TROUBLES[why]}`);
+  }, [why, alert]);
+  useEffect(() => {
+    if (rescued) note('Your last changes are back.');
+  }, [rescued, note]);
+  useEffect(
+    () =>
+      keeper.onSplit(() =>
+        alert(
+          'Another window changed this document too. What you have here goes on as a document of its own, with the same name.',
+        ),
+      ),
+    [keeper, alert],
+  );
+
   const save = async () => {
     const name = `${stemOf(editor.doc)}${DOC_ENDING}`;
-    download(await docFile(editor.doc, (asset) => session.pictures.file(asset)), name);
+    const file = await docFile(
+      editor.doc,
+      (asset) => session.pictures.file(asset),
+      (id) => session.sound(id),
+    );
+    download(file, name);
     note(`Saved ${name}.`);
   };
+  /** After another document has taken the place of the open one. */
+  const arrived = () => {
+    setWriting(null);
+    setListing(false);
+    stage.current?.fit();
+  };
+  /** Runs something that replaces the open document. If that is not kept, a person decides first. */
+  const replace = async (work: (force: boolean) => Promise<boolean>) => {
+    // A sound still being read was meant for the document that was open.
+    loader.cancel();
+    if (await work(false)) return;
+    setLeaving(() => () => void work(true));
+  };
+  const openKept = (id: string) =>
+    replace(async (force) => {
+      const opened = await keeper.open(id, force);
+      if (opened.ok) {
+        arrived();
+        return true;
+      }
+      if (opened.why === 'unsaved') return false;
+      alert(
+        opened.why === 'unreadable'
+          ? openFailure(opened.reason)
+          : 'That document could not be opened. It may have been removed in another window.',
+      );
+      return true;
+    });
+  const startNew = () =>
+    replace(async (force) => {
+      if (!(await keeper.start(openingDoc(), { force }))) return false;
+      arrived();
+      return true;
+    });
+
   const open = async (file: File) => {
     const unpacked = await readDocFile(file).catch(() => null);
     if (!unpacked) return alert('That file could not be read.');
-    const { read, pictures } = unpacked;
+    const { read } = unpacked;
     if (!read.ok) return alert(openFailure(read.reason));
-    // A sound still being read was meant for the document that was open.
-    loader.cancel();
+    await replace((force) => unpack(file.name, read, unpacked, force));
+  };
+  const unpack = async (
+    name: string,
+    read: Extract<Unpacked['read'], { ok: true }>,
+    { pictures, sounds }: Unpacked,
+    force: boolean,
+  ): Promise<boolean> => {
+    if (!force && !(await keeper.flush())) return false;
     // A damaged picture leaves a gap that can be filled again. The rest still opens.
     await Promise.allSettled(
       [...pictures].map(([asset, picture]) => session.pictures.restore(asset, picture)),
     );
-    setWriting(null);
-    editor.open(read.doc);
-    stage.current?.fit();
+    for (const [id, sound] of sounds) session.addSound(id, sound);
+    if (!(await keeper.start(read.doc, { keep: true, force }))) return false;
+    arrived();
     const { length: count } = read.notes;
-    if (count === 0) note(`Opened ${file.name}.`);
+    if (count === 0) note(`Opened ${name}.`);
     else {
       const what = count === 1 ? 'One setting was' : `${count} settings were`;
-      alert(`Opened ${file.name}. ${what} not valid and had to be replaced.`);
+      alert(`Opened ${name}. ${what} not valid and had to be replaced.`);
     }
+    return true;
   };
 
   /** Puts a picture on the sheet, or in the place of one that is there. */
@@ -200,7 +273,7 @@ export function App({ session }: { session: Session }) {
   const loader = useLoader((source) => {
     const id = source.demo ?? source.key ?? source.id;
     // One that is here already is not kept twice.
-    if (session.sound(id)) URL.revokeObjectURL(source.url);
+    if (session.sound(id)?.url) URL.revokeObjectURL(source.url);
     else session.addSound(id, source);
     editor.edit('Change sound', (now) => setSound(now, { id, name: source.name }));
     if (source.map.peak === 0) alert('This file is silent, so there is nothing to draw.');
@@ -235,7 +308,10 @@ export function App({ session }: { session: Session }) {
     tool: setTool,
     toggle,
     previewing: () => preview,
-    play: player.toggle,
+    play: () => {
+      if (!sound || sound.url) return player.toggle();
+      note(`Open ${sound.name} again to hear it. Only what was measured in it is kept.`);
+    },
     glide: setGliding,
     moves: () => stage.current?.moves() ?? 0,
     fit: () => stage.current?.fit(),
@@ -282,6 +358,16 @@ export function App({ session }: { session: Session }) {
           <Menu.Portal>
             <Menu.Positioner className="popup-positioner" sideOffset={6} align="start">
               <Menu.Popup className="popup menu">
+                <Menu.Group>
+                  <Menu.GroupLabel className="menu-label">{SAYS[keeping.state]}</Menu.GroupLabel>
+                  <Menu.Item className="menu-item menu-item-plain" onClick={() => setListing(true)}>
+                    Documents
+                  </Menu.Item>
+                  <Menu.Item className="menu-item menu-item-plain" onClick={startNew}>
+                    New document
+                  </Menu.Item>
+                </Menu.Group>
+                <Menu.Separator className="menu-separator" />
                 <Menu.Item
                   className="menu-item menu-item-plain"
                   onClick={() => editor.edit('Empty the sheet', emptied)}
@@ -292,7 +378,7 @@ export function App({ session }: { session: Session }) {
                   className="menu-item menu-item-plain"
                   onClick={() => picker.current?.click()}
                 >
-                  Open a document
+                  Open a file
                   <span>{written('Mod+O')}</span>
                 </Menu.Item>
                 <Menu.Item className="menu-item menu-item-plain" onClick={save}>
@@ -303,6 +389,22 @@ export function App({ session }: { session: Session }) {
             </Menu.Positioner>
           </Menu.Portal>
         </Menu.Root>
+        {why && (
+          <button type="button" className="button header-unkept" onClick={() => setListing(true)}>
+            Not kept
+          </button>
+        )}
+        <Documents
+          {...{ session, keeper }}
+          open={listing}
+          onOpen={setListing}
+          onPick={openKept}
+          onNew={startNew}
+          onFile={() => picker.current?.click()}
+          onRename={(name) => editor.edit('Rename', (now) => ({ ...now, name }))}
+          onGone={() => keeper.start(openingDoc(), { force: true })}
+        />
+        <Unkept leaving={leaving} onStay={() => setLeaving(null)} onSave={save} />
         <input
           ref={picker}
           type="file"
@@ -332,7 +434,7 @@ export function App({ session }: { session: Session }) {
           Presets
         </button>
         <PresetBrowser
-          session={session}
+          {...{ session, shelf }}
           open={browsing}
           onOpen={setBrowsing}
           onUse={({ name, apply }) => {
@@ -524,6 +626,56 @@ export function App({ session }: { session: Session }) {
     </main>
   );
 }
+
+/** How safe the open document is, at the top of its menu. */
+const SAYS = {
+  untouched: 'Kept once you change something',
+  kept: 'Kept in this browser',
+  waiting: 'Keeping your changes',
+  failed: 'Not kept',
+} as const satisfies Record<Keeper['keeping']['state'], string>;
+
+interface UnkeptProps {
+  /** What goes on if the document is given up. Null when nobody is asked. */
+  leaving: (() => void) | null;
+  onStay(): void;
+  onSave(): Promise<void>;
+}
+
+/** Asks before a document that could not be kept is replaced by another. */
+const Unkept = ({ leaving, onStay, onSave }: UnkeptProps) => (
+  <AlertDialog.Root open={leaving !== null} onOpenChange={(open) => !open && onStay()}>
+    <AlertDialog.Portal>
+      <AlertDialog.Backdrop className="shade shade-ask" />
+      <AlertDialog.Popup className="ask">
+        <AlertDialog.Title className="ask-title">This document is not kept</AlertDialog.Title>
+        <AlertDialog.Description>
+          Your last changes could not be written to this browser. They are lost when another
+          document takes its place.
+        </AlertDialog.Description>
+        <div className="ask-ways">
+          <Button
+            solid
+            label="Save it as a file first"
+            onClick={async () => {
+              await onSave();
+              onStay();
+              leaving?.();
+            }}
+          />
+          <Button
+            label="Go on without it"
+            onClick={() => {
+              onStay();
+              leaving?.();
+            }}
+          />
+          <Button label="Stay here" onClick={onStay} />
+        </div>
+      </AlertDialog.Popup>
+    </AlertDialog.Portal>
+  </AlertDialog.Root>
+);
 
 interface CheckProps {
   name: string;

@@ -149,7 +149,7 @@ function givenBack(object: Leaf, { was, put }: Given): Leaf {
  */
 export function resizePage(
   doc: Doc,
-  shown: Evaluated,
+  shown: Pick<Evaluated, 'objects'>,
   { width, height, format }: PageSize & { format: string },
   strategy: Strategy,
 ): Doc {

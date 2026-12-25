@@ -6,13 +6,13 @@ import './desk.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
-import { openSession } from './start.ts';
+import { openStudio } from './start.ts';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('The page has no #root element.');
-const session = openSession();
+const studio = await openStudio();
 createRoot(root).render(
   <StrictMode>
-    <App session={session} />
+    <App {...studio} />
   </StrictMode>,
 );

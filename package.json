@@ -36,6 +36,7 @@
     "d3-contour": "4.0.3",
     "fft.js": "4.0.4",
     "harfbuzzjs": "1.6.4",
+    "idb": "8.0.4",
     "opentype.js": "2.0.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -51,6 +52,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",
+    "fake-indexeddb": "6.2.9",
     "typescript": "7.1.2",
     "vite": "8.4.5",
     "vitest": "5.1.2"

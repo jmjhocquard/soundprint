@@ -23,6 +23,8 @@ interface TransportProps {
   canFollow?: boolean;
   /** Left out where nothing prints along. */
   onFollow?: (follow: boolean) => void;
+  /** Set when only what was measured is here: asks for the file, to hear it as well. */
+  onListen?: (() => void) | undefined;
   /** In front of everything else. */
   lead?: ReactNode;
   onRange: (range: Range) => void;
@@ -30,6 +32,7 @@ interface TransportProps {
 
 export function Transport(props: TransportProps) {
   const { source, range, player, follow = false, canFollow = false, onFollow, onRange } = props;
+  const { onListen } = props;
   const { map } = source;
   const track = useRef<HTMLDivElement>(null);
   const wave = useRef<HTMLCanvasElement>(null);
@@ -39,7 +42,9 @@ export function Transport(props: TransportProps) {
   const { width, height } = useSize(track);
   const { playing, now } = player;
   const fingers = useMedia('(pointer: coarse)');
-  const playHint = `Plays the passage in a loop.${fingers ? '' : ' The space bar does the same.'}`;
+  const playHint = onListen
+    ? 'The audio itself is not kept, only what was measured in it. Open the file again to hear it.'
+    : `Plays the passage in a loop.${fingers ? '' : ' The space bar does the same.'}`;
   const aboutPlay = useHint(playHint);
   const aboutPassage = useHint('The artwork is drawn from this passage.');
   const whole = range.from <= 0 && range.to >= 1;
@@ -81,10 +86,10 @@ export function Transport(props: TransportProps) {
         <button
           type="button"
           className="play"
-          aria-label={playing ? 'Pause' : 'Play'}
+          aria-label={onListen ? 'Open the file to hear it' : playing ? 'Pause' : 'Play'}
           data-hint={playHint}
           aria-describedby={aboutPlay.id}
-          onClick={player.toggle}
+          onClick={onListen ?? player.toggle}
         >
           {playing ? <PauseIcon size={22} weight="fill" /> : <PlayIcon size={22} weight="fill" />}
           {aboutPlay.note}

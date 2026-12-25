@@ -91,11 +91,12 @@ export const FINISHES: readonly Finish[] = [
   },
 ];
 
-const isPart = (object: { kind: string; id: string }): object is TextureObject =>
+/** Whether an object is one of the layers of a print finish. */
+export const isFinish = (object: { kind: string; id: string }): object is TextureObject =>
   object.kind === 'texture' && /^finish(-\d+)?$/.test(object.id);
 
 const partsOf = (doc: Doc): TextureObject[] =>
-  [...walk(doc.objects)].flatMap(({ object }) => (isPart(object) ? [object] : []));
+  [...walk(doc.objects)].flatMap(({ object }) => (isFinish(object) ? [object] : []));
 
 /** The finish a sheet has, `none`, or null when a person has changed it into one of their own. */
 export function finishOf(doc: Doc): string | null {

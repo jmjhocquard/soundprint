@@ -124,6 +124,8 @@ interface Base {
   /** Given by a person. Without one, the layer list describes the object. */
   name?: string | undefined;
   role?: Role | undefined;
+  /** Came with a preset of a person's own, and goes with it when another one is used. */
+  brought?: boolean | undefined;
   place: Placement;
   /** Placed by the layout. `place` is then only where it was before. */
   auto?: boolean | undefined;

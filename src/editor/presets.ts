@@ -95,7 +95,7 @@ function titled(object: TextObject, recipe: Recipe): TextObject {
 function dress(doc: Doc, look: Look): Doc {
   const plain = finishOf(doc) === 'none' ? doc : setFinish(doc, 'none');
   const own = rebuild(plain, (object) => {
-    if (object.role) return null;
+    if (object.role || object.brought) return null;
     return object.kind === 'group' && object.children.length === 0 ? null : object;
   });
   const { palette, layout, objects, finish } = look;

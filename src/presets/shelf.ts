@@ -69,13 +69,14 @@ function coloursOf(doc: Doc): ColourKind[] {
   ];
 }
 
-function look(preset: Preset, group: PresetGroup): Facts {
+function look(preset: Preset, group: Pick<PresetGroup, 'name'>): Facts {
   const [family, form] = preset.art.split('/');
   const drawing = ALL_FAMILIES.find(({ id }) => id === family);
   const shape = drawing?.forms.find(({ id }) => id === form);
   const layout = layoutOf(preset.layout);
   const font = CATALOGUE.find(({ id }) => id === preset.font);
-  const says = `${drawing?.name}, ${shape?.name} · ${layout?.name}`;
+  const drawn = drawing ? `${drawing.name}, ${shape?.name}` : 'No artwork';
+  const says = `${drawn} · ${layout?.name ?? 'By hand'}`;
   const layouts = LAYOUT_GROUPS.find((one) => one.layouts.includes(preset.layout))?.name ?? '';
   const parts = [preset.name, group.name, says, layouts, font?.name, ...preset.uses];
   return {
@@ -90,15 +91,29 @@ const known = new Map<string, Facts>();
 for (const group of PRESET_GROUPS) {
   for (const preset of group.presets) known.set(preset.id, look(preset, group));
 }
-export const factsOf = ({ id }: Preset): Facts => known.get(id) as Facts;
+/** Those of a person's own presets are worked out once for each of their states. */
+const own = new WeakMap<Preset, Facts>();
+export function factsOf(preset: Preset): Facts {
+  const facts = known.get(preset.id) ?? own.get(preset);
+  if (facts) return facts;
+  const next = look(preset, { name: '' });
+  own.set(preset, next);
+  return next;
+}
 
 /** Styles that some title is set in, in the order of the font browser. */
 export const LETTERING: readonly string[] = STYLES.map(({ tag }) => tag).filter((tag) =>
   [...known.values()].some(({ lettering }) => lettering.includes(tag)),
 );
 
-/** The presets that fit a wish, in their collections. Collections without any are left out. */
-export function presetsFor(wish: PresetWish): readonly PresetGroup[] {
+/**
+ * The presets that fit a wish, in their collections, a person's own first.
+ * Collections without any are left out.
+ */
+export function presetsFor(
+  wish: PresetWish,
+  mine: readonly PresetGroup[] = [],
+): readonly PresetGroup[] {
   const typed = plain(wish.query).split(/\s+/).filter(Boolean);
   const fits = (preset: Preset) => {
     const facts = factsOf(preset);
@@ -111,7 +126,8 @@ export function presetsFor(wish: PresetWish): readonly PresetGroup[] {
       typed.every((word) => facts.words.includes(word))
     );
   };
-  return PRESET_GROUPS.filter(({ id }) => wish.collection === null || id === wish.collection)
+  return [...mine, ...PRESET_GROUPS]
+    .filter(({ id }) => wish.collection === null || id === wish.collection)
     .map((group) => ({ ...group, presets: group.presets.filter(fits) }))
     .filter(({ presets }) => presets.length > 0);
 }

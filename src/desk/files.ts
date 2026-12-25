@@ -1,3 +1,5 @@
+import { DEMOS } from '../audio/demos.ts';
+import type { SoundMap } from '../audio/soundmap.ts';
 import { LIMITS, type ReadResult, readDoc, readDocText } from '../doc/read.ts';
 import type { Doc, DocObject } from '../doc/types.ts';
 import { toPdf } from '../output/pdf.ts';
@@ -5,6 +7,7 @@ import { CanvasError, pngSize, toPng } from '../output/png.ts';
 import type { Pictures } from '../output/rasters.ts';
 import { toSvg } from '../output/svg.ts';
 import type { Scene } from '../scene/types.ts';
+import { packSoundMap, unpackSoundMap } from '../storage/sounds.ts';
 import { slugOf } from '../studio/messages.ts';
 
 export type FileKind = 'pdf' | 'svg' | 'png';
@@ -102,17 +105,48 @@ export function assetsOf(objects: readonly DocObject[]): string[] {
   return [...new Set(all)];
 }
 
-/** A document as a file. One with pictures is packed together with them. */
+/** Sounds that a document is drawn from and that cannot be made again, each once. */
+export function soundsOf({ sound, objects }: Doc): string[] {
+  const inside = (all: readonly DocObject[]): string[] =>
+    all.flatMap((object) =>
+      object.kind === 'group'
+        ? inside(object.children)
+        : object.kind === 'art' && object.sound
+          ? [object.sound]
+          : [],
+    );
+  const all = [...(sound ? [sound.id] : []), ...inside(objects)];
+  return [...new Set(all)].filter((id) => !DEMOS.some((demo) => demo.id === id));
+}
+
+/** A sound without its audio: enough to draw from, not enough to hear. */
+export type Measured = { name: string; map: SoundMap };
+
+/**
+ * A document as a file, packed together with its pictures and with what was
+ * measured in its sounds. Fonts and audio are never part of it: they belong to
+ * somebody, and a file is made to be passed on.
+ */
 export async function docFile(
   doc: Doc,
   pictureOf: (asset: string) => Blob | undefined,
+  soundOf: (id: string) => Measured | null = () => null,
 ): Promise<Blob> {
   const pictures: Record<string, string> = {};
   for (const asset of assetsOf(doc.objects)) {
     const file = pictureOf(asset);
     if (file) pictures[asset] = `data:${file.type};base64,${await toBase64(file)}`;
   }
-  const whole = Object.keys(pictures).length > 0 ? { document: doc, pictures } : doc;
+  const sounds: Record<string, unknown> = {};
+  for (const id of soundsOf(doc)) {
+    const sound = soundOf(id);
+    if (sound) sounds[id] = { name: sound.name, map: packSoundMap(sound.map) };
+  }
+  const packed = {
+    ...(Object.keys(pictures).length > 0 && { pictures }),
+    ...(Object.keys(sounds).length > 0 && { sounds }),
+  };
+  const whole = Object.keys(packed).length > 0 ? { document: doc, ...packed } : doc;
   return new Blob([JSON.stringify(whole)], { type: 'application/json' });
 }
 
@@ -132,28 +166,35 @@ const PICTURE = /^data:(image\/(?:png|jpeg));base64,([A-Za-z\d+/]+={0,2})$/;
 export interface Unpacked {
   read: ReadResult;
   pictures: ReadonlyMap<string, Blob>;
+  sounds: ReadonlyMap<string, Measured>;
 }
 
 /** Nothing in the file is trusted: names, kinds and lengths are checked before anything is used. */
 export async function readDocFile(file: Blob): Promise<Unpacked> {
-  const none = new Map<string, Blob>();
-  if (file.size > MOST_BYTES) return { read: { ok: false, reason: 'too-large' }, pictures: none };
+  const none = { pictures: new Map<string, Blob>(), sounds: new Map<string, Measured>() };
+  if (file.size > MOST_BYTES) return { read: { ok: false, reason: 'too-large' }, ...none };
   const text = await file.text();
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch {
-    return { read: { ok: false, reason: 'not-json' }, pictures: none };
+    return { read: { ok: false, reason: 'not-json' }, ...none };
   }
-  const packed = raw as { document?: unknown; pictures?: unknown } | null;
-  if (typeof packed !== 'object' || !packed?.document)
-    return { read: readDocText(text), pictures: none };
+  const packed = raw as { document?: unknown; pictures?: unknown; sounds?: unknown } | null;
+  if (typeof packed !== 'object' || !packed?.document) return { read: readDocText(text), ...none };
   if (JSON.stringify(packed.document).length > LIMITS.json) {
-    return { read: { ok: false, reason: 'too-large' }, pictures: none };
+    return { read: { ok: false, reason: 'too-large' }, ...none };
   }
   const read = readDoc(packed.document);
-  if (!read.ok || typeof packed.pictures !== 'object') return { read, pictures: none };
-  const given = new Map(Object.entries(packed.pictures ?? {}));
+  if (!read.ok) return { read, ...none };
+  const sounds = new Map<string, Measured>();
+  const measured = entriesOf(packed.sounds);
+  for (const id of soundsOf(read.doc)) {
+    const { name, map: given } = (measured.get(id) ?? {}) as { name?: unknown; map?: unknown };
+    const map = unpackSoundMap(given);
+    if (map) sounds.set(id, { name: typeof name === 'string' ? name.slice(0, 500) : '', map });
+  }
+  const given = entriesOf(packed.pictures);
   const pictures = new Map<string, Blob>();
   for (const asset of assetsOf(read.doc.objects)) {
     const value: unknown = given.get(asset);
@@ -162,8 +203,11 @@ export async function readDocFile(file: Blob): Promise<Unpacked> {
     const bytes = Uint8Array.from(atob(letters), (letter) => letter.charCodeAt(0));
     pictures.set(asset, new Blob([bytes], { type }));
   }
-  return { read, pictures };
+  return { read, pictures, sounds };
 }
+
+const entriesOf = (raw: unknown): ReadonlyMap<string, unknown> =>
+  new Map(typeof raw === 'object' && raw !== null ? Object.entries(raw) : []);
 
 export function openFailure(reason: Extract<ReadResult, { ok: false }>['reason']): string {
   switch (reason) {
