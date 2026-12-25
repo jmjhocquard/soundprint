@@ -14,6 +14,7 @@ export const loom: Family = {
       id: 'cloth',
       name: 'Cloth',
       hint: 'A wall hanging in fields, cut where the music changes. Each field has its own weave, from bare threads where it is quiet to solid cloth where it is loud.',
+      moves: 'levels',
       marks: ['mark.opacity', 'mark.density'],
       start: {
         params: { threads: 48, fields: 5, weight: 100, gap: 1.6, taper: 12, fringe: 60 },
@@ -24,6 +25,7 @@ export const loom: Family = {
       id: 'knot',
       name: 'Knot',
       hint: 'A band knotted where there is sound. It turns back where it gets quiet, and closes round the paper that silence leaves.',
+      moves: 'levels',
       marks: ['mark.opacity'],
       start: {
         params: { threads: 7, weight: 60, gap: 3.5, taper: 45, open: 30, clear: 34 },
@@ -165,8 +167,9 @@ function weave(input: ArtInput, frame: Frame, shapes: Sink): void {
   const pitches = Math.round((frame.tall ? width : height) / side);
   const stepT = (frame.tall ? height : width) / moments;
   const stepP = (frame.tall ? width : height) / pitches;
-  const grid = passage.grid(moments, pitches, reading, 0, 0.012);
-  const loud = loudParts(passage, moments, reading);
+  const { whole } = passage;
+  const grid = whole.grid(moments, pitches, reading, 0, 0.012);
+  const loud = loudParts(whole, moments, reading);
   const at = (t: number, p: number) => grid.values[p * moments + t] as number;
   const bands = Array.from({ length: pitches }, (_, p) => {
     let sum = 0;
@@ -224,7 +227,9 @@ function weave(input: ArtInput, frame: Frame, shapes: Sink): void {
     // A solid field keeps a hair between its threads.
     const step = ofMoment ? stepT : stepP;
     const full = share * (dial('weight', time(t)) / 100) * lerp(1 - range, 1, level);
-    return Math.min(step * full, step - 0.7);
+    // The threads of pitch are strung from the start. Those of time come in as they are heard.
+    const now = ofMoment ? passage.heard(time(t)) : 1;
+    return Math.min(step * full, step - 0.7) * now;
   };
 
   /** A piece of thread. Along runs with the thread, across is its middle. */
@@ -304,7 +309,7 @@ function tieKnot(input: ArtInput, frame: Frame, shapes: Sink): void {
   const most = Math.min(cells.width, cells.height) * 0.5;
   const margin = most * 0.36;
   const [w, h] = [(frame.width - margin * 2) / columns, (frame.height - margin * 2) / rows];
-  const grid = passage.grid(160, 48, reading, 0.012, 0.04);
+  const grid = passage.whole.grid(160, 48, reading, 0.012, 0.04);
   const place = (i: number, j: number): [number, number] => [margin + i * w, margin + j * h];
   const heard = (x: number, y: number) =>
     grid.at(clamp(frame.time(x, y)), clamp(frame.pitch(x, y)));
@@ -327,12 +332,17 @@ function tieKnot(input: ArtInput, frame: Frame, shapes: Sink): void {
     return around.reduce((sum, [x, y]) => sum + heard(x, y), 0) / around.length;
   });
   const loudest = Math.max(...fields);
+  const now = (n: number) => {
+    const middle = place((n % cells.columns) * 2 + 1, Math.floor(n / cells.columns) * 2 + 1);
+    return passage.heard(clamp(frame.time(...middle)));
+  };
   /** Whether the band runs through a field. There is none outside the lattice. */
   const filled = (column: number, row: number): boolean => {
     if (column < 0 || row < 0 || column >= cells.columns || row >= cells.rows) return false;
     const time = clamp(frame.time(...place(column * 2 + 1, row * 2 + 1)));
     const least = loudest * (dial('clear', time) / 100);
-    return (fields[row * cells.columns + column] as number) >= least;
+    const n = row * cells.columns + column;
+    return (fields[n] as number) * now(n) >= least;
   };
 
   const inside: { i: number; j: number; level: number; before: boolean; after: boolean }[] = [];

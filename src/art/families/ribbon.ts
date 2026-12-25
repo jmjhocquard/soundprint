@@ -13,6 +13,7 @@ export const ribbon: Family = {
       id: 'braid',
       name: 'Braid',
       hint: 'Wide striped bands, thick where their register is strong.',
+      moves: 'levels',
       marks: ['mark.opacity'],
       start: {
         params: { bands: 5, stages: 11, stripes: 3, weight: 90, least: 34, clear: 5, glide: 100 },
@@ -23,6 +24,7 @@ export const ribbon: Family = {
       id: 'river',
       name: 'River',
       hint: 'Side by side instead of crossing. Every register pushes the others apart as it swells.',
+      moves: 'levels',
       marks: ['mark.opacity'],
       start: {
         params: { bands: 7, stages: 30, stripes: 2, weight: 100, least: 4, clear: 5 },
@@ -109,7 +111,7 @@ export const ribbon: Family = {
     const glide = form === 'braid' ? get('glide') / 100 : 1;
 
     // Each register against its own quiet and loud end, so that all of them get to lead.
-    const grid = passage.grid(samples, bands, { floor: 0, contrast: 1 }, 0.35 / stages, 0);
+    const grid = passage.whole.grid(samples, bands, { floor: 0, contrast: 1 }, 0.35 / stages, 0);
     const energy = Array.from({ length: bands }, (_, k) => {
       const track = grid.values.slice(k * samples, (k + 1) * samples);
       const sorted = Float32Array.from(track).sort();
@@ -159,7 +161,7 @@ export const ribbon: Family = {
       return Float32Array.from({ length: samples }, (_, s) => {
         const t = (s + 0.5) / samples;
         const least = dial('least', t) / 100;
-        const level = shaped(read(t), reading);
+        const level = shaped(read(t), reading) * passage.heard(t);
         return (lane / 2) * (dial('weight', t) / 100) * (least + (1 - least) * level);
       });
     });

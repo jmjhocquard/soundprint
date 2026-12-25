@@ -16,6 +16,7 @@ export const hatch: Family = {
       id: 'vessels',
       name: 'Vessels',
       hint: 'Pots turned from the music, first sound at the foot. They are wide where it is loud.',
+      moves: 'levels',
       marks: ['mark.opacity', 'mark.density'],
       start: {
         params: { pieces: 4, lines: 8.5, weight: 58, light: 32, shade: 52, belly: 80 },
@@ -205,13 +206,19 @@ function throwVessels(input: ArtInput, frame: Frame, shapes: Sink): void {
 
   for (let n = 0; n < count; n++) {
     const [from, to] = [n / count, (n + 1) / count];
-    const part = passage.part(from, to);
+    const part = passage.whole.part(from, to);
+    // It rises from its shelf while it is heard, and sinks back afterwards.
+    let grown = 0;
+    for (let i = 0; i < 24; i++) {
+      grown = Math.max(grown, passage.heard(lerp(from, to, (i + 0.5) / 24)));
+    }
+    if (grown < 0.02) continue;
     const loud = part.loudness(120, 0.035);
     const low = part.grid(120, 3, reading, 0.03);
     const [least, most] = [Math.min(...loud), Math.max(...loud)];
     if (most <= 0) continue;
-    const radius = Math.min(slot * 0.43, shelf * 0.4);
-    const tall = Math.min(shelf * 0.95 - radius * tilt * 2, radius * 3.9);
+    const radius = Math.min(slot * 0.43, shelf * 0.4) * grown;
+    const tall = Math.min(shelf * 0.95 * grown - radius * tilt * 2, radius * 3.9);
     const cx = ((n % columns) + 0.5) * slot;
     const floor = (Math.floor(n / columns) + 1) * shelf - radius * tilt - 1;
     const timeAt = (v: number) => lerp(from, to, clamp(v));
@@ -219,7 +226,7 @@ function throwVessels(input: ArtInput, frame: Frame, shapes: Sink): void {
       const v = i / 120;
       const k = Math.min(119, i);
       const swell = ((loud[k] as number) - least) / Math.max(0.1, most - least);
-      const wide = 0.72 * swell + 0.28 * (low.values[k] as number);
+      const wide = (0.72 * swell + 0.28 * (low.values[k] as number)) * passage.heard(timeAt(v));
       const belly = dial('belly', timeAt(v)) / 100;
       // A foot to stand on and a lip, whatever the music does at its ends.
       const foot = lerp(0.62, 1, ease(v / 0.2));

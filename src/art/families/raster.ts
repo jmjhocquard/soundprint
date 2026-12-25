@@ -18,15 +18,22 @@ export const raster: Family = {
       id: 'engraving',
       name: 'Engraving',
       hint: 'Parallel lines that swell with level.',
+      moves: 'levels',
       marks: ['mark.down', 'mark.density', 'mark.opacity'],
     },
     {
       id: 'contour',
       name: 'Contour',
       hint: 'Lines of equal level, like a map.',
+      moves: 'levels',
       marks: ['mark.weight', 'mark.opacity'],
     },
-    { id: 'zebra', name: 'Zebra', hint: 'Alternate steps of level, filled solid.' },
+    {
+      id: 'zebra',
+      name: 'Zebra',
+      hint: 'Alternate steps of level, filled solid.',
+      moves: 'levels',
+    },
     {
       id: 'switch',
       name: 'Switch',

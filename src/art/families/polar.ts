@@ -35,6 +35,7 @@ export const polar: Family = {
       id: 'bends',
       name: 'Bends',
       hint: 'The registers run side by side like tracks and turn back at the edge of the sheet. Each is as broad as it is loud.',
+      moves: 'levels',
       marks: ['mark.opacity'],
       start: {
         params: { moments: 120, rings: 9, bends: 2, hole: 12, fill: 88 },
@@ -291,7 +292,7 @@ function heard(
   share: number,
   blur: number,
 ): Heard {
-  const fine = passage.grid(moments, BANDS, { floor: 0, contrast: 1 }, blur).values;
+  const fine = passage.whole.grid(moments, BANDS, { floor: 0, contrast: 1 }, blur).values;
   const strong = Float32Array.from({ length: BANDS }, (_, band) =>
     fine
       .subarray(band * moments, (band + 1) * moments)
@@ -329,7 +330,9 @@ function heard(
   return {
     level: (moment, ring) => {
       const value = values[ring * moments + moment] as number;
-      return value <= limit || limit >= most ? 0 : ((value - limit) / (most - limit)) ** contrast;
+      if (value <= limit || limit >= most) return 0;
+      const now = passage.heard((moment + 0.5) / moments);
+      return now * ((value - limit) / (most - limit)) ** contrast;
     },
     pitch: (ring) => (high - ((high - low) * (ring + 0.5)) / rings) / BANDS,
   };

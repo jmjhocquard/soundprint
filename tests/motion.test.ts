@@ -27,7 +27,7 @@ describe('how much is heard of each moment', () => {
     const half = gainAt(moment({}), whole);
     expect([0, 0.3, 0.5].map(half)).toEqual([1, 1, 1]);
     expect(half(0.55)).toBeCloseTo(0.5, 5);
-    expect([0.6, 0.8, 1].map(half)).toEqual([0, 0, 0]);
+    for (const time of [0.6, 0.8, 1]) expect(half(time)).toBeCloseTo(0, 9);
     const end = gainAt(moment({ at: 1 }), whole);
     expect([0, 0.5, 1].map(end)).toEqual([1, 1, 1]);
   });
@@ -40,7 +40,8 @@ describe('how much is heard of each moment', () => {
     expect(now(0.1)).toBe(0);
     const start = gainAt(moment({ how: 'pass', length: 0.4, at: 0 }), whole);
     expect(start(0.95)).toBeGreaterThan(0.5);
-    expect(gainAt(moment({ how: 'pass', at: 1 }), whole)(0.97)).toBeCloseTo(start(0.97), 1);
+    const end = gainAt(moment({ how: 'pass', length: 0.4, at: 1 }), whole);
+    for (const time of [0, 0.2, 0.8, 0.97]) expect(end(time)).toBeCloseTo(start(time), 9);
   });
   it('pulses with the loudness, all of it at once', () => {
     const levels = [0.02, 0.3, 0.5, 0.7].map((at) => {
@@ -104,6 +105,7 @@ describe.each(ALL_FAMILIES.flatMap((family) => family.forms.map((form) => ({ fam
       const half = draw(moment({ at: 0.4 }));
       expect(half).not.toEqual(still);
       expect(draw(moment({ at: 0.4, how: 'pass' }))).not.toEqual(half);
+      expect(draw(moment({ at: 0.03, how: 'pulse' }))).not.toEqual(still);
       for (const layer of half) {
         for (const value of layer.points) expect(Number.isFinite(value)).toBe(true);
       }

@@ -26,6 +26,7 @@ export const strata: Family = {
       id: 'cutouts',
       name: 'Cutouts',
       hint: 'Solid layers, like cut paper.',
+      moves: 'levels',
       marks: ['mark.opacity'],
     },
   ],

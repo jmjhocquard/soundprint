@@ -5,14 +5,14 @@ import type { Landmark, Passage } from './passage.ts';
  * to 1. Sections come first, then the strongest moments, but never two close
  * together. Where nothing stands out, the longest part is halved.
  */
-export function cutsOf(passage: Passage, count: number): number[] {
+export function cutsOf({ whole }: Passage, count: number): number[] {
   const cuts = [0, 1];
   const apart = 0.42 / count;
   const add = (time: number) => {
     if (cuts.length <= count && cuts.every((cut) => Math.abs(cut - time) > apart)) cuts.push(time);
   };
-  for (const time of passage.sections()) add(time);
-  for (const { time } of passage.landmarks(240).sort((a, b) => b.strength - a.strength)) add(time);
+  for (const time of whole.sections()) add(time);
+  for (const { time } of whole.landmarks(240).sort((a, b) => b.strength - a.strength)) add(time);
   while (cuts.length <= count) {
     cuts.sort((a, b) => a - b);
     let widest = 1;

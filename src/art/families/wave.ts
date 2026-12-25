@@ -16,6 +16,7 @@ export const wave: Family = {
       id: 'column',
       name: 'Column',
       hint: 'A turned column of slabs. Each is a moment, as wide as it is loud, lows at its core.',
+      moves: 'levels',
       marks: ['mark.across', 'mark.down', 'mark.opacity'],
       start: {
         params: { blocks: 34, reach: 100, gap: 16, sides: 60 },
@@ -26,6 +27,7 @@ export const wave: Family = {
       id: 'comb',
       name: 'Comb',
       hint: 'Left and right close in from the edges. The paper between them opens where it is quiet.',
+      moves: 'levels',
       marks: ['mark.across', 'mark.down', 'mark.density', 'mark.opacity'],
       start: {
         params: { blocks: 52, reach: 100, gap: 26, teeth: 60, sides: 70 },
@@ -36,6 +38,7 @@ export const wave: Family = {
       id: 'pen',
       name: 'Pen',
       hint: 'One unbroken line, written like a drill. Loud sound loops high, bright sound loops tight.',
+      moves: 'levels',
       marks: ['mark.opacity'],
       start: {
         params: { rows: 4, loops: 3.2, reach: 100, lean: 30, weight: 20 },
@@ -295,7 +298,7 @@ export const wave: Family = {
       return shapes.layers();
     }
 
-    const registers = threeRegisters(passage, count, reading);
+    const registers = threeRegisters(passage.whole, count, reading);
     const seam = Math.max(1.2 * unit, across * 0.008);
     for (let i = 0; i < count; i++) {
       const time = (i + 0.5) / count;

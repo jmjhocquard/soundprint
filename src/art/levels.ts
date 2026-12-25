@@ -10,14 +10,17 @@ export const shaped = (value: number, { floor, contrast }: Reading): number =>
  * loud end, so that a heavily compressed mix still shows its rhythm.
  */
 export function loudParts(passage: Passage, count: number, reading: Reading): Float32Array {
-  const loud = passage.loudness(count);
+  const loud = passage.whole.loudness(count);
   const sorted = Float32Array.from(loud).sort();
   const low = sorted[Math.floor(sorted.length * 0.08)] as number;
   const high = sorted[Math.floor(sorted.length * 0.98)] as number;
   // Steady music is not blown up into something restless.
   const span = Math.max(high - low, 0.12);
   const base = high - span;
-  return loud.map((value) => shaped(Math.max(0, Math.min(1, (value - base) / span)), reading));
+  const parts = loud.map((value) =>
+    shaped(Math.max(0, Math.min(1, (value - base) / span)), reading),
+  );
+  return passage.hush(parts, count);
 }
 
 /** Lows, middles and highs of `count` equal parts, each against its own loudest moment. */

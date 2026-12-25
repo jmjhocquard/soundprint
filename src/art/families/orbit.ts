@@ -14,6 +14,7 @@ export const orbit: Family = {
       id: 'groove',
       name: 'Groove',
       hint: 'One spiral from first sound to last. Loud parts swell.',
+      moves: 'levels',
       marks: ['mark.opacity'],
     },
     {
@@ -26,6 +27,7 @@ export const orbit: Family = {
       id: 'needles',
       name: 'Needles',
       hint: 'Each spoke is a moment, thick where it is loud.',
+      moves: 'levels',
       marks: ['mark.turn', 'mark.size', 'mark.density', 'mark.opacity'],
     },
   ],
@@ -141,7 +143,7 @@ export const orbit: Family = {
       const count = Math.round(turns * perTurn);
       const voices = inks.by === 'pitch' && inks.steps > 1 ? 3 : 1;
       const grid = passage.grid(Math.min(4096, count), voices === 3 ? 3 : 24, reading, 0.0004);
-      const loud = passage.loudness(Math.min(4096, count), 0.0006);
+      const loud = passage.whole.loudness(Math.min(4096, count), 0.0006);
       // From the quiet end of this passage to the loud end, so steady music still moves the line.
       const sorted = Float32Array.from(loud).sort();
       const quiet = sorted[Math.floor(sorted.length * 0.12)] as number;
@@ -155,7 +157,7 @@ export const orbit: Family = {
           loud[Math.min(loud.length - 1, i + 1)] as number,
           at - i,
         );
-        return clamp((level - quiet) / span);
+        return clamp((level - quiet) / span) * passage.heard(t);
       };
       const centroid = passage.track(passage.map.centroid, 1024, 0.002);
       const piece = perTurn / 8;

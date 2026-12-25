@@ -37,7 +37,8 @@ export interface FormSpec {
   hint: string;
   /**
    * How it goes with the sound in motion. Left out, each mark comes and goes by
-   * itself. Drawings of few long marks change with the levels they show instead.
+   * itself. Drawings whose marks are long or belong together change with the
+   * levels they show instead, and take their order from `Passage.whole`.
    */
   moves?: 'levels';
   /** What sound can change about its finished marks. */

@@ -59,6 +59,19 @@ export class Passage {
     return new Passage(this.map, this.range, gain);
   }
 
+  /**
+   * All of it, whatever is heard now. What places, orders or scales the marks of
+   * a drawing goes by this, so that they change in size but never jump about.
+   */
+  get whole(): Passage {
+    return this.#gain ? new Passage(this.map, this.range) : this;
+  }
+
+  /** How much is heard of a moment, 0 to 1. */
+  heard(time: number): number {
+    return this.#gain ? this.#gain(time) : 1;
+  }
+
   /** A part of it, given in its own times. */
   part(from: number, to: number): Passage {
     const span = this.range.to - this.range.from;

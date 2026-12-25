@@ -10,6 +10,8 @@ interface Drop {
   x: number;
   y: number;
   radius: number;
+  /** What the radius is when all of the moment is heard. */
+  full: number;
   /** Half the width of the run above it. */
   stem?: number;
   hollow: boolean;
@@ -28,6 +30,7 @@ export const liquid: Family = {
       id: 'drops',
       name: 'Drops',
       hint: 'Drops where the attacks are, with outlines that echo around them.',
+      moves: 'levels',
       marks: ['mark.opacity'],
       start: {
         params: { drops: 26, size: 88, merge: 34, hollow: 30, echoes: 7, gap: 12, weight: 4 },
@@ -38,6 +41,7 @@ export const liquid: Family = {
       id: 'pour',
       name: 'Pour',
       hint: 'Ink running down the sheet. Each run is a moment, as long as it is loud.',
+      moves: 'levels',
       marks: ['mark.opacity'],
       start: {
         params: { drops: 11, size: 100, merge: 40, hollow: 0, length: 94 },
@@ -48,6 +52,7 @@ export const liquid: Family = {
       id: 'ripple',
       name: 'Ripple',
       hint: 'Solid bands at even distances around the drops, out to the edge.',
+      moves: 'levels',
       marks: ['mark.opacity'],
       start: {
         params: { drops: 14, size: 100, merge: 52, hollow: 30, gap: 24, weight: 11 },
@@ -144,7 +149,8 @@ export const liquid: Family = {
 
 function dropsOf(input: ArtInput, frame: Frame): Drop[] {
   const get = reader(input.params);
-  const moments = input.passage.landmarks(Math.round(get('drops')));
+  const { passage } = input;
+  const moments = passage.whole.landmarks(Math.round(get('drops')));
   const random = createRandom(input.seed ^ 0x11d5);
   // A few drops are large and many small, however even the attacks are.
   const order = moments
@@ -165,6 +171,8 @@ function dropsOf(input: ArtInput, frame: Frame): Drop[] {
     const own = radius * (input.dial('size', time) / 100);
     // Ripples cover the sheet and may be cut by it. Drops stay whole, with room for their outlines.
     const echoes = input.form === 'drops' ? Math.round(get('echoes')) * get('gap') : 0;
+    // Far enough under the surface that no outline of several drops together is left.
+    const gone = echoes ? echoes * 1.4 + base * 0.3 : 0;
     const room = input.form === 'drops' ? own + Math.min(echoes * 1.15, frame.short * 0.12) : 0;
     const within = (at: number, most: number) =>
       room * 2 < most ? clamp(at, room, most - room) : most / 2;
@@ -175,7 +183,9 @@ function dropsOf(input: ArtInput, frame: Frame): Drop[] {
       // Strong attacks are often equally strong. Their order still tells large from small.
       strength: 1 - rank / order.length,
       pitch: spread(pitch),
-      radius: own,
+      // While a moment is not heard its drop sinks away, and its outlines go after it.
+      radius: lerp(-gone, own, passage.heard(time)),
+      full: own,
       hollow: false,
     });
   });
@@ -223,13 +233,14 @@ function runsOf(input: ArtInput, frame: Frame): Drop[] {
   const { passage, dial } = input;
   const get = reader(input.params);
   const count = runsAcross(input, frame);
-  const loud = passage.loudness(count);
-  const low = passage.grid(count, 3, input.reading);
+  const { whole } = passage;
+  const loud = whole.loudness(count);
+  const low = whole.grid(count, 3, input.reading);
   const tone = passage.track(passage.map.centroid, count);
   const step = frame.width / count;
   const [dull, bright] = [Math.min(...tone), Math.max(...tone)];
   const [least, most] = [Math.min(...loud), Math.max(...loud)];
-  const moments = passage.landmarks(count * 4);
+  const moments = whole.landmarks(count * 4);
   const spread = spreadPitch(moments);
   // The strongest attack in a moment decides how much ink comes down there.
   const heavy = Array.from({ length: count }, (_, i) => {
@@ -252,7 +263,7 @@ function runsOf(input: ArtInput, frame: Frame): Drop[] {
     const deep = frame.height * (dial('length', time) / 100) * share * lerp(0.5, 1, weight);
     drops.push({
       ...{ x: (i + 0.5) * step, y: Math.max(0, Math.min(deep, frame.height - radius * 1.1)) },
-      ...{ radius, stem: radius * 0.74, hollow: false },
+      ...{ radius, full: radius, stem: radius * 0.74, hollow: false },
       ...{
         time,
         pitch: ((tone[i] as number) - dull) / Math.max(0.1, bright - dull),
@@ -269,9 +280,20 @@ function runsOf(input: ArtInput, frame: Frame): Drop[] {
     const y = run.y + run.radius + radius * 3 + (1 - pitch) * frame.height * 0.2;
     const taken = drops.some((other) => !other.stem && other.x === run.x);
     if (y + radius > frame.height || taken) continue;
-    drops.push({ x: run.x, y, radius, hollow: false, time, pitch: spread(pitch), strength });
+    drops.push({
+      ...{ x: run.x, y, radius, full: radius, hollow: false },
+      ...{ time, pitch: spread(pitch), strength },
+    });
   }
-  return hollowed(drops, get('hollow') / 100);
+  // A run comes down as its moment is heard, and grows thin before it is gone.
+  const now = drops.flatMap((drop) => {
+    const share = passage.heard(drop.time);
+    if (share < 0.02) return [];
+    const thin = Math.sqrt(share);
+    const stem = drop.stem && drop.stem * thin;
+    return { ...drop, y: drop.y * share, radius: drop.radius * thin, stem };
+  });
+  return hollowed(now, get('hollow') / 100);
 }
 
 /** How far beyond the nearest drop, in steps of `soft`, another one still counts: e^-14 is under a millionth. */
@@ -480,7 +502,7 @@ function drawSurface(input: ArtInput, frame: Frame, drops: readonly Drop[]) {
   // Even numbers, so that every second place is a grid as well.
   const columns = 2 * Math.max(2, Math.ceil(frame.width / cell / 2));
   const rows = 2 * Math.max(2, Math.ceil(frame.height / cell / 2));
-  const reach = Math.sqrt(drops.reduce((sum, { radius }) => sum + radius ** 2, 0) / drops.length);
+  const reach = Math.sqrt(drops.reduce((sum, { full }) => sum + full ** 2, 0) / drops.length);
   const soft = Math.max(1, reach * (get('merge') / 100) * 0.9);
 
   const { depths, nearest } = fieldOf(drops, frame, columns, rows, soft, form === 'pour');

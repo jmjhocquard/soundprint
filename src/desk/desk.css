@@ -2334,9 +2334,16 @@
     gap: 2px 4px;
     padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
   }
-  .desk .header h1,
   .header .header-unkept {
     display: none;
+  }
+  /* Still there for a screen reader: the page needs its name. */
+  .desk .header h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .unkept-mark {
     display: inline;

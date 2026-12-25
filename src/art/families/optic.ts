@@ -17,6 +17,7 @@ export const optic: Family = {
       id: 'beat',
       name: 'Interference',
       hint: 'Rings spread from the lowest and the highest strong moment of each section, wide for low notes and narrow for high ones. Where rings meet they cancel out.',
+      moves: 'levels',
       marks: ['mark.opacity'],
       start: {
         params: { across: 11, sources: 2, contrast: 60, weight: 52 },
@@ -27,6 +28,7 @@ export const optic: Family = {
       id: 'nest',
       name: 'Tunnel',
       hint: 'The whole piece from the edge inwards. Each frame is a moment, heavy when it is loud, and leans to its strongest note as on a clock.',
+      moves: 'levels',
       marks: ['mark.opacity', 'mark.density'],
       start: {
         params: { across: 16, depth: 100, twist: 0, contrast: 62, weight: 78 },
@@ -181,7 +183,8 @@ function drawRings(input: ArtInput, frame: Frame) {
   const get = reader(input.params);
   const sections = passage.sections();
   const loud = between(loudParts(passage, 256, reading));
-  const all = passage.landmarks(160);
+  const steady = between(loudParts(passage.whole, 256, reading));
+  const all = passage.whole.landmarks(160);
   const spread = spreadPitch(all);
   // A section takes its ink from how bright it is next to the others.
   const bright = FEATURES.brightness.read(passage);
@@ -199,7 +202,7 @@ function drawRings(input: ArtInput, frame: Frame) {
       : { x: start, y: 0, width: end - start, height: frame.height };
     const inside = all.filter((moment) => moment.time >= from && moment.time <= to);
     const sources = sourcesOf(inside.length ? inside : all, Math.round(get('sources')));
-    const level = meanOf(loud, from, to);
+    const level = meanOf(steady, from, to);
     const pitch = tones[s - 1] as number;
     const collector = shapes.of(inkOf({ time, pitch, level }));
     for (const source of sources) {

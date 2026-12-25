@@ -16,6 +16,7 @@ export const field: Family = {
       id: 'eddies',
       name: 'Eddies',
       hint: 'Attacks become whirlpools in a stream of time.',
+      moves: 'levels',
       marks: ['mark.opacity'],
     },
     {

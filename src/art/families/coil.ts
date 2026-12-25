@@ -24,6 +24,7 @@ export const coil: Family = {
       id: 'maze',
       name: 'Maze',
       hint: 'The sound walks round the frame to its middle, as wide as it is loud.',
+      moves: 'levels',
       marks: ['mark.opacity'],
       start: {
         params: { marks: 330, turns: 7, least: 6, fill: 88, gap: 0 },
