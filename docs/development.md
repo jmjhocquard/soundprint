@@ -50,4 +50,4 @@ A preset, a layout or a palette is an entry in a list: `src/presets/library.ts`,
 
 ## Releases
 
-`.github/workflows` checks every push and deploys `main` once all checks pass. A release is a version in `package.json`, an entry in the [changelog](../CHANGELOG.md) and a tag.
+`.github/workflows` checks every pull request and every push to `main`, and deploys `main` once all checks pass. A release is a version in `package.json`, an entry in the [changelog](../CHANGELOG.md) and a tag.
