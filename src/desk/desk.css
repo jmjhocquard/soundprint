@@ -1261,7 +1261,7 @@
   width: 100%;
 }
 .preset-own :is(.preset-card-name, .preset-says) {
-  margin-right: 34px;
+  margin-right: 44px;
 }
 .preset-more {
   position: absolute;
@@ -1270,8 +1270,8 @@
 }
 .preset-own .name-field {
   position: absolute;
-  right: 40px;
-  bottom: 14px;
+  right: 44px;
+  bottom: 19px;
   left: 0;
 }
 
@@ -1567,11 +1567,11 @@
     grid-template: "top" auto "rail" auto "main" minmax(0, 1fr) / minmax(0, 1fr);
   }
   .preset-browser .browser-top {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
   }
   .preset-browser .browser-top > .browser-search {
-    grid-row: 1;
-    grid-column: 2;
+    grid-row: 2;
+    grid-column: 1 / -1;
   }
   .preset-browser .browser-count {
     position: absolute;
