@@ -86,6 +86,8 @@ export async function encodePng(source: PngSource): Promise<Blob> {
       const pixels = rows(top, count);
       const out = new Uint8Array(count * (line + 1));
       for (let row = 0; row < count; row++) {
+        // A band of a large sheet takes a second to pack. A press on Stop should not wait for that.
+        if (row % 16 === 0) await breathe();
         for (let from = row * width * 4, to = 0; to < line; from += 4, to += size) {
           here[to] = pixels[from] as number;
           here[to + 1] = pixels[from + 1] as number;

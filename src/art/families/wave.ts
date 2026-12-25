@@ -292,8 +292,10 @@ export const wave: Family = {
         const ink = inkOf({ time, pitch: tone[i] as number, level });
         const left = middle - open / 2;
         const right = middle + open / 2;
-        if (left > 0.004 * across) quad(time, ink, along, thick, [0, 0], [left, left]);
-        if (right < 0.996 * across) quad(time, ink, along, thick, [right, right], [across, across]);
+        // Anything shorter looks like a chip at the edge and not like a bar.
+        const least = 0.035 * across;
+        if (left > least) quad(time, ink, along, thick, [0, 0], [left, left]);
+        if (across - right > least) quad(time, ink, along, thick, [right, right], [across, across]);
       }
       return shapes.layers();
     }

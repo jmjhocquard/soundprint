@@ -158,6 +158,8 @@ export async function keepSheets(
   keeper: Keeper,
   pattern: Doc,
   progress: Progress,
+  /** Told after each one that is safely kept. */
+  onKept?: (count: number) => void,
 ): Promise<string[]> {
   const taken = new Map<string, number>();
   const ids: string[] = [];
@@ -166,6 +168,7 @@ export async function keepSheets(
     taken.set(doc.name, count);
     const name = count > 1 ? `${doc.name} ${count}` : doc.name;
     ids.push(await keeper.add({ ...doc, name }, await pictureOf(scene, session.pictures.get)));
+    onKept?.(ids.length);
   });
   return ids;
 }

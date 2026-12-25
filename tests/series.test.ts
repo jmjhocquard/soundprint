@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ALL_FAMILIES, type FamilyId } from '../src/art/families.ts';
 import { reactsTo } from '../src/art/reacts.ts';
 import { DEMOS } from '../src/audio/demos.ts';
@@ -30,7 +30,9 @@ import { boundsOf } from '../src/output/trace.ts';
 import { evaluate } from '../src/scene/evaluate.ts';
 import type { SceneNode } from '../src/scene/types.ts';
 import { soundsOf } from '../src/studio/files.ts';
-import { boardDoc } from '../src/studio/seriesFiles.ts';
+import type { Keeper } from '../src/studio/keeper.ts';
+import { boardDoc, keepSheets } from '../src/studio/seriesFiles.ts';
+import type { Session } from '../src/studio/session.ts';
 import { openingDoc } from '../src/studio/start.ts';
 import type { Typefaces } from '../src/text/layout.ts';
 import { demoMap } from './support/sounds.ts';
@@ -392,5 +394,42 @@ describe('a contact sheet', () => {
       expect(y + cells.height).toBeLessThan(297 - 14);
     }
     expect('series' in board).toBe(false);
+  });
+});
+
+describe('keeping the sheets as documents', () => {
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it('counts the one that was being written when it was stopped', async () => {
+    // A small picture goes with each, which cannot be drawn here.
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
+    const session = {
+      retry: () => {},
+      completeOf: async () => ({ scene: { width: 10, height: 10 } }),
+      pictures: { get: () => undefined },
+    } as unknown as Session;
+    for (const during of [1, 2, 3]) {
+      const stop = new AbortController();
+      let written = 0;
+      const add = async () => {
+        if (written + 1 === during) stop.abort();
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        written++;
+        return `id${written}`;
+      };
+      const keeper = { add } as unknown as Keeper;
+      let told = 0;
+      const work = keepSheets(
+        session,
+        keeper,
+        album(),
+        { signal: stop.signal, onStep: () => {} },
+        (count) => {
+          told = count;
+        },
+      );
+      await expect(work).rejects.toThrow();
+      expect([written, told]).toEqual([during, during]);
+    }
   });
 });

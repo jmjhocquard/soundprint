@@ -7,7 +7,16 @@ import { PRESETS } from '../v1/presets.ts';
 import { openingSettings } from '../v1/settings.ts';
 import { pictureOf } from './files.ts';
 import { Keeper, type Notes } from './keeper.ts';
-import { hasLink, inAddress, isFollowing, ownLink, readLink, setAddress } from './links.ts';
+import {
+  clearAddress,
+  hasLink,
+  inAddress,
+  isFollowing,
+  ownLink,
+  readLink,
+  sameInLink,
+  setAddress,
+} from './links.ts';
 import { PresetShelf } from './presetShelf.ts';
 import { Session, type Sound } from './session.ts';
 import { keyOf, loadDemo } from './sources.ts';
@@ -174,13 +183,14 @@ export async function openStudio(): Promise<Studio> {
   if (linked && how === 'none') await keeper.start(linked.doc, { force: true });
   else if (how === 'none') await keeper.start(first, { force: true });
   if (linked) setAddress(session.editor.doc);
+  // Changed in another window since, or not kept as it was in the link.
+  if (own && !sameInLink(session.editor.doc, linked.doc)) clearAddress();
   const remember = () => {
     const { state } = keeper.keeping;
     // From here on the document is another than the one in the address.
     const stale = hasLink(window.location.hash) && !isFollowing();
     if (stale && session.editor.doc !== inAddress()) {
-      const { pathname, search } = window.location;
-      window.history.replaceState(null, '', pathname + search);
+      clearAddress();
     }
     if (state === 'kept') write(notes, LAST, keeper.id);
     // Also before it is written: the page may go away first, and the note it leaves has this name.

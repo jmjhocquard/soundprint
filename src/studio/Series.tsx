@@ -223,28 +223,28 @@ function Board(props: BoardProps) {
       download(file, name);
       return `Saved ${name}, ${sizeOf(file.size)}.`;
     });
+  /** Keeps sheets as documents. When that ends early, the error says how many are there. */
+  const keep = async (pattern: Doc, progress: Progress) => {
+    let kept = 0;
+    const count = (now: number) => {
+      kept = now;
+    };
+    return keepSheets(session, keeper, pattern, progress, count).catch((error) => {
+      if (kept === 0) throw error;
+      const before = `${counted(kept)} had been kept before that, among your documents.`;
+      throw new PartlyError(`${progress.signal.aborted ? 'Stopped.' : why(error)} ${before}`);
+    });
+  };
   const keepAll = () =>
     run('Keeping sheet', async (progress) => {
       await keeper.flush();
-      let kept = 0;
-      const onStep: Progress['onStep'] = (done, all) => {
-        kept = done;
-        progress.onStep(done, all);
-      };
-      const { length: count } = await keepSheets(session, keeper, doc, {
-        ...progress,
-        onStep,
-      }).catch((error) => {
-        if (kept === 0) throw error;
-        const before = `${counted(kept)} had been kept before that, among your documents.`;
-        throw new PartlyError(`${progress.signal.aborted ? 'Stopped.' : why(error)} ${before}`);
-      });
+      const { length: count } = await keep(doc, progress);
       return `${count === 1 ? 'One sheet is' : `${count} sheets are`} now among your documents. They no longer follow this series.`;
     });
   const openAlone = (sheet: SeriesSheet) =>
     run('Keeping sheet', async (progress) => {
       const alone: Doc = { ...doc, series: { vary, sheets: [sheet] } };
-      const [id] = await keepSheets(session, keeper, alone, progress);
+      const [id] = await keep(alone, progress);
       if (id) onPick(id);
       return '';
     });

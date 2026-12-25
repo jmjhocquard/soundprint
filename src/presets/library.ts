@@ -77,7 +77,7 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ tracking: -0.045, leading: 0.95, text: 'inter', uses: HALL },
       },
       {
-        ...{ id: 'platform-nine', name: 'Platform nine', art: 'wave/comb', by: 'section' },
+        ...{ id: 'platform-nine', name: 'Platform nine', art: 'wave/comb', by: 'one' },
         ...{ params: { blocks: 28, gap: 8, teeth: 20 }, palette: 'timetable', layout: 'band' },
         ...{ font: 'schibsted-grotesk', cut: { wght: 800 }, tracking: -0.04 },
         ...{ text: 'ibm-plex-sans', uses: POSTER },

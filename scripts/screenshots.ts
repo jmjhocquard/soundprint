@@ -29,7 +29,7 @@ const poster = (
 /** Names nobody has: they are made up for these pictures. */
 const POSTERS: readonly Poster[] = [
   poster('quartet', 'Glasswork', 'Low Lamps', 'The Orin Vale Quartet', 'Live at the Glass House'),
-  poster('cool-side', 'Ballast', 'Cool Side', 'Marguerite Oyelaran', 'Seven pieces for bass'),
+  poster('cool-side', 'Glasswork', 'Cool Side', 'Marguerite Oyelaran', 'Seven pieces for strings'),
   poster('main-stage', 'Ballast', 'Kettle Drum Parade', 'Brass & Bother', 'Saturday, main stage'),
   poster('indigo-obi', 'Glasswork', 'Paper Rain', 'Hana Brandt', 'For two pianos'),
   poster('dawn-chorus', 'Tidewater', 'First Light', 'Teodora Finch', 'Field recordings'),

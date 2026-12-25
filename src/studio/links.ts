@@ -29,6 +29,11 @@ export function putInAddress(doc: Doc, hash: string, id: string): void {
   shown = doc;
   window.history.replaceState({ [OWN]: id }, '', hash);
 }
+/** Takes the link away. The sheet is another by now. */
+export function clearAddress(): void {
+  const { pathname, search } = window.location;
+  window.history.replaceState(null, '', pathname + search);
+}
 /** Whose link is in the address, if this window put it there. That lasts when the page is loaded again. */
 export function ownLink(): string | null {
   const { state } = window.history;
@@ -71,6 +76,18 @@ export async function readLink(hash: string): Promise<Linked> {
 
 /** What a link to a document leaves out, or that it cannot be made at all. */
 export type Link = { hash: string; without: ('pictures' | 'sound')[] } | { hash: null };
+
+/** Fields can come in another order from storage than from a link. */
+const inOneOrder = (doc: Doc): string => {
+  const { series: _, ...one } = doc;
+  return JSON.stringify(one, (_key, value: unknown) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : value,
+  );
+};
+/** Whether a link to one of them would show the other. */
+export const sameInLink = (a: Doc, b: Doc): boolean => inOneOrder(a) === inOneOrder(b);
 
 /** A document as the end of an address. What it shows of other files stays behind. */
 export async function linkTo(doc: Doc): Promise<Link> {

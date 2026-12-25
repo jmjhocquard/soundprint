@@ -5,7 +5,7 @@ import type { Doc } from '../src/doc/types.ts';
 import { newImage } from '../src/editor/make.ts';
 import { PRESETS } from '../src/editor/presets.ts';
 import { insert } from '../src/editor/tree.ts';
-import { linkTo, readLink } from '../src/studio/links.ts';
+import { linkTo, readLink, sameInLink } from '../src/studio/links.ts';
 import { openingDoc } from '../src/studio/start.ts';
 import { PRESETS as FIRST } from '../src/v1/presets.ts';
 import { openingSettings } from '../src/v1/settings.ts';
@@ -87,5 +87,14 @@ describe('a link that is no good', () => {
     expect(await readLink(pack(JSON.stringify({ ...openingDoc(), version: version + 1 })))).toBe(
       'newer',
     );
+  });
+
+  it('is the same as its sheet in whatever order the fields come', async () => {
+    const doc = openingDoc();
+    const turned = Object.fromEntries(Object.entries(doc).reverse()) as unknown as Doc;
+    expect(Object.keys(turned)).not.toEqual(Object.keys(doc));
+    expect(sameInLink(await docOf((await linkTo(doc)).hash), turned)).toBe(true);
+    expect(sameInLink(doc, { ...doc, name: 'Another' })).toBe(false);
+    expect(sameInLink(doc, { ...doc, objects: [...doc.objects].reverse() })).toBe(false);
   });
 });
