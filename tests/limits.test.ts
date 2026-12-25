@@ -21,7 +21,10 @@ const empty = (): Doc => ({ ...openingDoc(), layout: null, objects: [] });
 const editorOf = (doc: Doc) =>
   new Editor(doc, { faces: { cuts: () => [] }, sound: () => null, art: () => undefined });
 const shapes = (count: number, name = 's'): DocObject[] => {
-  const one = newShape(empty(), 'rect', { x: 1, y: 1, width: 5, height: 5 });
+  const one = newShape(empty(), 'rect', {
+    ...{ x: 1, y: 1, width: 5, height: 5 },
+    ...{ turn: 0, flipX: false, flipY: false },
+  });
   return Array.from({ length: count }, (_, i) => ({ ...one, id: `${name}${i}` }));
 };
 const nested = (depth: number): DocObject =>

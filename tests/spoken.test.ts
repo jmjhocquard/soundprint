@@ -64,11 +64,12 @@ describe('what is read out', () => {
     expect(say({ selection: false })).toBe('');
   });
 
+  // Of its edges, while `place` has the middle.
   it('is what was done, and where something is after it was moved', () => {
     editor.select(['a']);
     say();
     move();
-    expect(say()).toBe('Move. Left 25 mm, top 30 mm.');
+    expect(say()).toBe('Move. Left 15 mm, top 20 mm.');
     move();
     expect(say({ steps: false })).toBe('');
   });

@@ -163,7 +163,10 @@ describe('keeping the open document', () => {
     const { keeper, editor, store } = await visit();
     const path = `M0 0${'L10 10'.repeat(30_000)}`;
     const shape = (i: number) => ({
-      ...newShape(editor.doc, 'path', { x: 0, y: 0, width: 10, height: 10 }),
+      ...newShape(editor.doc, 'path', {
+        ...{ x: 0, y: 0, width: 10, height: 10 },
+        ...{ turn: 0, flipX: false, flipY: false },
+      }),
       ...{ id: `s${i}`, path },
     });
     editor.edit('Paste', (now) => ({

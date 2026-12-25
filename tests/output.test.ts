@@ -112,7 +112,7 @@ describe('an SVG', () => {
     // Neither these nor half of a letter may stand in XML.
     // biome-ignore lint/suspicious/noControlCharactersInRegex: they are what is looked for
     expect(svg).not.toMatch(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/);
-    expect(svg.isWellFormed()).toBe(true);
+    expect(svg).not.toMatch(/\p{Surrogate}/u);
   });
 });
 
