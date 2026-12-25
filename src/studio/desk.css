@@ -2878,3 +2878,11 @@ input[aria-invalid="true"] {
     bottom: 0;
   }
 }
+
+/* Without their patch of colour, lists would look like plain words. */
+@media (forced-colors: active) {
+  .pick-field,
+  .sound-choice {
+    border: 1px solid ButtonBorder;
+  }
+}
