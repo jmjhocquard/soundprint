@@ -9,7 +9,7 @@ import { defineConfig } from 'vitest/config';
  */
 const POLICY = [
   "default-src 'none'",
-  // HarfBuzz and WOFF2 are compiled from WebAssembly in the page.
+  // HarfBuzz is compiled from WebAssembly in the page. WOFF2 is unpacked in a worker (fonts/woff2.ts).
   "script-src 'self' 'wasm-unsafe-eval'",
   // The film encoder can start its worker from memory.
   "worker-src 'self' blob:",
@@ -62,6 +62,7 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',
+    setupFiles: ['tests/support/woff2.ts'],
     // Several tests measure a minute of audio, and shared machines are slow.
     testTimeout: 30_000,
   },

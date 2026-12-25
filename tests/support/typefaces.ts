@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { CATALOGUE } from '../../src/fonts/catalogue.ts';
 import { unpackFont } from '../../src/fonts/container.ts';
+import './woff2.ts';
 import { FontLibrary } from '../../src/fonts/library.ts';
 import { type Cut, OpenFont } from '../../src/text/engine.ts';
 import type { Typefaces } from '../../src/text/layout.ts';
