@@ -111,7 +111,7 @@ test('refuses files that are not a sheet, and says so', async ({ studio }) => {
   ] as const) {
     await openDocument(studio, 'wrong.json', Buffer.from(bytes));
     await expect(studio.getByRole('alert')).toContainText(says);
-    await studio.getByRole('button', { name: 'Close' }).click();
+    await studio.getByRole('button', { name: 'Close', exact: true }).click();
   }
   expect((await objects(studio)).title).toBeDefined();
 });

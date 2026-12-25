@@ -139,9 +139,10 @@ export function App({ session, keeper, shelf, came }: Studio) {
   const showPanel = (panel: 'layers' | 'settings', on: boolean) => {
     if (compact) setSights((now) => ({ ...now, dock: on ? panel : 'none' }));
     else setSights((now) => ({ ...now, [panel]: on }));
-    // The button that was pressed goes away with this. The keyboard needs another place.
+    // The button or the edge that was pressed goes away with this. The keyboard needs another place.
+    const { activeElement: held } = document;
     requestAnimationFrame(() => {
-      if (document.activeElement !== document.body) return;
+      if (held?.isConnected && document.activeElement !== document.body) return;
       const next = on ? `.desk [data-close="${panel}"]` : '.desk-stage';
       document.querySelector<HTMLElement>(next)?.focus();
     });

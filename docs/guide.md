@@ -71,7 +71,7 @@ Choose from posters, record sleeves, paper sizes and screens, or type any size i
 
 ## Motion
 
-Under **Motion**, a drawing can build up, pass by or pulse with the sound. It moves while the sound plays, and only then. **Keep this moment** makes a still sheet out of any moment. **Save in motion** makes an MP4 or WebM film with its sound, or numbered PNG pictures.
+Under **Motion**, a drawing can build up, pass by or pulse with the sound. It moves while the sound plays, and only then. **Keep this moment** makes a still sheet out of any moment. **Save in motion** makes an MP4 or WebM film with its sound, or numbered PNG pictures. Films store colour less exactly than pictures do, and browsers differ a little in it. Where a colour has to match, take the numbered pictures.
 
 If your system asks for less motion, playing a sound moves only the playhead. A pulse is evened out so that the sheet never flashes more than three times a second.
 

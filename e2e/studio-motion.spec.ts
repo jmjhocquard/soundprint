@@ -168,7 +168,9 @@ test('saves a film with the sound in it', async ({ studio }) => {
         execFileSync(
           'ffmpeg',
           [
-            ...['-v', 'error', ...before, '-i', path, '-vf', 'scale=36:45:flags=area'],
+            // Films keep colour at half the size. Shrinking that would mix neighbours a print keeps apart.
+            ...['-v', 'error', ...before, '-i', path],
+            ...['-vf', 'format=gbrp,scale=36:45:flags=area'],
             ...['-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'],
           ],
           { maxBuffer: 1 << 24 },
