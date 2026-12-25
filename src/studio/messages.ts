@@ -1,5 +1,5 @@
 import { type ImportFailure, LIMITS } from '../audio/import.ts';
-import { TITLE_MAX } from '../sheet/options.ts';
+import { TITLE_MAX } from '../v1/options.ts';
 
 const megabytes = (bytes: number) => Math.round(bytes / (1024 * 1024));
 
@@ -34,12 +34,9 @@ export function titleFromFile(name: string): string {
   return title.trim();
 }
 
-export function exportFileName(
-  title: string,
-  layout: string,
-  extension: 'svg' | 'png' | 'pdf',
-): string {
-  const slug = title
+/** Turns a title into something every file system takes. */
+export const slugOf = (title: string): string =>
+  title
     .normalize('NFD')
     // Only Latin letters lose their accents. In other scripts the marks change the word.
     .replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
@@ -47,5 +44,3 @@ export function exportFileName(
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\p{M}]+/gu, '-')
     .replace(/^-+|-+$/g, '');
-  return `${slug || 'soundprint'}-${layout}.${extension}`;
-}

@@ -3,479 +3,1058 @@ import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
 import { ArrowUUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpRight';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
-import { CornersInIcon } from '@phosphor-icons/react/dist/csr/CornersIn';
-import { CornersOutIcon } from '@phosphor-icons/react/dist/csr/CornersOut';
-import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen';
-import { LinkSimpleIcon } from '@phosphor-icons/react/dist/csr/LinkSimple';
+import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal';
+import { StackIcon } from '@phosphor-icons/react/dist/csr/Stack';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { DEMOS } from '../audio/demos.ts';
-import { formatChannels, formatDuration, shorten } from '../sheet/figures.ts';
-import { loadTypesetter } from '../sheet/fonts.ts';
-import { coloursOf, type Settings, sheetSize } from '../sheet/options.ts';
-import type { Typesetter } from '../sheet/typesetter.ts';
-import { Button } from './controls.tsx';
-import { Drawing } from './drawing.ts';
-import { ExportMenu } from './ExportMenu.tsx';
-import { type Change, Inspector } from './Inspector.tsx';
-import { Mark, Wordmark } from './icons.tsx';
-import { Library } from './Library.tsx';
-import { titleFromFile } from './messages.ts';
-import { Stage } from './Stage.tsx';
 import {
-  applyPreset,
-  applyVariation,
-  decodeSettings,
-  encodeSettings,
-  openingSettings,
-} from './settings.ts';
-import { type Source, useLoader } from './sources.ts';
-import { Transport } from './Transport.tsx';
-import { useArtwork } from './useArtwork.ts';
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import type { DemoId } from '../audio/demos.ts';
+import { writeLength } from '../doc/formats.ts';
+import { LIMITS } from '../doc/read.ts';
+import type { ImageObject } from '../doc/types.ts';
+import * as act from '../editor/actions.ts';
+import { boundsOfAll } from '../editor/geometry.ts';
+import { newArt, newImage, newShape, newText, newTexture, placeFor } from '../editor/make.ts';
+import { emptied } from '../editor/page.ts';
+import { selectable } from '../editor/pick.ts';
+import { setSound } from '../editor/sound.ts';
+import { find, insert, isHeld, update } from '../editor/tree.ts';
+import { Ask } from './Ask.tsx';
+import { COMMANDS, written } from './commands.ts';
+import { Button } from './controls.tsx';
+import { Dock } from './Dock.tsx';
+import { Documents, TROUBLES } from './Documents.tsx';
+import { download } from './download.ts';
+import { Export } from './Export.tsx';
+import { Film } from './Film.tsx';
+import {
+  DOC_ENDING,
+  docFile,
+  isAudio,
+  isDocFile,
+  openFailure,
+  readDocFile,
+  soundsOf,
+  stemOf,
+  TooLargeError,
+  type Unpacked,
+} from './files.ts';
+import { Help } from './Help.tsx';
+import { areaOf, type Drawable, type Point, type Tool } from './hand.ts';
+import { InfoLine } from './InfoLine.tsx';
+import { Inspector } from './Inspector.tsx';
+import { Wordmark } from './icons.tsx';
+import type { Keeper } from './keeper.ts';
+import type { Sight } from './keys.ts';
+import { followLink, linkTo, putInAddress, readLink } from './links.ts';
+import { ObjectMenu } from './ObjectMenu.tsx';
+import { PresetBrowser } from './PresetBrowser.tsx';
+import { Layers } from './panels/Layers.tsx';
+import { PictureError } from './pictures.ts';
+import { Series } from './Series.tsx';
+import { SoundBar } from './SoundBar.tsx';
+import { Splitter } from './Splitter.tsx';
+import { Stage, type StageHandle } from './Stage.tsx';
+import { type Docked, type Rooms, roomsFor, SIZES, type Sizes } from './shell.ts';
+import { useLoader } from './sources.ts';
+import { openingDoc, type Studio } from './start.ts';
+import { draws, Toolbar } from './Toolbar.tsx';
+import { useClipboard } from './useClipboard.ts';
 import { useFileDrop } from './useFileDrop.ts';
-import { useHistory } from './useHistory.ts';
+import { canFill, fillScreen, leaveScreen, useScreenLeft } from './useFullScreen.ts';
+import { useKeptFocus } from './useKeptFocus.ts';
+import { useKeys } from './useKeys.ts';
 import { useMedia } from './useMedia.ts';
+import { useMotion } from './useMotion.ts';
+import { useParts } from './useParts.ts';
 import { usePlayer } from './usePlayer.ts';
+import { useSaid } from './useSaid.ts';
+import { useShape, useWindow } from './useShape.ts';
+import { useSights } from './useSights.ts';
+import { useSpoken } from './useSpoken.ts';
 
-/** Buttons and unchosen options act on the space bar. A slider, an open tab or a chosen option does not. */
-function usesSpace(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement) || target === document.body) return false;
-  if (target.matches('input[type="range"], [role="tab"][aria-selected="true"], [role="tabpanel"]'))
-    return false;
-  return !target.matches('[role="radio"][aria-checked="true"]') || !target.closest('.studio');
-}
+/** What a drag can line up with. */
+const SNAPS = [
+  ['sheet', 'Sheet and margins'],
+  ['guides', 'Guides'],
+  ['grid', 'Grid'],
+  ['objects', 'Other objects'],
+] as const;
 
-const OPENING_PRESET = 'headland';
-const LINK_KEY = '#s=';
+const TROUBLE_AT_START = {
+  'in-part':
+    'Not all of this document could be read, so what is missing was left out. The original is unchanged under Documents, and what you do here is kept beside it.',
+  'left-closed':
+    'Your last document was left closed, because this page stopped twice while opening it. It is still under Documents.',
+  'broken-link': 'That link is damaged and could not be opened.',
+  'newer-link': 'That link was made with a newer Soundprint. Reload the page to get it.',
+};
 
-type Words = Pick<Settings, 'title' | 'artist' | 'note'>;
-
-function wordsFor(source: Pick<Source, 'kind' | 'demo' | 'name'>): Words {
-  const demo = DEMOS.find(({ id }) => id === source.demo);
-  if (demo) return { title: demo.title, artist: 'Soundprint demo', note: demo.note };
-  return { title: titleFromFile(source.name), artist: '', note: '' };
-}
-
-const FIRST = DEMOS[0] as (typeof DEMOS)[number];
-const FIRST_WORDS = wordsFor({ kind: 'demo', demo: FIRST.id, name: FIRST.title });
-
-/** `broken` means there is a link, but it does not hold settings. */
-function readLink(): { linked: Settings | null; broken: boolean } {
-  const { hash } = window.location;
-  if (!hash.startsWith(LINK_KEY)) return { linked: null, broken: false };
-  const linked = decodeSettings(hash.slice(LINK_KEY.length));
-  return { linked, broken: !linked };
-}
-
-export function App() {
-  const [opened] = useState(readLink);
-  const history = useHistory<Settings>(
-    opened.linked ?? openingSettings(FIRST_WORDS, OPENING_PRESET),
-  );
-  const settings = history.value;
-  const [holds, setHolds] = useState({ colour: false, type: false });
-  const [type, setType] = useState<Typesetter | null>(null);
-  const [drawing, setDrawing] = useState<Drawing | null>(null);
-  const [source, setSource] = useState<Source | null>(null);
-  const [follow, setFollow] = useState(true);
-  const [alone, setAlone] = useState(false);
-  const [notice, setNotice] = useState<string | null>(
-    opened.broken ? 'That link is damaged, so this is the opening sheet instead.' : null,
-  );
-  const [broken, setBroken] = useState(false);
+export function App({ session, keeper, shelf, came }: Studio) {
+  const { editor } = session;
+  const view = useSyncExternalStore(editor.subscribe, () => editor.view);
+  const stage = useRef<StageHandle>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const opener = useRef<HTMLButtonElement>(null);
-  const stacked = useMedia('(max-width: 759px) and (min-height: 501px)');
-  const beside = useMedia('(max-height: 500px)');
-  const calm = useMedia('(prefers-reduced-motion: reduce)');
-
-  useEffect(() => {
-    loadTypesetter().then(setType, () => setBroken(true));
-  }, []);
-
-  useEffect(() => {
-    const worker = new Drawing();
-    setDrawing(worker);
-    return () => worker.close();
-  }, []);
-
-  const { activity, openFile, openDemo, cancel, dismiss } = useLoader((next) => {
-    const before = source ? wordsFor(source) : FIRST_WORDS;
-    const words = wordsFor(next);
-    history.restart((now) => {
-      // Words the person typed stay. Words that came with the last sound go with it.
-      const keep = <K extends keyof Words>(key: K) =>
-        now[key] === before[key] ? words[key] : now[key];
-      return {
-        ...now,
-        title: keep('title'),
-        artist: keep('artist'),
-        note: keep('note'),
-        range: source ? { from: 0, to: 1 } : now.range,
-      };
+  const gallery = useRef<HTMLInputElement>(null);
+  const tape = useRef<HTMLInputElement>(null);
+  /** The picture that the next chosen file takes the place of. */
+  const replacing = useRef<string | null>(null);
+  const [writing, setWriting] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
+  const [listing, setListing] = useState(false);
+  const [lining, setLining] = useState(false);
+  const [filming, setFilming] = useState(false);
+  const [helping, setHelping] = useState(false);
+  /** What waits until a person has decided about a document that could not be kept. */
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const keeping = useSyncExternalStore(keeper.subscribe, () => keeper.keeping);
+  const [tool, setTool] = useState<Tool>('select');
+  /** Whether each press adds to the selection. */
+  const [several, setSeveral] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const desk = useRef<HTMLElement>(null);
+  useKeptFocus(desk);
+  useParts();
+  const { said, note, alert, hush } = useSaid();
+  const { sights, setSights, snapTo } = useSights();
+  const [preview, setPreview] = useState(false);
+  const back = useRef<HTMLButtonElement>(null);
+  const shape = useShape();
+  const compact = shape !== 'wide';
+  const rooms = roomsFor(shape, useWindow(), sights.sizes, sights);
+  // On a phone the sheet comes first. A tablet has room for the settings too.
+  const start = shape === 'beside' ? 'settings' : 'none';
+  const docked = sights.dock ?? start;
+  /** Which panels are on the screen. */
+  const open: Record<Docked, boolean> = compact
+    ? { settings: docked === 'settings', layers: docked === 'layers', sound: docked === 'sound' }
+    : { settings: sights.settings, layers: sights.layers, sound: true };
+  const showPanel = (panel: 'layers' | 'settings', on: boolean) => {
+    if (compact) setSights((now) => ({ ...now, dock: on ? panel : 'none' }));
+    else setSights((now) => ({ ...now, [panel]: on }));
+    // The button or the edge that was pressed goes away with this. The keyboard needs another place.
+    const { activeElement: held } = document;
+    requestAnimationFrame(() => {
+      if (held?.isConnected && document.activeElement !== document.body) return;
+      const next = on ? `.desk [data-close="${panel}"]` : '.desk-stage';
+      document.querySelector<HTMLElement>(next)?.focus();
     });
-    setSource(next);
-  });
-
-  const openFirst = useEffectEvent(() => openDemo(FIRST.id));
-  useEffect(() => {
-    openFirst();
-  }, []);
-
-  useEffect(() => {
-    if (!drawing || !source) return;
-    drawing.addSound(source.id, source.map);
-    return () => drawing.forget(source.id);
-  }, [drawing, source]);
-
-  useEffect(() => {
-    if (!source) return;
-    return () => URL.revokeObjectURL(source.url);
-  }, [source]);
-
-  const { sheet, current, failed } = useArtwork(drawing, source, settings, type);
-  const seconds = source?.map.duration ?? 0;
-  const player = usePlayer(source?.url ?? null, seconds, settings.range);
-  const over = useFileDrop(openFile);
-
-  const change: Change = (patch, key) => history.change((now) => ({ ...now, ...patch }), key);
-  const reference = applyVariation(settings, settings.seed);
-  const edited =
-    settings.form !== reference.form ||
-    Object.entries(reference.params).some(([id, value]) => settings.params[id] !== value);
-
-  const onKey = useEffectEvent((event: KeyboardEvent) => {
-    const { target } = event;
-    const typing =
-      target instanceof HTMLInputElement && (target.type === 'text' || target.type === 'number');
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !typing) {
-      const key = event.key.toLowerCase();
-      if (key === 'z') event.shiftKey ? history.redo() : history.undo();
-      else if (key === 'y') history.redo();
-      else return;
-      event.preventDefault();
-      return;
+  };
+  const endPreview = () => {
+    leaveScreen();
+    setPreview(false);
+  };
+  const toggle = async (what: Sight) => {
+    if (what === 'layers' || what === 'settings') return showPanel(what, !open[what]);
+    if (what !== 'preview' && what !== 'full') {
+      return setSights((now) => ({ ...now, [what]: !now[what] }));
     }
-    if (event.key === 'Escape' && alone) setAlone(false);
-    if (event.key === ' ' && source && !usesSpace(target)) {
-      event.preventDefault();
-      if (!event.repeat) player.toggle();
-    }
-  });
+    if (preview && (what === 'preview' || document.fullscreenElement)) return endPreview();
+    // Something selected could be changed without being seen.
+    setTool('select');
+    setWriting(null);
+    editor.select([], null);
+    setPreview(true);
+    if (what === 'full' && !(await fillScreen())) note('This browser does not give up its frame.');
+  };
+  useScreenLeft(() => setPreview(false));
+  const resize = (some: Partial<Sizes>) =>
+    setSights((now) => ({ ...now, sizes: { ...now.sizes, ...some } }));
   useEffect(() => {
-    const listener = (event: KeyboardEvent) => onKey(event);
-    window.addEventListener('keydown', listener);
-    return () => window.removeEventListener('keydown', listener);
-  }, []);
+    if (!preview) return;
+    back.current?.focus();
+    return () => document.querySelector<HTMLElement>('.desk-stage')?.focus();
+  }, [preview]);
 
+  const { unit } = view.doc.page;
+  const length = useCallback((mm: number) => writeLength(mm, unit), [unit]);
+  const [words, say] = useSpoken(editor, length);
+  const stopped = () => note('Stopped. Nothing was saved.');
+
+  const why = keeping.state === 'failed' ? keeping.why : null;
+  useEffect(() => {
+    if (why) alert(`This document is not kept. ${TROUBLES[why]}`);
+  }, [why, alert]);
+  useEffect(() => {
+    if (came === 'rescued') note('Your last changes are back.');
+    else if (came) alert(TROUBLE_AT_START[came]);
+  }, [came, note, alert]);
+  useEffect(
+    () =>
+      keeper.onSplit(() =>
+        alert(
+          'Another window changed this document too. What you have here goes on as a document of its own, with the same name.',
+        ),
+      ),
+    [keeper, alert],
+  );
+
+  useEffect(
+    () =>
+      editor.onRefusal(() =>
+        alert(
+          `A sheet holds up to ${LIMITS.objects.toLocaleString('en')} objects, in groups up to ${LIMITS.depth} deep. That would be more, so nothing was changed.`,
+        ),
+      ),
+    [editor, alert],
+  );
+
+  /** Hands the document over as a file. False when none could be made. */
+  const save = async (): Promise<boolean> => {
+    const { doc } = editor;
+    const name = `${stemOf(doc)}${DOC_ENDING}`;
+    // Those of a series are only fetched when something shows them.
+    await session.bring(soundsOf(doc));
+    const file = await docFile(
+      doc,
+      (asset) => session.pictures.file(asset),
+      (id) => session.sound(id),
+    ).catch((error: unknown) => {
+      alert(error instanceof TooLargeError ? error.message : 'The file could not be made.');
+      return null;
+    });
+    if (!file) return false;
+    download(file, name);
+    note(`Saved ${name}.`);
+    return true;
+  };
+  /** After another document has taken the place of the open one. */
+  const arrived = () => {
+    setWriting(null);
+    setListing(false);
+    setLining(false);
+    stage.current?.fit();
+  };
+  /** Runs something that replaces the open document. If that is not kept, a person decides first. */
+  const replace = async (work: (force: boolean) => Promise<boolean>) => {
+    // A sound still being read was meant for the document that was open.
+    loader.cancel();
+    if (await work(false)) return;
+    setLeaving(() => () => void work(true));
+  };
+  const openKept = (id: string) =>
+    replace(async (force) => {
+      const opened = await keeper.open(id, force);
+      if (opened.ok) {
+        arrived();
+        if (opened.notes > 0) alert(TROUBLE_AT_START['in-part']);
+        return true;
+      }
+      if (opened.why === 'unsaved') return false;
+      alert(
+        opened.why === 'unreadable'
+          ? openFailure(opened.reason)
+          : 'That document could not be opened. It may have been removed in another window.',
+      );
+      return true;
+    });
   // A link opened in this same tab changes only the address, so the page does not load again.
-  const onLink = useEffectEvent(() => {
-    const { linked, broken: damaged } = readLink();
-    if (linked) history.change(() => linked);
-    else if (damaged) setNotice('That link is damaged, so nothing has changed.');
+  const follow = useEffectEvent(async () => {
+    const { hash } = window.location;
+    const link = await readLink(hash);
+    if (link === null) return;
+    if (typeof link === 'string') return alert(TROUBLE_AT_START[`${link}-link`]);
+    await replace(async (force) => {
+      if (!force && !(await keeper.flush())) return false;
+      followLink(hash);
+      return true;
+    });
   });
   useEffect(() => {
-    const listener = () => onLink();
+    const listener = () => void follow();
     window.addEventListener('hashchange', listener);
     return () => window.removeEventListener('hashchange', listener);
   }, []);
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), 6000);
-    return () => clearTimeout(timer);
-  }, [notice]);
-
   const copyLink = async () => {
-    window.history.replaceState(null, '', `${LINK_KEY}${encodeSettings(settings)}`);
+    const { doc: linked } = editor;
+    const { hash, ...link } = await linkTo(linked);
+    if (hash === null) {
+      return alert('This sheet is too large for a link. Save it as a file instead.');
+    }
+    const { origin, pathname } = window.location;
+    const left = 'without' in link ? link.without : [];
+    const more = left.length ? `, but not your ${left.join(' or your ')}` : '';
     try {
-      await navigator.clipboard.writeText(window.location.href);
-      setNotice('Link copied. It holds the settings and the words, not the sound.');
+      await navigator.clipboard.writeText(origin + pathname + hash);
+      note(`Link copied. The whole sheet is in it${more}.`);
     } catch {
-      setNotice('The link is in the address bar. It holds the settings, not the sound.');
+      putInAddress(linked, hash, keeper.id);
+      note(`The link is in the address bar. The whole sheet is in it${more}.`);
     }
   };
+  const startNew = () =>
+    replace(async (force) => {
+      if (!(await keeper.start(openingDoc(), { force }))) return false;
+      arrived();
+      return true;
+    });
 
-  const startOver = () =>
-    history.change(() => openingSettings(source ? wordsFor(source) : FIRST_WORDS, OPENING_PRESET));
+  const openFile = async (file: File) => {
+    const unpacked = await readDocFile(file).catch(() => null);
+    if (!unpacked) return alert('That file could not be read.');
+    const { read } = unpacked;
+    if (!read.ok) return alert(openFailure(read.reason));
+    await replace((force) => unpack(file.name, read, unpacked, force));
+  };
+  const unpack = async (
+    name: string,
+    read: Extract<Unpacked['read'], { ok: true }>,
+    { pictures, sounds }: Unpacked,
+    force: boolean,
+  ): Promise<boolean> => {
+    if (!force && !(await keeper.flush())) return false;
+    await session.pictures.restore(pictures);
+    for (const [id, sound] of sounds) session.addSound(id, sound);
+    if (!(await keeper.start(read.doc, { keep: true, force }))) return false;
+    arrived();
+    const { length: count } = read.notes;
+    if (count === 0) note(`Opened ${name}.`);
+    else {
+      const what = count === 1 ? 'One setting was' : `${count} settings were`;
+      alert(`Opened ${name}. ${what} not valid and had to be replaced.`);
+    }
+    return true;
+  };
 
-  const { width, height } = sheetSize(settings.format, settings.landscape);
-  const reading = activity.state === 'reading' ? activity : null;
-  const compact = stacked || beside;
-  const library = (
-    <Library
-      source={source}
-      settings={settings}
-      holds={holds}
-      drawing={drawing}
-      type={type}
-      edited={edited}
-      onPreset={(id) => history.change((now) => applyPreset(now, id, holds), 'preset')}
-      onVariation={(seed) => history.change((now) => applyVariation(now, seed), 'variation')}
-    />
+  /** Puts a picture on the sheet, or in the place of one that is there. */
+  const show = async (file: File) => {
+    const instead = replacing.current;
+    replacing.current = null;
+    try {
+      const { asset, natural } = await session.pictures.add(file);
+      if (instead !== null && find(editor.doc, instead)?.kind === 'image') {
+        editor.edit('Replace picture', (now) =>
+          update(now, [instead], (object) => ({ ...(object as ImageObject), asset, natural })),
+        );
+        return;
+      }
+      const { doc } = editor;
+      const object = newImage(doc, asset, natural);
+      editor.put('Add picture', { doc: insert(doc, [object]), ids: [object.id] });
+    } catch (error) {
+      alert(error instanceof PictureError ? error.message : 'That picture could not be read.');
+    }
+  };
+  const choosePicture = (instead: string | null) => {
+    replacing.current = instead;
+    gallery.current?.click();
+  };
+  const addTexture = () => {
+    const { doc } = editor;
+    const object = newTexture(doc);
+    editor.put('Add texture', { doc: insert(doc, [object]), ids: [object.id] });
+  };
+
+  const enter = (id: string, leaf?: string) => {
+    const { doc } = editor;
+    const object = find(doc, id);
+    if (!object || isHeld(doc, id)) return;
+    if (object.kind === 'group') {
+      const first = object.children.find((child) => !isHeld(doc, child.id))?.id;
+      const inner = leaf === undefined || leaf === id ? first : selectable(doc, leaf, id);
+      editor.select(inner === undefined ? [] : [inner], id);
+      return;
+    }
+    editor.select([id]);
+    if (object.kind === 'text') setWriting(id);
+  };
+  const doneWriting = () => {
+    setWriting(null);
+    document.querySelector<HTMLElement>('.desk-stage')?.focus({ preventScroll: true });
+  };
+
+  const draw = (kind: Drawable, from: Point, to: Point) => {
+    const { doc } = editor;
+    setTool('select');
+    if (kind === 'text') {
+      const { left, right, top } = areaOf(from, to);
+      // A click starts a line of its own length, a drag gives the width to fill.
+      const wide = right - left > 5;
+      const object = newText(doc, left, wide ? top : from.y, {
+        text: '',
+        ...(wide && { width: right - left }),
+      });
+      editor.put('Add text', { doc: insert(doc, [object]), ids: [object.id] });
+      setWriting(object.id);
+      return;
+    }
+    const place = placeFor(doc, kind, from, to);
+    const object =
+      kind === 'art' ? newArt(doc, 'strata', 'moments', place) : newShape(doc, kind, place);
+    editor.put(kind === 'art' ? 'Add artwork' : 'Draw', {
+      doc: insert(doc, [object]),
+      ids: [object.id],
+    });
+  };
+  /** Without a pointer: one of its usual size, in the middle of what is seen. */
+  const add = (kind: Drawable) => {
+    const at = stage.current?.middle();
+    if (!at) return;
+    draw(kind, at, at);
+    // The words of a text take the keyboard themselves.
+    if (kind !== 'text') document.querySelector<HTMLElement>('.desk-stage')?.focus();
+  };
+  const zoomToSelection = () => {
+    const ids = editor.view.selection;
+    const box = boundsOfAll(act.seen(editor.doc, editor.shown, ids));
+    if (box) stage.current?.look(box);
+  };
+
+  const loader = useLoader((source) => {
+    const id = source.demo ?? source.key ?? source.id;
+    const open = editor.doc.sound;
+    // One that is here already is not kept twice.
+    const here = !!session.sound(id)?.url;
+    if (here) URL.revokeObjectURL(source.url);
+    else session.addSound(id, source);
+    editor.edit('Change sound', (now) => setSound(now, { id, name: source.name }));
+    // The same recording changes nothing, whatever its file is called now.
+    say(here && open?.id === id ? `${open.name} is open already.` : `${source.name} is open.`);
+    if (source.map.peak === 0) alert('This file is silent, so there is nothing to draw.');
+  });
+  const openDemo = (id: DemoId) => {
+    const known = session.sound(id);
+    if (!known) return loader.openDemo(id);
+    loader.cancel();
+    editor.edit('Change sound', (now) => setSound(now, { id, name: known.name }));
+    say(`${known.name} is open.`);
+  };
+  const { activity } = loader;
+  const sound = session.sound(view.doc.sound?.id);
+  const player = usePlayer(sound?.url ?? null, sound?.map.duration ?? 0, view.doc.range);
+  const [gliding, setGliding] = useState(false);
+  const calm = useMedia('(prefers-reduced-motion: reduce)');
+  useMotion(player.playing && sights.moves && !calm, session, player, stage);
+
+  const over = useFileDrop((file) => {
+    if (isDocFile(file)) openFile(file);
+    else if (file.type.startsWith('image/')) show(file);
+    else if (isAudio(file)) loader.openFile(file);
+    else alert('That file is not a sound, a picture or a Soundprint document.');
+  });
+  useKeys({
+    editor,
+    busy: () => stage.current?.busy() ?? false,
+    cancel: () => stage.current?.cancel(),
+    enter,
+    leave: () => {
+      if (tool === 'select') return false;
+      setTool('select');
+      return true;
+    },
+    tool: setTool,
+    place: () => {
+      if (!draws(tool)) return false;
+      add(tool);
+      return true;
+    },
+    pan: (x, y) => {
+      // Elsewhere the arrows scroll the page, which a small window needs.
+      if (!document.activeElement?.closest('.desk-stage')) return false;
+      stage.current?.pan(x, y);
+      return true;
+    },
+    singles: () => sights.singles,
+    toggle,
+    previewing: () => preview,
+    play: () => {
+      if (!sound || sound.url) return player.toggle();
+      note(`Open ${sound.name} again to hear it. Only what was measured in it is kept.`);
+    },
+    glide: setGliding,
+    moves: () => stage.current?.moves() ?? 0,
+    fit: () => stage.current?.fit(),
+    zoomBy: (way) => stage.current?.zoomBy(way),
+    zoomTo: (share) => stage.current?.zoomTo(share),
+    look: zoomToSelection,
+    save,
+    open: () => picker.current?.click(),
+    export: () => setExporting(true),
+    help: () => setHelping(true),
+  });
+  useClipboard(
+    editor,
+    (text) => {
+      const { doc } = editor;
+      const { width, height, margin } = doc.page;
+      const object = newText(doc, margin, height / 2, {
+        text: text.trim().slice(0, LIMITS.text),
+        width: width - margin * 2,
+      });
+      editor.put('Paste', { doc: insert(doc, [object]), ids: [object.id] });
+    },
+    show,
   );
 
+  const { undo, redo } = COMMANDS;
+  const { steps } = view;
+  const { busy: waiting, trouble } = session;
   return (
-    <div className="studio" data-alone={alone}>
+    <main
+      ref={desk}
+      className="desk"
+      aria-busy={waiting}
+      data-shape={shape}
+      data-preview={preview || undefined}
+      style={sizesOf(rooms, open)}
+    >
       <header className="header">
-        <h1>{compact ? <Mark size={24} label="Soundprint" /> : <Wordmark />}</h1>
+        <h1>
+          <Wordmark />
+        </h1>
         <Menu.Root>
-          <Menu.Trigger className="sound" data-hint="Change the sound.">
-            <span className="sound-name">
-              {source ? shorten(source.name, 34) : 'Preparing the first sound'}
-            </span>
-            {source && (
-              <span className="sound-facts">
-                {formatDuration(source.map.duration)} {formatChannels(source.map.channels)}
+          <Menu.Trigger className="sound">
+            <span className="header-name">{view.doc.name || 'Untitled'}</span>
+            {why && (
+              <span className="unkept-mark">
+                <span aria-hidden="true">!</span>
+                <span className="unseen">, not kept</span>
               </span>
             )}
-            <CaretDownIcon size={14} weight="bold" />
+            <CaretDownIcon size={12} />
           </Menu.Trigger>
           <Menu.Portal>
             <Menu.Positioner className="popup-positioner" sideOffset={6} align="start">
               <Menu.Popup className="popup menu">
-                <Menu.Item className="menu-item" onClick={() => picker.current?.click()}>
-                  <strong>Open an audio file</strong>
-                  <span>WAV, MP3, FLAC and others, up to 10 minutes</span>
-                </Menu.Item>
                 <Menu.Group>
-                  <Menu.GroupLabel className="menu-label">Built-in pieces</Menu.GroupLabel>
-                  {DEMOS.map((demo) => (
-                    <Menu.Item
-                      key={demo.id}
-                      className="menu-item"
-                      onClick={() => openDemo(demo.id)}
-                    >
-                      <strong>{demo.title}</strong>
-                      <span>{demo.note}</span>
-                    </Menu.Item>
-                  ))}
+                  <Menu.GroupLabel className="menu-label">{SAYS[keeping.state]}</Menu.GroupLabel>
+                  <Menu.Item className="menu-item menu-item-plain" onClick={() => setListing(true)}>
+                    Documents
+                  </Menu.Item>
+                  <Menu.Item className="menu-item menu-item-plain" onClick={startNew}>
+                    New document
+                  </Menu.Item>
+                  <Menu.Item className="menu-item menu-item-plain" onClick={() => setLining(true)}>
+                    Series
+                  </Menu.Item>
                 </Menu.Group>
-                {compact && (
-                  <>
-                    <Menu.Separator className="menu-separator" />
-                    <Menu.CheckboxItem
-                      className="menu-item menu-item-plain"
-                      checked={follow && !calm}
-                      disabled={calm}
-                      onCheckedChange={setFollow}
-                    >
-                      Print along while playing
-                      <Menu.CheckboxItemIndicator>
-                        <CheckIcon size={16} weight="bold" />
-                      </Menu.CheckboxItemIndicator>
-                    </Menu.CheckboxItem>
-                    <Menu.Item className="menu-item menu-item-plain" onClick={copyLink}>
-                      Copy settings link
-                    </Menu.Item>
-                    <Menu.Item className="menu-item menu-item-plain" onClick={startOver}>
-                      Start over
-                    </Menu.Item>
-                  </>
-                )}
                 <Menu.Separator className="menu-separator" />
-                <Menu.LinkItem
+                <Menu.Item
                   className="menu-item menu-item-plain"
-                  href="https://github.com/jmjhocquard/soundprint"
-                  // In this tab it would take the sound and the undo history with it.
-                  target="_blank"
-                  rel="noopener"
+                  onClick={() => editor.edit('Empty the sheet', emptied)}
                 >
-                  Source code on GitHub
-                </Menu.LinkItem>
+                  Empty the sheet
+                </Menu.Item>
+                <Menu.Item
+                  className="menu-item menu-item-plain"
+                  onClick={() => picker.current?.click()}
+                >
+                  Open a file
+                  <span>{written('Mod+O')}</span>
+                </Menu.Item>
+                <Menu.Item className="menu-item menu-item-plain" onClick={save}>
+                  Save as a file
+                  <span>{written('Mod+S')}</span>
+                </Menu.Item>
+                <Menu.Item className="menu-item menu-item-plain" onClick={copyLink}>
+                  Copy a link
+                </Menu.Item>
+                <Menu.Separator className="menu-separator" />
+                <Menu.Item className="menu-item menu-item-plain" onClick={() => setHelping(true)}>
+                  Help and shortcuts
+                  <span>?</span>
+                </Menu.Item>
               </Menu.Popup>
             </Menu.Positioner>
           </Menu.Portal>
         </Menu.Root>
-        <Button
-          ref={opener}
-          bare={compact}
-          label="Open audio"
-          hint="The file is read here, in this page. It is never uploaded."
-          icon={<FolderOpenIcon size={18} />}
-          onClick={() => picker.current?.click()}
+        {why && (
+          <button type="button" className="button header-unkept" onClick={() => setListing(true)}>
+            Not kept
+          </button>
+        )}
+        <Documents
+          {...{ session, keeper }}
+          open={listing}
+          onOpen={setListing}
+          onPick={openKept}
+          onNew={startNew}
+          onFile={() => picker.current?.click()}
+          onRename={(name) => editor.edit('Rename', (now) => ({ ...now, name }))}
+          onGone={() => keeper.start(openingDoc(), { force: true })}
         />
+        <Series
+          {...{ session, keeper, view }}
+          open={lining}
+          onOpen={setLining}
+          onPick={openKept}
+          onStop={note}
+        />
+        <Film {...{ session, view }} open={filming} onOpen={setFilming} onStop={stopped} />
+        <Help
+          open={helping}
+          onOpen={setHelping}
+          singles={sights.singles}
+          onSingles={(singles) => setSights((now) => ({ ...now, singles }))}
+        />
+        <Unkept leaving={leaving} onStay={() => setLeaving(null)} onSave={save} />
         <input
           ref={picker}
           type="file"
-          accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm"
           hidden
-          aria-label="Audio file"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            // Lets the same file be chosen again.
-            event.target.value = '';
+          accept=".json,.soundprint,application/json"
+          aria-label="Document file"
+          onChange={({ target }) => {
+            const [file] = target.files ?? [];
+            // The same file can be chosen again.
+            target.value = '';
             if (file) openFile(file);
           }}
         />
+        <input
+          ref={gallery}
+          type="file"
+          hidden
+          accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+          aria-label="Picture file"
+          onChange={({ target }) => {
+            const [file] = target.files ?? [];
+            target.value = '';
+            if (file) show(file);
+          }}
+        />
+        <div className="header-tools">
+          <button type="button" className="button" onClick={() => setBrowsing(true)}>
+            Presets
+          </button>
+          <Toolbar
+            {...{ tool, onTool: setTool, onAdd: add }}
+            onPicture={() => choosePicture(null)}
+            onTexture={addTexture}
+          />
+        </div>
+        <PresetBrowser
+          {...{ session, shelf }}
+          open={browsing}
+          onOpen={setBrowsing}
+          onUse={({ name, apply }) => {
+            setWriting(null);
+            editor.edit('Use preset', apply);
+            note(`${name} is on the sheet. Undo brings the last one back.`);
+          }}
+        />
         <div className="header-end">
-          <Button
-            bare
-            label="Undo"
-            icon={<ArrowUUpLeftIcon size={18} />}
-            disabled={!history.canUndo}
-            onClick={history.undo}
+          <div className="header-steps">
+            <Button
+              bare
+              label={steps.undo ? `Undo ${steps.undo.toLowerCase()}` : 'Undo'}
+              icon={<ArrowUUpLeftIcon size={18} />}
+              disabled={!undo.can(editor)}
+              onClick={() => undo.run(editor)}
+            />
+            <Button
+              bare
+              label={steps.redo ? `Redo ${steps.redo.toLowerCase()}` : 'Redo'}
+              icon={<ArrowUUpRightIcon size={18} />}
+              disabled={!redo.can(editor)}
+              onClick={() => redo.run(editor)}
+            />
+          </div>
+          <Menu.Root>
+            <Menu.Trigger className="button zoom" aria-label={`View, ${Math.round(zoom * 100)}%`}>
+              {Math.round(zoom * 100)}%
+              <CaretDownIcon size={10} />
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner className="popup-positioner" sideOffset={6} align="end">
+                <Menu.Popup className="popup menu menu-narrow">
+                  {(
+                    [
+                      ['Whole sheet', '0', () => stage.current?.fit()],
+                      ['Selection', '2', zoomToSelection],
+                      ['Actual size', '1', () => stage.current?.zoomTo(1)],
+                      ['Closer', '+', () => stage.current?.zoomBy(1)],
+                      ['Further away', '-', () => stage.current?.zoomBy(-1)],
+                    ] as const
+                  ).map(([name, key, run]) => (
+                    <Menu.Item key={name} className="menu-item menu-item-plain" onClick={run}>
+                      {name}
+                      <span>{key}</span>
+                    </Menu.Item>
+                  ))}
+                  <Menu.Separator className="menu-separator" />
+                  <Check
+                    name="Rulers"
+                    keys="Shift+R"
+                    on={sights.rulers}
+                    onChange={() => toggle('rulers')}
+                  />
+                  <Check
+                    name="Margins, grid and guides"
+                    keys="Shift+G"
+                    on={sights.guides}
+                    onChange={() => toggle('guides')}
+                  />
+                  <Menu.Separator className="menu-separator" />
+                  <Check name="Select several at once" on={several} onChange={setSeveral} />
+                  <Check
+                    name="Line up while moving"
+                    keys="Shift+S"
+                    on={sights.snap}
+                    onChange={() => toggle('snap')}
+                  />
+                  {SNAPS.map(([id, name]) => (
+                    <Check
+                      key={id}
+                      inner
+                      name={name}
+                      on={sights.snapTo[id]}
+                      disabled={!sights.snap}
+                      onChange={(on) =>
+                        setSights((now) => ({ ...now, snapTo: { ...now.snapTo, [id]: on } }))
+                      }
+                    />
+                  ))}
+                  <Menu.Separator className="menu-separator" />
+                  {!compact && (
+                    <>
+                      <Check
+                        name="Layers panel"
+                        keys="Shift+L"
+                        on={open.layers}
+                        onChange={() => toggle('layers')}
+                      />
+                      <Check
+                        name="Settings panel"
+                        keys="Shift+I"
+                        on={open.settings}
+                        onChange={() => toggle('settings')}
+                      />
+                      <Menu.Separator className="menu-separator" />
+                    </>
+                  )}
+                  <Menu.Item
+                    className="menu-item menu-item-plain"
+                    onClick={() => toggle('preview')}
+                  >
+                    Preview
+                    <span>P</span>
+                  </Menu.Item>
+                  {canFill() && (
+                    <Menu.Item className="menu-item menu-item-plain" onClick={() => toggle('full')}>
+                      Full screen
+                      <span>{written('Shift+F')}</span>
+                    </Menu.Item>
+                  )}
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          <Export
+            {...{ session, view }}
+            open={exporting}
+            onOpen={setExporting}
+            onEnd={(text, failed) => (failed ? alert(text) : note(text))}
+            onFilm={() => {
+              setExporting(false);
+              setFilming(true);
+            }}
           />
-          <Button
-            bare
-            label="Redo"
-            icon={<ArrowUUpRightIcon size={18} />}
-            disabled={!history.canRedo}
-            onClick={history.redo}
-          />
-          {!compact && (
-            <>
-              <Button
-                label="Start over"
-                hint="Back to the opening sheet for this sound. Undo brings your work back."
-                onClick={startOver}
-              />
-              <Button
-                bare
-                label="Copy settings link"
-                hint="A link that rebuilds these settings. It holds no sound."
-                icon={<LinkSimpleIcon size={18} />}
-                onClick={copyLink}
-              />
-            </>
-          )}
-          <ExportMenu sheet={sheet} settings={settings} current={current} />
         </div>
       </header>
-
-      {!compact && (
-        <aside className="shelf" aria-label="Families and presets">
-          {library}
+      <ObjectMenu editor={editor}>
+        <aside className="desk-side" aria-label="Layers" hidden={!open.layers}>
+          <div className="panel-top">
+            <h2 className="inspector-title" tabIndex={-1}>
+              Layers
+            </h2>
+            {!compact && <Close panel="layers" onClose={() => showPanel('layers', false)} />}
+          </div>
+          <Layers {...{ editor, view, several }} onEnter={enter} />
         </aside>
-      )}
-
-      <main className="stage" aria-busy={!current && !failed}>
-        <Stage
-          sheet={sheet}
-          ratio={width / height}
-          paper={coloursOf(settings).paper}
-          player={player}
-          range={settings.range}
-          seconds={seconds}
-          follow={follow && !calm}
-          rows={settings.family === 'raster' ? (settings.params.strips ?? 1) : 1}
-        />
-        <Button
-          bare
-          className="alone"
-          label={alone ? 'Show the controls' : 'Show the sheet alone'}
-          icon={alone ? <CornersInIcon size={18} /> : <CornersOutIcon size={18} />}
-          pressed={alone}
-          onClick={() => setAlone(!alone)}
-        />
-        {source?.kind === 'demo' && !reading && activity.state === 'idle' && !notice && (
-          <p className="stage-note">
-            This is {source.name}, a built-in piece.{' '}
-            <button type="button" className="text-button" onClick={() => picker.current?.click()}>
-              Open your own audio
-            </button>{' '}
-            or drop it here.
-          </p>
-        )}
-        <div className="messages">
-          {/* Always in the page, so that screen readers notice what appears in it. */}
-          <div className="notes" role="status" aria-atomic="false">
-            {source && !reading && <p className="unseen">{source.name} is ready.</p>}
-            {source?.map.peak === 0 && !reading && (
-              <p className="message">This file is silent, so there is nothing to draw.</p>
-            )}
-            {reading && (
-              <div className="message">
-                <p>
-                  {reading.progress > 0 ? 'Measuring' : 'Reading'} {shorten(reading.name, 40)}
-                </p>
-                <span
-                  className="progress"
-                  role="progressbar"
-                  aria-label="Measuring"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  {...(reading.progress > 0
-                    ? { 'aria-valuenow': Math.round(reading.progress * 100) }
-                    : {})}
-                >
-                  <span style={{ transform: `scaleX(${Math.max(0.04, reading.progress)})` }} />
-                </span>
-                {source && (
-                  <Button
-                    label="Cancel"
-                    onClick={() => {
-                      cancel();
-                      // The button is about to go, and the keyboard needs somewhere to be.
-                      opener.current?.focus();
-                    }}
-                  />
+      </ObjectMenu>
+      <ObjectMenu editor={editor} onOpen={() => stage.current?.cancel()}>
+        <div className="desk-middle">
+          <Stage
+            ref={stage}
+            {...{ editor, view, length, writing, several }}
+            pictures={session.pictures.get}
+            {...{ tool, gliding }}
+            snapTo={snapTo}
+            aids={sights.guides}
+            rulers={sights.rulers}
+            clean={preview}
+            onGuide={() => setSights((now) => (now.guides ? now : { ...now, guides: true }))}
+            onDraw={draw}
+            onEnter={enter}
+            onZoom={setZoom}
+            onWritten={doneWriting}
+          >
+            {/* Two parts that never change what they are, so that a note does not interrupt. */}
+            <div className="messages" data-over>
+              <div role="alert">
+                {trouble && (
+                  <div className="message message-alert">
+                    <p>{trouble.text}</p>
+                    {trouble.again && <Button label="Try again" onClick={() => session.retry()} />}
+                  </div>
                 )}
+                {activity.state === 'failed' && (
+                  <div className="message message-alert">
+                    <p>
+                      {activity.name}: {activity.message}
+                    </p>
+                    <Button
+                      bare
+                      label="Close"
+                      icon={<XIcon size={16} />}
+                      onClick={loader.dismiss}
+                    />
+                  </div>
+                )}
+                {said?.tone === 'alert' && <Message text={said.text} alert onClose={hush} />}
+              </div>
+              <div role="status">
+                {activity.state === 'reading' && (
+                  <div className="message">
+                    <p>
+                      {activity.progress > 0 ? 'Measuring' : 'Reading'} {activity.name}
+                    </p>
+                    <progress
+                      aria-label="Measuring"
+                      max={1}
+                      {...(activity.progress > 0 && { value: activity.progress })}
+                    />
+                    <Button label="Cancel" onClick={loader.cancel} />
+                  </div>
+                )}
+                {said?.tone === 'note' && <Message text={said.text} onClose={hush} />}
+              </div>
+            </div>
+            {!compact && !preview && (
+              <>
+                {!open.layers && (
+                  <div className="bring-back" data-side="left" data-over>
+                    <Button
+                      label="Show layers"
+                      bare
+                      icon={<StackIcon size={18} />}
+                      onClick={() => showPanel('layers', true)}
+                    />
+                  </div>
+                )}
+                {!open.settings && (
+                  <div className="bring-back" data-side="right" data-over>
+                    <Button
+                      label="Show settings"
+                      bare
+                      icon={<SlidersHorizontalIcon size={18} />}
+                      onClick={() => showPanel('settings', true)}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+            {preview && (
+              <div className="preview-end" data-over>
+                <button ref={back} type="button" className="button" onClick={endPreview}>
+                  Back to editing
+                </button>
               </div>
             )}
-            {notice && !reading && <p className="message">{notice}</p>}
-          </div>
-          {broken && (
-            <p className="message message-alert" role="alert">
-              The fonts did not load, so nothing can be drawn. Check the connection and reload.
-            </p>
-          )}
-          {failed && (
-            <p className="message message-alert" role="alert">
-              {drawing?.broken
-                ? 'The drawing code did not load. Check the connection and reload.'
-                : 'These settings could not be drawn. Undo the last change, or start over.'}
-            </p>
-          )}
-          {activity.state === 'failed' && (
-            <div className="message message-alert" role="alert">
-              <p>
-                <strong>{shorten(activity.name, 40)}</strong> {activity.message}
-              </p>
-              <Button label="Choose another file" onClick={() => picker.current?.click()} />
-              <Button
-                bare
-                label="Dismiss"
-                icon={<XIcon size={16} />}
-                onClick={() => {
-                  dismiss();
-                  opener.current?.focus();
-                }}
-              />
-            </div>
-          )}
+          </Stage>
         </div>
-      </main>
-
-      <Inspector
-        settings={settings}
-        seconds={seconds}
-        type={type}
-        holds={holds}
-        onHolds={setHolds}
-        onChange={change}
-        library={compact ? library : null}
+      </ObjectMenu>
+      <input
+        ref={tape}
+        type="file"
+        hidden
+        accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm"
+        aria-label="Audio file"
+        onChange={({ target }) => {
+          const [file] = target.files ?? [];
+          target.value = '';
+          if (file) loader.openFile(file);
+        }}
       />
-
-      {source ? (
-        <Transport
-          source={source}
-          range={settings.range}
-          player={player}
-          follow={follow}
-          canFollow={!calm}
-          onFollow={setFollow}
-          onRange={(range) => change({ range }, 'range')}
+      <SoundBar
+        {...{ session, editor, view, player }}
+        hidden={!open.sound}
+        moves={sights.moves}
+        canMove={!calm}
+        onMoves={(moves) => setSights((now) => ({ ...now, moves }))}
+        onOpen={() => tape.current?.click()}
+        onDemo={openDemo}
+      />
+      <Inspector
+        {...{ session, view }}
+        moment={() => {
+          const { from, to } = editor.doc.range;
+          return (player.now() - from) / (to - from);
+        }}
+        onPicture={choosePicture}
+        onFilm={() => setFilming(true)}
+        hidden={!open.settings}
+        end={!compact && <Close panel="settings" onClose={() => showPanel('settings', false)} />}
+        foot={!compact && <InfoLine />}
+      />
+      {!compact && open.layers && (
+        <Splitter
+          label="Width of the layers"
+          side="left"
+          {...rooms.layers}
+          start={SIZES.layers}
+          onChange={(layers) => resize({ layers })}
+          onClose={() => showPanel('layers', false)}
         />
-      ) : (
-        <div className="transport" />
       )}
-
-      {over && (
-        <div className="drop">
-          <p>Drop the sound to draw it</p>
-        </div>
+      {!compact && open.settings && (
+        <Splitter
+          label="Width of the settings"
+          side="right"
+          {...rooms.settings}
+          start={SIZES.settings}
+          onChange={(settings) => resize({ settings })}
+          onClose={() => showPanel('settings', false)}
+        />
       )}
-    </div>
+      {compact && (docked === 'settings' || docked === 'layers') && (
+        <Splitter
+          label={shape === 'under' ? 'Height of the panel' : 'Width of the panel'}
+          side={shape === 'under' ? 'bottom' : 'right'}
+          {...rooms.panel}
+          start={shape === 'under' ? SIZES.under * window.innerHeight : SIZES.beside}
+          onChange={(size) =>
+            resize(shape === 'under' ? { under: size / window.innerHeight } : { beside: size })
+          }
+          onClose={() => showPanel(docked, false)}
+        />
+      )}
+      {compact && (
+        <>
+          <Dock
+            open={docked === 'none' ? null : docked}
+            playing={player.playing}
+            onOpen={(panel) => setSights((now) => ({ ...now, dock: panel ?? 'none' }))}
+          />
+          <InfoLine />
+        </>
+      )}
+      <p className="unseen" role="log" aria-live="polite">
+        {words}
+      </p>
+      {over && <div className="drop">Drop a sound, a picture or a document</div>}
+    </main>
   );
 }
+
+/** The room of each panel, for the grid in `desk.css`. A closed one takes none. */
+const sizesOf = (rooms: Rooms, open: Record<Docked, boolean>) =>
+  ({
+    '--layers': `${open.layers ? rooms.layers.value : 0}px`,
+    '--settings': `${open.settings ? rooms.settings.value : 0}px`,
+    '--panel-size': `${rooms.panel.value}px`,
+  }) as React.CSSProperties;
+
+interface MessageProps {
+  text: string;
+  alert?: boolean;
+  onClose(): void;
+}
+
+const Message = ({ text, alert = false, onClose }: MessageProps) => (
+  <div className={`message${alert ? ' message-alert' : ''}`}>
+    <p>{text}</p>
+    <Button bare label="Close" icon={<XIcon size={16} />} onClick={onClose} />
+  </div>
+);
+
+interface CloseProps {
+  panel: 'layers' | 'settings';
+  onClose(): void;
+}
+
+const Close = ({ panel, onClose }: CloseProps) => (
+  <button
+    type="button"
+    className="button button-bare panel-close"
+    data-close={panel}
+    aria-label={`Close ${panel}`}
+    data-hint={`More room for the sheet. ${written(panel === 'layers' ? 'Shift+L' : 'Shift+I')} brings the ${panel} back, and so does the button at this edge.`}
+    onClick={onClose}
+  >
+    <XIcon size={14} />
+  </button>
+);
+
+/** How safe the open document is, at the top of its menu. */
+const SAYS = {
+  untouched: 'Kept once you change something',
+  kept: 'Kept in this browser',
+  waiting: 'Keeping your changes',
+  failed: 'Not kept',
+} as const satisfies Record<Keeper['keeping']['state'], string>;
+
+interface UnkeptProps {
+  /** What goes on if the document is given up. Null when nobody is asked. */
+  leaving: (() => void) | null;
+  onStay(): void;
+  /** False when there is no file, so that nothing may be given up yet. */
+  onSave(): Promise<boolean>;
+}
+
+/** Asks before a document that could not be kept is replaced by another. */
+const Unkept = ({ leaving, onStay, onSave }: UnkeptProps) => (
+  <Ask
+    open={leaving !== null}
+    title="This document is not kept"
+    onStay={onStay}
+    ways={
+      <>
+        <Button
+          solid
+          label="Save it as a file first"
+          onClick={async () => {
+            const saved = await onSave();
+            onStay();
+            if (saved) leaving?.();
+          }}
+        />
+        <Button
+          label="Go on without it"
+          onClick={() => {
+            onStay();
+            leaving?.();
+          }}
+        />
+        <Button label="Stay here" onClick={onStay} />
+      </>
+    }
+  >
+    Your last changes could not be written to this browser. They are lost when another document
+    takes its place.
+  </Ask>
+);
+
+interface CheckProps {
+  name: string;
+  keys?: string;
+  on: boolean;
+  /** Part of the switch above it. */
+  inner?: boolean;
+  disabled?: boolean;
+  onChange(on: boolean): void;
+}
+
+const Check = ({ name, keys, on, inner, disabled, onChange }: CheckProps) => (
+  <Menu.CheckboxItem
+    className="menu-item menu-check"
+    data-inner={inner}
+    checked={on}
+    disabled={disabled ?? false}
+    onCheckedChange={onChange}
+  >
+    <Menu.CheckboxItemIndicator className="menu-tick" keepMounted>
+      {on && <CheckIcon size={13} weight="bold" />}
+    </Menu.CheckboxItemIndicator>
+    {name}
+    {keys && <span>{written(keys)}</span>}
+  </Menu.CheckboxItem>
+);

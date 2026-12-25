@@ -1,6 +1,6 @@
 import { type InkIndex, Lines, perInk, Shapes } from '../geometry.ts';
 import { Horizon } from '../horizon.ts';
-import { clamp, ease, type Family, inkFor, reader } from '../types.ts';
+import { clamp, ease, type Family, reader } from '../types.ts';
 
 const SAMPLES = 420;
 
@@ -10,9 +10,25 @@ export const strata: Family = {
   name: 'Strata',
   hint: 'Stacked profiles of the sound, each hiding what is behind it.',
   forms: [
-    { id: 'moments', name: 'Moments', hint: 'Each line is one moment, bass to treble.' },
-    { id: 'registers', name: 'Registers', hint: 'Each line is one register, start to end.' },
-    { id: 'cutouts', name: 'Cutouts', hint: 'Solid layers, like cut paper.' },
+    {
+      id: 'moments',
+      name: 'Moments',
+      hint: 'Each line is one moment, bass to treble.',
+      marks: ['mark.weight', 'mark.across', 'mark.density', 'mark.opacity'],
+    },
+    {
+      id: 'registers',
+      name: 'Registers',
+      hint: 'Each line is one register, start to end.',
+      marks: ['mark.weight', 'mark.opacity'],
+    },
+    {
+      id: 'cutouts',
+      name: 'Cutouts',
+      hint: 'Solid layers, like cut paper.',
+      moves: 'levels',
+      marks: ['mark.opacity'],
+    },
   ],
   params: [
     { id: 'rows', label: 'Layers', min: 5, max: 160, step: 1, hint: 'Lines on the sheet.' },
@@ -25,6 +41,7 @@ export const strata: Family = {
       unit: '%',
       hint: 'Height of the ridges.',
       vary: 0.22,
+      live: true,
     },
     {
       id: 'lean',
@@ -55,6 +72,7 @@ export const strata: Family = {
       hint: 'Line weight.',
       vary: 0.05,
       forms: ['moments', 'registers'],
+      live: ['moments', 'registers'],
     },
     {
       id: 'hatch',
@@ -77,7 +95,7 @@ export const strata: Family = {
     },
   ],
   draw(input) {
-    const { passage, box, form, inks, reading, unit } = input;
+    const { passage, box, form, inks, ink: inkOf, dial, reading, unit } = input;
     const get = reader(input.params);
     const rows = Math.round(get('rows'));
     const relief = get('relief') / 100;
@@ -93,11 +111,11 @@ export const strata: Family = {
     const level = (depth: number, along: number) =>
       byMoment ? grid.at(depth, along) : grid.at(along, 1 - depth);
 
-    const height = relief * box.height * (form === 'cutouts' ? 0.55 : 0.4);
+    const most = form === 'cutouts' ? 0.55 : 0.4;
+    const height = relief * box.height * most;
     // The back layer needs room to rise, the front one sits near the edge.
     const top = box.y + height * 0.72;
     const spacing = (box.y + box.height - top) / (rows - (form === 'cutouts' ? 0 : 0.6));
-    const sections = passage.sections();
     const horizon = new Horizon(SAMPLES);
     const lines = perInk(() => new Lines());
     const hatches = perInk(() => new Lines());
@@ -125,32 +143,27 @@ export const strata: Family = {
         const value = u >= 0 && u <= 1 ? level(depth, u) * edge : 0;
         levels[s] = value;
         loudest = Math.max(loudest, value);
-        heights[s] = -(base - value * height * rise);
+        const lift = (dial('relief', byMoment ? depth : clamp(u)) / 100) * box.height * most;
+        heights[s] = -(base - value * lift * rise);
       }
       const time = byMoment ? depth : 0;
       const pitchOf = (s: number) => (byMoment ? along(s) : 1 - depth);
       const inkAt = (s: number): InkIndex =>
-        inkFor(inks, {
+        inkOf({
+          time: byMoment ? depth : clamp(along(s)),
           pitch: pitchOf(s),
           level: byMoment ? loudest : (levels[s] as number),
-          section: passage.sectionAt(
-            byMoment ? depth : Math.max(0, Math.min(1, along(s))),
-            sections,
-          ),
         });
 
       if (form === 'cutouts') {
-        const ink = (
-          inks === 'one'
-            ? 0
-            : inks === 'pitch'
-              ? inkFor('pitch', { pitch: 1 - depth, level: 0, section: 0 })
-              : row % 3
-        ) as InkIndex;
+        const ink =
+          inks.by === 'pitch' || inks.ramp
+            ? inkOf({ time: depth, pitch: 1 - depth, level: loudest })
+            : inks.turn(row);
         const covered = Array.from({ length: SAMPLES }, (_, s) => Math.max(horizon.at(s), -floorY));
         horizon.add(heights, (run) => {
           // One ink alone alternates with bare paper, or the layers would merge.
-          if (inks === 'one' && row % 2 === 1) return;
+          if (inks.steps === 1 && row % 2 === 1) return;
           const outline: number[] = [];
           for (let i = 0; i < run.length; i += 2)
             outline.push(px(run[i] as number), -(run[i + 1] as number));
@@ -170,7 +183,6 @@ export const strata: Family = {
         continue;
       }
 
-      const weight = get('weight') * unit;
       const hatch = get('hatch') / 100;
       if (hatch > 0) {
         const every = Math.max(2, Math.round(9 - hatch * 6));
@@ -183,7 +195,10 @@ export const strata: Family = {
           const x = px(s);
           const collector = hatches
             .of(inkAt(s))
-            .begin(weight * 0.42, byMoment ? time : clamp(along(s)));
+            .begin(
+              dial('weight', byMoment ? depth : clamp(along(s))) * unit * 0.42,
+              byMoment ? time : clamp(along(s)),
+            );
           collector.to(x, -from);
           collector.to(x, -end);
         }
@@ -205,9 +220,8 @@ export const strata: Family = {
             ink = next;
             block = nextBlock;
             const emphasis = byMoment ? 0.7 + 0.6 * loudest : 0.7 + 0.6 * (levels[near] as number);
-            collector = lines
-              .of(ink)
-              .begin(weight * emphasis, byMoment ? time : clamp(along(sample)));
+            const at = byMoment ? time : clamp(along(sample));
+            collector = lines.of(ink).begin(dial('weight', at) * unit * emphasis, at);
           }
           collector?.to(x, y);
         }

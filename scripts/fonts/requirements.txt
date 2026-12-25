@@ -1,0 +1,5 @@
+# The bytes of a WOFF2 file depend on these versions, so they are fixed.
+fonttools==4.69.1
+brotli==1.2.1
+uharfbuzz==0.57.0
+skia-pathops==0.9.2

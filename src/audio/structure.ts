@@ -109,6 +109,9 @@ export function findTempo(
   if (!best) return null;
   const confidence = Math.max(0, Math.min(1, table[best] as number));
   if (confidence < 0.3) return null;
+  // Vibrato and breath repeat as well. A weak pulse has to be struck now and then.
+  const beats = (seconds * rate) / best;
+  if (confidence < 0.4 && onsets < beats / 4) return null;
   // Parabola through the peak, for a tempo finer than one step.
   const [a, b, c] = [table[best - 1], table[best], table[best + 1]] as [number, number, number];
   const bend = a - 2 * b + c;

@@ -24,6 +24,23 @@ export interface Onset {
   pan: number;
 }
 
+/**
+ * Whether two maps can be of the same sound. Browsers decode the same file
+ * with small differences, so they are never quite equal.
+ */
+export function alike(a: SoundMap, b: SoundMap): boolean {
+  if (Math.abs(a.duration - b.duration) > Math.max(0.2, b.duration * 0.01)) return false;
+  const near = (one: Float32Array, other: Float32Array, limit: number) => {
+    if (one.length !== other.length) return false;
+    let sum = 0;
+    for (let i = 0; i < one.length; i++) {
+      sum += Math.abs((one[i] as number) - (other[i] as number));
+    }
+    return sum / one.length <= limit;
+  };
+  return near(a.rmsEnvelope, b.rmsEnvelope, 0.02) && near(a.spectrum, b.spectrum, 0.05);
+}
+
 export interface SoundMap {
   frames: number;
   channels: number;
@@ -50,6 +67,8 @@ export interface SoundMap {
   correlation: Float32Array;
   /** -1 left to 1 right. Mono is 0. */
   balance: Float32Array;
+  /** 0 for pitched sound, 1 for noise. Maps made by hand may leave it out. */
+  noisiness?: Float32Array;
 
   onsets: Onset[];
   /** Null when no steady pulse stands out. */

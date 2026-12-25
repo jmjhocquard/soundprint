@@ -1,7 +1,7 @@
 import { FIGURE_POINTS } from '../../audio/soundmap.ts';
 import { type InkIndex, Lines, perInk } from '../geometry.ts';
 import { smooth } from '../passage.ts';
-import { type ArtInput, ease, type Family, inkFor, lerp, reader } from '../types.ts';
+import { type ArtInput, ease, type Family, lerp, reader } from '../types.ts';
 
 /** More than this only turns a surface solid, and makes the page and the files slow. */
 const MOST_POINTS = 240_000;
@@ -12,13 +12,24 @@ export const phase: Family = {
   name: 'Phase',
   hint: 'The wave itself, left channel against right, as an oscilloscope draws it.',
   forms: [
-    { id: 'figure', name: 'Figure', hint: 'Moments laid over each other as one large knot.' },
+    {
+      id: 'figure',
+      name: 'Figure',
+      hint: 'Moments laid over each other as one large knot.',
+      marks: ['mark.turn', 'mark.weight', 'mark.density', 'mark.opacity'],
+    },
     {
       id: 'sheet',
       name: 'Contact sheet',
       hint: 'One small figure for each moment, in reading order.',
+      marks: ['mark.turn', 'mark.weight', 'mark.density', 'mark.opacity'],
     },
-    { id: 'column', name: 'Column', hint: 'Figures stacked through time, like slices of a solid.' },
+    {
+      id: 'column',
+      name: 'Column',
+      hint: 'Figures stacked through time, like slices of a solid.',
+      marks: ['mark.turn', 'mark.across', 'mark.weight', 'mark.density', 'mark.opacity'],
+    },
   ],
   params: [
     {
@@ -79,6 +90,7 @@ export const phase: Family = {
       unit: '%',
       hint: 'Size of each figure.',
       vary: 0.05,
+      live: true,
     },
     {
       id: 'turn',
@@ -107,16 +119,16 @@ export const phase: Family = {
       step: 0.1,
       hint: 'Line weight.',
       vary: 0.05,
+      live: true,
     },
   ],
   draw(input) {
-    const { passage, box, form, inks, unit } = input;
+    const { passage, box, form, ink, dial, unit } = input;
     const get = reader(input.params);
     const wanted = Math.round(get('count'));
     // A contact sheet is always full, so it takes the nearest number that fills its rows.
     const sheet = form === 'sheet' ? fillRows(wanted, box) : null;
     const count = sheet ? sheet.columns * sheet.rows : wanted;
-    const sections = passage.sections();
     const lines = perInk(() => new Lines());
     if (passage.silent) return [];
 
@@ -139,7 +151,6 @@ export const phase: Family = {
     const loudest = moments.reduce((most, { reach }) => Math.max(most, reach), 0) || 1;
     const even = get('even') / 100;
     const size = get('size') / 100;
-    const weight = get('weight') * unit;
 
     const points = moments.reduce((sum, { xy }) => sum + xy.length / 2, 0);
     const between =
@@ -148,11 +159,11 @@ export const phase: Family = {
         : Math.min(Math.round(get('between')), Math.floor(MOST_POINTS / points) - 1);
     const inkOf = (time: number, level: number): InkIndex => {
       const at = passage.range.from + time * (passage.range.to - passage.range.from);
-      return inkFor(inks, {
+      return ink({
+        time,
         pitch:
           ((passage.map.centroid[Math.min(2047, Math.floor(at * 2048))] as number) - 0.12) * 1.6,
         level,
-        section: passage.sectionAt(time, sections),
       });
     };
     // Side by side, quiet figures still have to read as figures. Swept into one, they keep their size.
@@ -171,13 +182,15 @@ export const phase: Family = {
       if (quiet && !sheet) return;
       for (let step = 0; step <= steps; step++) {
         const mix = step / (steps + 1);
-        const { x, y, radius, squash } = place(i + mix);
         const time = next ? lerp(moment.time, next.time, mix) : moment.time;
+        const { x, y, squash, ...at } = place(i + mix);
+        const radius = (at.radius * dial('size', time)) / get('size');
+        const weight = dial('weight', time) * unit;
         if (moment.reach < 1e-5) {
           // Silence on an oscilloscope is a point.
           const point = lines.of(inkOf(time, 0)).begin(weight * 1.6, time);
           point.to(x, y);
-          point.to(x + 0.1, y);
+          point.to(x + unit / 24, y);
           continue;
         }
         const own = scaleOf(moment.reach) * radius;

@@ -1,6 +1,6 @@
 import { type InkIndex, Lines, perInk, Shapes } from '../geometry.ts';
 import { Horizon } from '../horizon.ts';
-import { clamp, ease, type Family, inkFor, lerp, reader } from '../types.ts';
+import { clamp, ease, type Family, lerp, reader } from '../types.ts';
 
 const TAU = Math.PI * 2;
 
@@ -14,9 +14,22 @@ export const orbit: Family = {
       id: 'groove',
       name: 'Groove',
       hint: 'One spiral from first sound to last. Loud parts swell.',
+      moves: 'levels',
+      marks: ['mark.opacity'],
     },
-    { id: 'halo', name: 'Halo', hint: 'One turn is the whole passage. Each ring is a register.' },
-    { id: 'needles', name: 'Needles', hint: 'Each spoke is a moment, thick where it is loud.' },
+    {
+      id: 'halo',
+      name: 'Halo',
+      hint: 'One turn is the whole passage. Each ring is a register.',
+      marks: ['mark.weight', 'mark.opacity'],
+    },
+    {
+      id: 'needles',
+      name: 'Needles',
+      hint: 'Each spoke is a moment, thick where it is loud.',
+      moves: 'levels',
+      marks: ['mark.turn', 'mark.size', 'mark.density', 'mark.opacity'],
+    },
   ],
   params: [
     {
@@ -36,6 +49,7 @@ export const orbit: Family = {
       unit: '%',
       hint: 'How far sound pushes the lines out.',
       vary: 0.25,
+      live: true,
     },
     {
       id: 'size',
@@ -106,19 +120,19 @@ export const orbit: Family = {
       unit: '%',
       hint: 'Heaviest line, as a share of the gap.',
       vary: 0.1,
+      live: true,
     },
   ],
   draw(input) {
-    const { passage, box, form, inks, reading, unit } = input;
+    const { passage, box, form, inks, ink: inkOf, dial, reading, unit } = input;
     const get = reader(input.params);
     const cx = box.x + box.width * (0.5 + get('x') / 100);
     const cy = box.y + box.height * (0.5 + get('y') / 100);
     const outer = (Math.min(box.width, box.height) / 2) * (get('size') / 100);
     const inner = outer * (get('hole') / 100);
-    const relief = get('relief') / 100;
-    const weight = get('weight') / 100;
+    const relief = (time: number) => dial('relief', time) / 100;
+    const weight = (time: number) => dial('weight', time) / 100;
     const start = -Math.PI / 2 + (get('turn') / 180) * Math.PI;
-    const sections = passage.sections();
     const density = get('turns');
     const shapes = perInk(() => new Shapes());
 
@@ -127,9 +141,9 @@ export const orbit: Family = {
       const gap = (outer - inner) / turns;
       const perTurn = 240;
       const count = Math.round(turns * perTurn);
-      const voices = inks === 'pitch' ? 3 : 1;
+      const voices = inks.by === 'pitch' && inks.steps > 1 ? 3 : 1;
       const grid = passage.grid(Math.min(4096, count), voices === 3 ? 3 : 24, reading, 0.0004);
-      const loud = passage.loudness(Math.min(4096, count), 0.0006);
+      const loud = passage.whole.loudness(Math.min(4096, count), 0.0006);
       // From the quiet end of this passage to the loud end, so steady music still moves the line.
       const sorted = Float32Array.from(loud).sort();
       const quiet = sorted[Math.floor(sorted.length * 0.12)] as number;
@@ -143,7 +157,7 @@ export const orbit: Family = {
           loud[Math.min(loud.length - 1, i + 1)] as number,
           at - i,
         );
-        return clamp((level - quiet) / span);
+        return clamp((level - quiet) / span) * passage.heard(t);
       };
       const centroid = passage.track(passage.map.centroid, 1024, 0.002);
       const piece = perTurn / 8;
@@ -161,18 +175,15 @@ export const orbit: Family = {
             level = Math.max(level, value);
             const tone = centroid[Math.min(1023, Math.floor(t * 1024))] as number;
             const lane = voices === 3 ? ((voice - 1) / 3) * gap : 0;
-            const push = relief * gap * 2.4 * value * Math.sin(t * TAU * turns * 0.5 + tone * 9);
+            const push = relief(t) * gap * 2.4 * value * Math.sin(t * TAU * turns * 0.5 + tone * 9);
             const r = outer - gap / 2 - (outer - inner - gap) * t + lane + push;
             const angle = start + (i / perTurn) * TAU;
             xy.push(cx + r * Math.cos(angle), cy + r * Math.sin(angle));
-            const most = (gap / voices) * weight;
+            const most = (gap / voices) * weight(t);
             widths.push(Math.max(0.35 * unit, most * (0.05 + 0.95 * value)));
           }
           const time = from / count;
-          const ink =
-            voices === 3
-              ? (voice as InkIndex)
-              : inkFor(inks, { pitch: 0, level, section: passage.sectionAt(time, sections) });
+          const ink = inkOf({ time, pitch: voices === 3 ? (voice + 0.5) / 3 : 0, level });
           shapes.of(ink).ribbon(time, xy, widths);
         }
       }
@@ -201,9 +212,9 @@ export const orbit: Family = {
         for (let s = 0; s <= steps; s++) {
           const v = s / steps;
           const level = grid.at(t, v);
-          const r = lerp(inner, outer, v) + relief * level * (outer - inner) * 0.12;
-          const ink = inkFor(inks, { pitch: v, level, section: passage.sectionAt(t, sections) });
-          const width = ((sweep * r) / spokes) * weight * level;
+          const r = lerp(inner, outer, v) + relief(t) * level * (outer - inner) * 0.12;
+          const ink = inkOf({ time: t, pitch: v, level });
+          const width = ((sweep * r) / spokes) * weight(t) * level;
           const visible = width > 0.25 * unit;
           if (!visible || ink !== current) {
             if (visible && xy.length) {
@@ -243,7 +254,7 @@ export const orbit: Family = {
         const seam = full ? ease(u / 0.015) * ease((1 - u) / 0.015) : 1;
         const level = grid.at(u, v) * seam;
         levels[s] = level;
-        radii[s] = base + relief * level * (outer - inner) * 0.42;
+        radii[s] = base + relief(u) * level * (outer - inner) * 0.42;
       }
       horizon.add(radii, (run) => {
         let ink: InkIndex | null = null;
@@ -256,13 +267,13 @@ export const orbit: Family = {
           const [x, y] = [cx + r * Math.cos(angle), cy + r * Math.sin(angle)];
           const level = levels[Math.round(sample)] as number;
           const t = sample / samples;
-          const next = inkFor(inks, { pitch: v, level, section: passage.sectionAt(t, sections) });
+          const next = inkOf({ time: t, pitch: v, level });
           const nextPiece = Math.floor(sample / block);
           if (next !== ink || nextPiece !== piece) {
             collector?.to(x, y);
             ink = next;
             piece = nextPiece;
-            const width = Math.max(0.4 * unit, gap * weight * (0.16 + 0.6 * level));
+            const width = Math.max(0.4 * unit, gap * weight(t) * (0.16 + 0.6 * level));
             collector = lines.of(ink).begin(width, t);
           }
           collector?.to(x, y);

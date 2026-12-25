@@ -20,8 +20,22 @@ const FLUX_SECONDS = 0.0116;
 const FLUX_BANDS = 40;
 /** Compression for spectral change. Quiet attacks count, noise floors do not. */
 const FLUX_GAIN = 1000;
+/**
+ * -24 dBFS. Files that peak below it are lifted before their attacks are
+ * looked for, because the compression above would take them for a noise floor.
+ * Louder files are left alone, since 1.x sheets were drawn from what it found.
+ */
+const QUIET_PEAK = 1 / 16;
 /** From about C3, below which the peaks of neighbouring notes run into each other. */
 const CHROMA_RANGE = [127, 5000] as const;
+/**
+ * Noise is told from pitch in half octaves, from the lowest that spans enough
+ * FFT bins for that up to where compressed files are often cut off.
+ */
+const NOISE_LOWEST_HZ = 256;
+const NOISE_BANDS = 11;
+/** Geometric over arithmetic mean of the bins of white noise, exp(-0.5772). */
+const NOISE_FLATNESS = 0.5615;
 
 export class EmptyAudioError extends Error {
   override name = 'EmptyAudioError';
@@ -60,6 +74,7 @@ export class Extractor {
   readonly #colCross = new Float64Array(COLUMNS);
   readonly #colPower = new Float64Array(COLUMNS * BANDS);
   readonly #colChroma = new Float64Array(COLUMNS * 12);
+  readonly #colNoise = new Float64Array(COLUMNS);
   readonly #colLong = new Float64Array(COLUMNS);
   readonly #figures = new Float32Array(FIGURES * FIGURE_POINTS * 2);
   readonly #figureStep: number;
@@ -68,7 +83,10 @@ export class Extractor {
   readonly #short = new Spectrum(SHORT);
   readonly #bands: BandWeights[];
   readonly #fluxBands: BandWeights[];
+  readonly #noiseEdges: number[];
   readonly #fluxLevels: Float32Array[] = [];
+  /** Band amplitudes of every hop, kept only while the file may still turn out to be quiet. */
+  #amplitudes: Float32Array[] | null = [];
   readonly #fluxLag: number;
   readonly #novelty: Float32Array;
   readonly #hopPitch: Float32Array;
@@ -97,6 +115,9 @@ export class Extractor {
       );
     this.#bands = cover(BANDS, LONG);
     this.#fluxBands = cover(FLUX_BANDS, SHORT);
+    this.#noiseEdges = Array.from({ length: NOISE_BANDS + 1 }, (_, i) =>
+      Math.min(LONG / 2, Math.ceil((NOISE_LOWEST_HZ * 2 ** (i / 2) * LONG) / rate)),
+    );
     this.#fluxLag = Math.max(1, Math.round((FLUX_SECONDS * rate) / this.#hop));
     this.#novelty = new Float32Array(this.#hops);
     this.#hopPitch = new Float32Array(this.#hops);
@@ -145,11 +166,15 @@ export class Extractor {
         const column = Math.min(COLUMNS - 1, Math.floor((this.#received + i) * perSample));
         const sample = data[offset + i] as number;
         const size = Math.abs(sample);
-        if (size > (this.#colPeak[column] as number)) this.#colPeak[column] = size;
+        if (size > (this.#colPeak[column] as number)) {
+          this.#colPeak[column] = size;
+          if (size > this.#peak) this.#peak = size;
+        }
         (this.#colEnergy[column] as number) += sample * sample;
         (this.#colCount[column] as number)++;
       }
     }
+    if (this.#peak >= QUIET_PEAK) this.#amplitudes = null;
     const left = this.#hold[0] as Float32Array;
     const right = this.#hold[1];
     if (!right) return;
@@ -213,31 +238,13 @@ export class Extractor {
         );
       }
       this.#addPitches(power, column);
+      (this.#colNoise[column] as number) += this.#noiseShare(power);
     }
 
     const power = this.#short.power(this.#hold, centre - SHORT / 2 - this.#holdStart);
-    const levels = new Float32Array(FLUX_BANDS);
-    let rising = 0;
-    let risingPitch = 0;
-    const before = this.#fluxLevels[hop % this.#fluxLag] ?? new Float32Array(FLUX_BANDS);
-    for (let b = 0; b < FLUX_BANDS; b++) {
-      const amplitude = Math.sqrt(weigh(power, this.#fluxBands[b] as BandWeights));
-      levels[b] = Math.log1p(FLUX_GAIN * amplitude);
-      // Comparing with the louder neighbours before ignores vibrato and slides.
-      const past = Math.max(
-        before[b] as number,
-        b > 0 ? (before[b - 1] as number) : 0,
-        b < FLUX_BANDS - 1 ? (before[b + 1] as number) : 0,
-      );
-      const rise = Math.max(0, (levels[b] as number) - past);
-      rising += rise;
-      risingPitch += rise * ((b + 0.5) / FLUX_BANDS);
-    }
-    this.#fluxLevels[hop % this.#fluxLag] = levels;
-    // Where the file stops mid-sound, the cut itself would pass for an attack.
-    const cut = hop >= this.#fluxLag && centre + SHORT / 2 > this.#frames;
-    this.#novelty[hop] = cut ? 0 : rising / FLUX_BANDS;
-    this.#hopPitch[hop] = rising > 0 ? risingPitch / rising : 0.5;
+    const amplitudes = this.#fluxBands.map((band) => Math.sqrt(weigh(power, band)));
+    this.#amplitudes?.push(Float32Array.from(amplitudes));
+    this.#compare(hop, amplitudes, FLUX_GAIN);
 
     const left = this.#hold[0] as Float32Array;
     const right = this.#hold[1];
@@ -251,6 +258,75 @@ export class Extractor {
       }
       this.#hopPan[hop] = l + r > 0 ? (r - l) / (l + r) : 0;
     }
+  }
+
+  /** How much louder each band is than it was a moment ago. Hops have to come in order. */
+  #compare(hop: number, amplitudes: ArrayLike<number>, gain: number): void {
+    const levels = new Float32Array(FLUX_BANDS);
+    let rising = 0;
+    let risingPitch = 0;
+    const before = this.#fluxLevels[hop % this.#fluxLag] ?? new Float32Array(FLUX_BANDS);
+    for (let b = 0; b < FLUX_BANDS; b++) {
+      levels[b] = Math.log1p(gain * (amplitudes[b] as number));
+      // Comparing with the louder neighbours before ignores vibrato and slides.
+      const past = Math.max(
+        before[b] as number,
+        b > 0 ? (before[b - 1] as number) : 0,
+        b < FLUX_BANDS - 1 ? (before[b + 1] as number) : 0,
+      );
+      const rise = Math.max(0, (levels[b] as number) - past);
+      rising += rise;
+      risingPitch += rise * ((b + 0.5) / FLUX_BANDS);
+    }
+    this.#fluxLevels[hop % this.#fluxLag] = levels;
+    // Where the file stops mid-sound, the cut itself would pass for an attack.
+    const cut = hop >= this.#fluxLag && hop * this.#hop + SHORT / 2 > this.#frames;
+    this.#novelty[hop] = cut ? 0 : rising / FLUX_BANDS;
+    this.#hopPitch[hop] = rising > 0 ? risingPitch / rising : 0.5;
+  }
+
+  /**
+   * Compares the hops of a quiet file again, now that its peak is known. The
+   * lift grows from nothing at the limit until, 12 dB below it, the file is
+   * read as if it peaked at full scale.
+   */
+  #liftQuiet(): void {
+    if (!this.#amplitudes || this.#peak === 0) return;
+    const lift = Math.min(1 / this.#peak, (QUIET_PEAK / this.#peak) ** 3);
+    this.#fluxLevels.length = 0;
+    this.#amplitudes.forEach((amplitudes, hop) => {
+      this.#compare(hop, amplitudes, FLUX_GAIN * lift);
+    });
+    this.#amplitudes = null;
+  }
+
+  /**
+   * How much of a spectrum is noise, 0 to 1. The bins of a noise are all of
+   * about one size, while a pitch leaves most of them empty. Bands are weighed
+   * by amplitude, and what lies below them counts as pitch.
+   */
+  #noiseShare(power: Float64Array): number {
+    const edges = this.#noiseEdges;
+    let below = 0;
+    for (let bin = 1; bin < (edges[0] as number); bin++) below += power[bin] as number;
+    let total = Math.sqrt(below);
+    let noise = 0;
+    for (let b = 0; b < NOISE_BANDS; b++) {
+      const [from, to] = [edges[b] as number, edges[b + 1] as number];
+      let sum = 0;
+      let logs = 0;
+      for (let bin = from; bin < to; bin++) {
+        const value = power[bin] as number;
+        sum += value;
+        logs += Math.log(value + Number.MIN_VALUE);
+      }
+      if (!(sum > 0)) continue;
+      const amplitude = Math.sqrt(sum);
+      const flatness = (Math.exp(logs / (to - from)) * (to - from)) / sum;
+      noise += amplitude * Math.min(1, flatness / NOISE_FLATNESS);
+      total += amplitude;
+    }
+    return total > 0 ? noise / total : 0;
   }
 
   /**
@@ -287,6 +363,7 @@ export class Extractor {
   }
 
   #assemble(): SoundMap {
+    this.#liftQuiet();
     this.#levelOpening();
     const { spectrum, centroid } = this.#levels();
     const chroma = this.#chroma();
@@ -298,7 +375,6 @@ export class Extractor {
     const correlation = new Float32Array(COLUMNS).fill(1);
     const balance = new Float32Array(COLUMNS);
     for (let c = 0; c < COLUMNS; c++) {
-      this.#peak = Math.max(this.#peak, this.#colPeak[c] as number);
       energy += this.#colEnergy[c] as number;
       count += this.#colCount[c] as number;
       if (this.#colCount[c]) {
@@ -329,7 +405,7 @@ export class Extractor {
       channels: this.#channels,
       duration,
       peak: this.#peak,
-      rms: Math.sqrt(energy / count),
+      rms: count > 0 ? Math.sqrt(energy / count) : 0,
       peakEnvelope: this.#colPeak,
       rmsEnvelope,
       spectrum,
@@ -338,6 +414,7 @@ export class Extractor {
       chroma,
       correlation,
       balance,
+      noisiness: this.#noisiness(),
       onsets,
       tempo: findTempo(this.#novelty, hopsPerSecond, onsets.length),
       sections: findSections(spectrum, chroma, duration),
@@ -394,6 +471,15 @@ export class Extractor {
     if (loudest > 0) for (let i = 0; i < chroma.length; i++) (chroma[i] as number) /= loudest;
     fillGaps(chroma, this.#colLong, 12);
     return chroma;
+  }
+
+  #noisiness(): Float32Array {
+    const noisiness = Float32Array.from(this.#colNoise, (sum, c) => {
+      const count = this.#colLong[c] as number;
+      return count ? sum / count : 0;
+    });
+    fillGaps(noisiness, this.#colLong, 1);
+    return noisiness;
   }
 
   #flux(): Float32Array {

@@ -19,12 +19,42 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], ...desktop } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'], ...desktop } },
+    {
+      name: 'firefox',
+      use: {
+        ...devices['Desktop Firefox'],
+        ...desktop,
+        // Firefox opens a WebP in a new tab after saving it, and then reports no download.
+        launchOptions: {
+          firefoxUserPrefs: { 'browser.download.viewableInternally.enabledTypes': '' },
+        },
+      },
+    },
     { name: 'webkit', use: { ...devices['Desktop Safari'], ...desktop } },
     {
       name: 'phone',
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } },
-      testMatch: ['responsive.spec.ts', 'workspace.spec.ts'],
+      testMatch: [
+        'studio.spec.ts',
+        'studio-controls.spec.ts',
+        'studio-sheet.spec.ts',
+        'studio-inspector.spec.ts',
+        'studio-sound.spec.ts',
+        'studio-import.spec.ts',
+        'studio-playback.spec.ts',
+        'studio-links.spec.ts',
+        'studio-steering.spec.ts',
+        'studio-fonts.spec.ts',
+        'studio-colour.spec.ts',
+        'studio-layout.spec.ts',
+        'studio-presets.spec.ts',
+        'studio-documents.spec.ts',
+        'studio-series.spec.ts',
+        'studio-shell.spec.ts',
+        'studio-own-presets.spec.ts',
+        'studio-motion.spec.ts',
+        'studio-export.spec.ts',
+      ],
     },
   ],
   ...(process.env.SITE_URL

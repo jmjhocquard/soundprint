@@ -6,6 +6,7 @@ playwright-report/
 .env*
 *.log
 .DS_Store
+__pycache__/
 
 # Local agent tooling
 .claude/

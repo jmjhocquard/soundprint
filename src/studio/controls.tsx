@@ -3,7 +3,34 @@ import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Slider } from '@base-ui/react/slider';
 import { Switch } from '@base-ui/react/switch';
-import { type PointerEvent, type ReactNode, type Ref, useId, useRef } from 'react';
+import {
+  createContext,
+  type PointerEvent,
+  type ReactNode,
+  type Ref,
+  useContext,
+  useId,
+  useRef,
+} from 'react';
+
+const Waiting = createContext(false);
+
+/**
+ * Choices that cannot be changed for now. A browser switches off the fields and
+ * buttons in it, but keys, switches and bars are none of those, so they are told.
+ */
+export function Choices({ disabled, className, children }: ChoicesProps) {
+  return (
+    <Waiting value={disabled}>
+      <fieldset {...{ disabled, className }}>{children}</fieldset>
+    </Waiting>
+  );
+}
+interface ChoicesProps {
+  disabled: boolean;
+  className?: string;
+  children: ReactNode;
+}
 
 /** Says what a control does to screen readers as well. `InfoLine` shows the same words. */
 export function useHint(hint: string | undefined) {
@@ -89,12 +116,15 @@ interface FaderProps {
   max: number;
   step: number;
   unit?: '%' | '°' | undefined;
+  /** A CSS image of what each place on the bar stands for, instead of a filled part. */
+  scale?: string | undefined;
   onChange: (value: number) => void;
 }
 
 /** A slider and a number that are one control. The whole bar can be grabbed. */
-export function Fader({ label, hint, value, rest, min, max, step, unit, onChange }: FaderProps) {
-  const digits = step < 1 ? 1 : 0;
+export function Fader(props: FaderProps) {
+  const { label, hint, value, rest, min, max, step, unit, scale, onChange } = props;
+  const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
   const format: Intl.NumberFormatOptions = {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
@@ -106,11 +136,13 @@ export function Fader({ label, hint, value, rest, min, max, step, unit, onChange
   const share = (rest - min) / (max - min);
   const about = useHint(hint);
   const touch = useTouchGuard(value, onChange);
+  const waiting = useContext(Waiting);
   return (
     <div className="fader" data-hint={hint}>
       {about.note}
       <Slider.Root
         className="fader-slider"
+        disabled={waiting}
         value={value}
         min={min}
         max={max}
@@ -122,15 +154,21 @@ export function Fader({ label, hint, value, rest, min, max, step, unit, onChange
       >
         <Slider.Control
           className="fader-control"
-          onDoubleClick={() => onChange(rest)}
+          onDoubleClick={scale || waiting ? undefined : () => onChange(rest)}
           {...touch.handlers}
         >
           <Slider.Track className="fader-track">
-            <Slider.Indicator className="fader-fill" />
-            <span
-              className="fader-rest"
-              style={{ left: `calc(${share * 100}% + ${2 - share * 4}px)` }}
-            />
+            {scale ? (
+              <span className="fader-scale" style={{ backgroundImage: scale }} />
+            ) : (
+              <>
+                <Slider.Indicator className="fader-fill" />
+                <span
+                  className="fader-rest"
+                  style={{ left: `calc(${share * 100}% + ${2 - share * 4}px)` }}
+                />
+              </>
+            )}
             <Slider.Thumb className="fader-thumb" aria-label={label} aria-describedby={about.id} />
           </Slider.Track>
         </Slider.Control>
@@ -181,6 +219,7 @@ export function Choice<T extends string>({
   const notes = useId();
   return (
     <RadioGroup
+      disabled={useContext(Waiting)}
       className={className}
       aria-label={label}
       value={value}
@@ -224,6 +263,7 @@ export function Toggle({ label, hint, checked, onChange }: ToggleProps) {
       <Switch.Root
         id={id}
         className="switch"
+        disabled={useContext(Waiting)}
         aria-describedby={about.id}
         checked={checked}
         onCheckedChange={onChange}
@@ -275,8 +315,19 @@ interface ButtonProps {
   pressed?: boolean;
   className?: string;
   ref?: Ref<HTMLButtonElement>;
-  onClick: () => void;
+  /** `detail` counts presses in quick succession. */
+  onClick: (event: { detail: number }) => void;
 }
+
+/**
+ * For a button that takes the place of the one that began something. The second
+ * half of a double click there was not meant to end it again.
+ */
+export const onSinglePress =
+  (action: () => void) =>
+  ({ detail }: { detail: number }): void => {
+    if (detail < 2) action();
+  };
 
 export function Button({
   label,
@@ -291,6 +342,7 @@ export function Button({
   onClick,
 }: ButtonProps) {
   const about = useHint(hint);
+  // A bare icon says what it is in the line of hints too, for those who have no pointer.
   return (
     <button
       ref={ref}
@@ -299,7 +351,7 @@ export function Button({
       aria-disabled={disabled || undefined}
       aria-pressed={pressed}
       aria-describedby={about.id}
-      data-hint={hint}
+      data-hint={hint ?? (bare ? label : undefined)}
       onClick={disabled ? undefined : onClick}
       {...(bare ? { 'aria-label': label, title: label } : {})}
     >

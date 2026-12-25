@@ -1,20 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { familyOf } from '../src/art/families.ts';
-import { contrast } from '../src/sheet/compose.ts';
-import { PALETTES, type Settings } from '../src/sheet/options.ts';
-import { PRESETS, presetsOf } from '../src/sheet/presets.ts';
-import {
-  applyPreset,
-  applyVariation,
-  decodeSettings,
-  encodeSettings,
-  openingSettings,
-  SEED_MAX,
-  snap,
-} from '../src/studio/settings.ts';
+import { snap } from '../src/art/vary.ts';
+import { contrast } from '../src/doc/colour.ts';
+import { PALETTES, type Settings } from '../src/v1/options.ts';
+import { PRESETS } from '../src/v1/presets.ts';
+import { decodeSettings, openingSettings, SEED_MAX } from '../src/v1/settings.ts';
+import { applyVariation, encodeSettings } from './support/v1/settings.ts';
 
 const WORDS = { title: 'Nuit – 夜 "&<', artist: 'Ångström', note: '14 March' };
-const NO_HOLDS = { colour: false, type: false };
 const open = (preset = 'headland') => openingSettings(WORDS, preset);
 const pack = (value: unknown) =>
   Buffer.from(JSON.stringify(value)).toString('base64url').replace(/=+$/, '');
@@ -39,7 +32,7 @@ describe('presets', () => {
   it('gives every family several presets with names of their own', () => {
     expect(new Set(PRESETS.map(({ name }) => name)).size).toBe(PRESETS.length);
     for (const family of ['strata', 'orbit', 'raster', 'field', 'score', 'phase'] as const) {
-      expect(presetsOf(family).length).toBeGreaterThanOrEqual(3);
+      expect(PRESETS.filter(({ look }) => look.family === family).length).toBeGreaterThanOrEqual(3);
     }
   });
 
@@ -47,22 +40,6 @@ describe('presets', () => {
     for (const { name, paper, inks } of PALETTES) {
       expect(contrast(paper, inks[0]), name).toBeGreaterThanOrEqual(4.5);
     }
-  });
-
-  it('keeps colours or type when they are held', () => {
-    const mine: Settings = {
-      ...open(),
-      palette: 'signal',
-      colours: { paper: '#101010', inks: ['#FFFFFF', '#FF0000', '#00FF00'] },
-      voice: 'gothic',
-      template: 'index',
-    };
-    const loose = applyPreset(mine, 'knot', NO_HOLDS);
-    expect(loose).toMatchObject({ family: 'phase', colours: null, title: WORDS.title });
-    expect(loose.voice).not.toBe('gothic');
-    const held = applyPreset(mine, 'knot', { colour: true, type: true });
-    expect(held).toMatchObject({ palette: 'signal', voice: 'gothic', template: 'index' });
-    expect(held.colours).toEqual(mine.colours);
   });
 });
 

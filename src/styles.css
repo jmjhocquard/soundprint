@@ -71,6 +71,14 @@ button:disabled {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
+::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+/* A heading only takes the focus when what had it is gone. */
+[tabindex="-1"]:is(h1, h2):focus {
+  outline: 0;
+}
 .transport :focus-visible,
 .message :focus-visible {
   outline-color: #fff;
@@ -87,28 +95,10 @@ button:disabled {
 
 /* ------------------------------------------------------------- Workspace */
 
-.studio {
-  display: grid;
-  height: 100dvh;
-  /* Touch areas reach past the controls at the edges, but the page must not. */
-  overflow: clip;
-  grid-template: "header header header" 48px "shelf stage inspector" minmax(0, 1fr) "transport transport transport" auto / 224px minmax(
-      0,
-      1fr
-    ) 296px;
-}
 .header {
   grid-area: header;
 }
-.shelf {
-  grid-area: shelf;
-}
-.stage {
-  grid-area: stage;
-}
-.inspector {
-  grid-area: inspector;
-}
+
 .transport {
   /* The handles' touch areas reach past the edge. The page must not grow for them. */
   overflow-x: clip;
@@ -151,16 +141,6 @@ button:disabled {
   border: 0;
   border-radius: var(--radius);
   background: var(--well);
-}
-.sound-name {
-  overflow: hidden;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sound-facts {
-  color: var(--soft);
-  white-space: nowrap;
 }
 
 /* ---------------------------------------------------------------- Buttons */
@@ -217,9 +197,7 @@ button:disabled {
   .sound:hover {
     background: var(--well-deep);
   }
-  .sound:hover .sound-facts {
-    color: var(--ink);
-  }
+
   .button-solid:hover:not(:disabled, [aria-disabled="true"]) {
     background: #323634;
   }
@@ -227,23 +205,6 @@ button:disabled {
 
 /* ---------------------------------------------------------------- Library */
 
-.shelf {
-  padding: 10px 12px 12px;
-  border-right: 1px solid var(--line);
-  overflow: hidden;
-}
-.library {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  height: 100%;
-  min-height: 0;
-}
-.families {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-}
 .key {
   display: flex;
   align-items: center;
@@ -264,123 +225,9 @@ button:disabled {
 .key:focus-visible {
   z-index: 1;
 }
-.families .key {
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 0 6px;
-}
-.glyph {
-  width: 30px;
-  height: 30px;
-}
-.family-hint {
-  min-height: 4.2em;
-  color: var(--soft);
-  text-wrap: pretty;
-}
-.presets {
-  display: grid;
-  flex: 1;
-  grid-template-columns: repeat(2, 1fr);
-  align-content: start;
-  gap: 10px 8px;
-  min-height: 0;
-  margin: 0 -6px;
-  padding: 4px 6px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-.preset {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-  border-radius: 1px;
-  cursor: pointer;
-}
-.preset[data-checked] .thumb {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-.preset:focus-visible {
-  outline-offset: 5px;
-}
-.preset-name {
-  font-weight: 500;
-}
-.preset[data-checked] .preset-name {
-  font-weight: 600;
-}
-.thumb {
-  display: block;
-  width: 100%;
-  background: var(--well);
-}
-.thumb canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  transition: opacity 160ms;
-}
-.thumb canvas[data-ready="true"] {
-  opacity: 1;
-}
-.variation {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-}
-.variation .number {
-  width: 48px;
-}
-.variation-label {
-  flex: 1;
-  font-weight: 500;
-}
 
 /* ------------------------------------------------------------------ Stage */
 
-.stage {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  background: var(--bench);
-}
-.bench {
-  display: grid;
-  flex: 1;
-  place-items: center;
-  min-height: 0;
-  margin: 24px 24px 40px;
-}
-.sheet {
-  position: relative;
-  box-shadow:
-    0 1px 1px rgb(18 20 19 / 25%),
-    0 10px 24px -8px rgb(18 20 19 / 35%);
-}
-.sheet canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.stage-note {
-  position: absolute;
-  right: 52px;
-  bottom: 11px;
-  left: 52px;
-  color: var(--soft);
-  text-align: center;
-}
-.alone {
-  position: absolute;
-  right: 8px;
-  bottom: 5px;
-}
 .messages {
   position: absolute;
   bottom: 10px;
@@ -391,11 +238,14 @@ button:disabled {
   max-width: calc(100% - 24px);
   transform: translateX(-50%);
 }
-.notes {
+.messages > div {
   display: grid;
   gap: 8px;
-  justify-items: center;
 }
+.messages > div:empty {
+  margin-bottom: -8px;
+}
+
 .message {
   display: flex;
   align-items: center;
@@ -423,72 +273,9 @@ button:disabled {
 .message-alert .button {
   background: rgb(0 0 0 / 28%);
 }
-.progress {
-  flex: none;
-  width: 120px;
-  height: 4px;
-  background: rgb(255 255 255 / 22%);
-  overflow: hidden;
-}
-.progress span {
-  display: block;
-  height: 100%;
-  background: var(--panel);
-  transform-origin: left;
-  transition: transform 120ms linear;
-}
-.studio[data-alone="true"] {
-  grid-template: "stage" minmax(0, 1fr) "transport" auto / minmax(0, 1fr);
-}
-.studio[data-alone="true"] :is(.header, .shelf, .inspector, .stage-note) {
-  display: none;
-}
 
 /* -------------------------------------------------------------- Inspector */
 
-.inspector {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border-left: 1px solid var(--line);
-}
-.tabs {
-  display: flex;
-  flex: none;
-  gap: 4px;
-  padding: 10px 12px 0;
-}
-.tab {
-  flex: 1;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius);
-  font-weight: 500;
-  background: transparent;
-}
-.tab[data-active] {
-  color: var(--panel);
-  background: var(--ink);
-}
-.panels {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 12px;
-}
-.panel:has(.library) {
-  height: 100%;
-}
-.panel:focus-visible {
-  outline-offset: -3px;
-}
 .group {
   display: flex;
   flex-direction: column;
@@ -557,6 +344,12 @@ button:disabled {
 .fader-thumb {
   width: 4px;
   height: 100%;
+}
+/* What each place stands for, under the name. */
+.fader-scale {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--strip-height) + 3px);
 }
 /* The value line stays in the strip under the name, so it never crosses the letters. */
 .fader-thumb::before {
@@ -666,77 +459,6 @@ input[type="text"]:focus-visible {
   padding: 0 9px;
 }
 
-.palettes {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-}
-.palettes .key {
-  height: 40px;
-  padding: 0;
-  background: none;
-}
-.palette {
-  display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  width: 100%;
-  height: 100%;
-  padding: 0 9px;
-  border-radius: 1px;
-  box-shadow: inset 0 0 0 1px rgb(18 20 19 / 16%);
-}
-.palette span {
-  flex: 1;
-  height: 78%;
-}
-.palette span:nth-child(2) {
-  height: 52%;
-}
-.palette span:nth-child(3) {
-  height: 28%;
-}
-.palettes .key[data-checked] {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-.palettes .key:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 5px;
-}
-.inks {
-  display: grid;
-  gap: 4px;
-}
-.ink {
-  display: grid;
-  grid-template-columns: 54px minmax(0, 1fr) 82px;
-  align-items: center;
-  gap: 10px;
-}
-.ink input[type="color"] {
-  width: 100%;
-  height: var(--row);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius);
-  cursor: pointer;
-  background: none;
-}
-.ink input::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-.ink input::-webkit-color-swatch {
-  border: 1px solid rgb(18 20 19 / 22%);
-  border-radius: var(--radius);
-}
-.ink input::-moz-color-swatch {
-  border: 1px solid rgb(18 20 19 / 22%);
-  border-radius: var(--radius);
-}
-.ink .number {
-  width: 82px;
-}
 .caution {
   padding: 8px 10px;
   border: 1px solid var(--alert);
@@ -746,57 +468,6 @@ input[type="text"]:focus-visible {
 .hold {
   justify-content: flex-start;
   background: var(--well);
-}
-
-.voices {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 4px;
-}
-.voices .key {
-  height: 42px;
-  padding: 0 8px;
-}
-.specimen {
-  width: 100%;
-  height: 28px;
-}
-.plans {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-}
-.plans .key,
-.formats .key {
-  flex-direction: column;
-  gap: 5px;
-  padding: 7px 0 5px;
-}
-.plan {
-  width: 26px;
-}
-.plan-sheet {
-  fill: none;
-  stroke: currentColor;
-}
-.plan-art {
-  fill: currentColor;
-  opacity: 0.32;
-}
-.plan-words {
-  fill: currentColor;
-}
-.formats {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 4px;
-}
-.formats .key {
-  justify-content: flex-end;
-  height: 52px;
-}
-.format-shape {
-  border: 1.5px solid currentColor;
 }
 
 /* -------------------------------------------------------------- Transport */
@@ -1032,20 +703,7 @@ input[type="text"]:focus-visible {
 .export .popup-title {
   margin: 0;
 }
-.files {
-  display: grid;
-  gap: 4px;
-}
-.files .key {
-  display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
-  gap: 8px;
-  min-height: 36px;
-  text-align: left;
-}
-.files strong {
-  font-weight: 600;
-}
+
 .export-foot {
   position: sticky;
   z-index: 2;
@@ -1082,21 +740,11 @@ input[type="text"]:focus-visible {
 /* ------------------------------------------------- Narrower desktop, tablet */
 
 @media (max-width: 1199px) {
-  .studio {
-    grid-template-columns: 188px minmax(0, 1fr) 272px;
-  }
   .header h1 {
     width: 168px;
   }
-  .bench {
-    margin: 16px 16px 40px;
-  }
 }
-@media (min-width: 1600px) {
-  .studio {
-    grid-template-columns: 264px minmax(0, 1fr) 328px;
-  }
-}
+
 @media (max-height: 760px) {
   .transport {
     min-height: 84px;
@@ -1106,50 +754,6 @@ input[type="text"]:focus-visible {
   }
 }
 
-/* Tablet upright: the sheet on top, library and settings side by side under it. */
-@media (min-width: 760px) and (max-width: 959px) {
-  .studio {
-    grid-template: "header header" 52px "stage stage" minmax(0, 1fr) "transport transport" auto "shelf inspector" min(
-        42dvh,
-        420px
-      ) / minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .inspector {
-    border-left: 0;
-  }
-  .sound-facts {
-    display: none;
-  }
-  .families {
-    grid-template-columns: repeat(6, 1fr);
-  }
-  .family-hint {
-    min-height: 0;
-  }
-  .presets {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-
-/* Phone: the sheet never leaves the screen. Settings dock under it. */
-@media (max-width: 759px) and (min-height: 501px) {
-  .studio {
-    grid-template: "header" 52px "stage" minmax(0, 1fr) "transport" auto "inspector" clamp(
-        236px,
-        41dvh,
-        390px
-      ) / minmax(0, 1fr);
-  }
-}
-/* Phone on its side: sheet left, settings right. */
-@media (max-height: 500px) and (min-width: 560px) {
-  .studio {
-    grid-template: "header header" 48px "stage inspector" minmax(0, 1fr) "stage transport" auto / minmax(
-        0,
-        1fr
-      ) minmax(300px, 46%);
-  }
-}
 @media (max-width: 759px), (max-height: 500px) {
   .header {
     gap: 4px;
@@ -1159,21 +763,12 @@ input[type="text"]:focus-visible {
     width: auto;
     margin-right: 4px;
   }
-  .sound-facts,
-  .stage-note {
-    display: none;
-  }
+
   .header .button-solid span {
     position: absolute;
     clip-path: inset(50%);
   }
-  .bench {
-    margin: 10px 12px;
-  }
-  .alone {
-    right: 2px;
-    bottom: 2px;
-  }
+
   /* At the top, clear of the button below. */
   .messages {
     top: 8px;
@@ -1186,48 +781,13 @@ input[type="text"]:focus-visible {
   .message p {
     flex: 1 1 100%;
   }
-  .inspector {
-    border-left: 0;
-  }
-  .tabs {
-    gap: 2px;
-    padding: 6px 8px 0;
-  }
-  .panel {
-    padding: 10px 12px;
-  }
+
   .info {
     --lines: 2;
     padding: 5px 12px 6px;
     line-height: 1.3;
   }
-  .panel:has(.library),
-  .library {
-    height: auto;
-  }
-  .families {
-    grid-template-columns: repeat(6, 1fr);
-  }
-  .families .key {
-    font-size: 12px;
-  }
-  .glyph {
-    width: 24px;
-    height: 24px;
-  }
-  .family-hint {
-    display: none;
-  }
-  .presets {
-    display: flex;
-    flex: none;
-    margin: 0 -12px;
-    padding: 5px 12px;
-    overflow: auto hidden;
-  }
-  .preset {
-    flex: 0 0 84px;
-  }
+
   .transport {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 12px;
@@ -1291,16 +851,6 @@ input[type="text"]:focus-visible {
   .export {
     width: min(560px, calc(100vw - 16px));
   }
-  .files {
-    grid-template-columns: 1fr 1fr;
-  }
-  .files .key {
-    grid-template-columns: 34px minmax(0, 1fr);
-    row-gap: 0;
-  }
-  .files strong {
-    grid-row: span 2;
-  }
 }
 /*
  * A desktop window zoomed to 400% is this small. Nothing fits beside anything
@@ -1319,21 +869,6 @@ input[type="text"]:focus-visible {
   body {
     overflow: auto;
   }
-  .studio,
-  .studio[data-alone="true"] {
-    display: block;
-    height: auto;
-    overflow: visible;
-  }
-  .stage {
-    height: max(200px, 88dvh);
-  }
-  .panels {
-    overflow: visible;
-  }
-  .files {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* Fingers need more room than pointers. */
@@ -1343,8 +878,7 @@ input[type="text"]:focus-visible {
     --strip-height: 12px;
   }
   .button,
-  .sound,
-  .tab {
+  .sound {
     min-height: 44px;
   }
   .button-bare {
@@ -1366,26 +900,16 @@ input[type="text"]:focus-visible {
   .switch-thumb[data-checked] {
     transform: translateX(20px);
   }
-  .palettes .key {
-    height: 48px;
-  }
+
   .menu-item {
     padding-block: 11px;
   }
-  .files .key {
-    min-height: 48px;
-  }
+
   .fader {
     grid-template-columns: minmax(0, 1fr) 64px;
   }
   .number {
     width: 64px;
-  }
-  .ink {
-    grid-template-columns: 54px minmax(0, 1fr) 96px;
-  }
-  .ink .number {
-    width: 96px;
   }
 }
 
@@ -1393,6 +917,7 @@ input[type="text"]:focus-visible {
   *,
   *::before,
   *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: whoever asks for less motion gets it everywhere, whatever a rule for one part says */
     transition-duration: 0.01ms !important;
   }
 }
@@ -1400,7 +925,6 @@ input[type="text"]:focus-visible {
 @media (forced-colors: active) {
   .key,
   .button,
-  .tab,
   .sound,
   .play,
   .switch,
@@ -1411,20 +935,10 @@ input[type="text"]:focus-visible {
   .popup {
     border: 1px solid ButtonBorder;
   }
-  .palettes .key {
-    border: 0;
-  }
-  .palette,
-  .thumb,
-  .sheet,
-  .ink input[type="color"] {
-    forced-color-adjust: none;
-  }
+
   .key[data-checked],
-  .tab[data-active],
   .button[aria-pressed="true"],
-  .switch[data-checked],
-  .preset[data-checked] .thumb {
+  .switch[data-checked] {
     outline: 3px solid Highlight;
   }
   .button[aria-disabled="true"],
@@ -1435,8 +949,7 @@ input[type="text"]:focus-visible {
   .fader-thumb::before,
   .switch-thumb,
   .passage-thumb,
-  .passage-fill,
-  .progress span {
+  .passage-fill {
     background: CanvasText;
   }
   .fader-fill::before {
@@ -1448,6 +961,22 @@ input[type="text"]:focus-visible {
   }
   .switch-thumb {
     height: 14px;
+  }
+  /* These show colours, which are what they are about. */
+  .chip,
+  .swatches,
+  .swatches span {
+    forced-color-adjust: none;
+  }
+  .forms-item[data-highlighted],
+  .fonts-item[data-highlighted],
+  .browser-row[aria-selected="true"],
+  .browser-shelf[aria-pressed="true"],
+  .layer[data-chosen],
+  .dock button[aria-pressed="true"],
+  .splitter:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
   .menu-item[data-highlighted] {
     color: HighlightText;

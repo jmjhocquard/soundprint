@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { FAMILIES } from '../src/art/families.ts';
 import { type ArtRequest, generate } from '../src/art/generate.ts';
 import { type Layer, pointCount, Shapes } from '../src/art/geometry.ts';
+import { threeInks } from '../src/art/inks.ts';
 import { isolines, relax } from '../src/art/isolines.ts';
 import { extract } from '../src/audio/extract.ts';
 import { createRandom } from '../src/audio/random.ts';
 import type { SoundMap } from '../src/audio/soundmap.ts';
-import { sheetSize } from '../src/sheet/options.ts';
-import { PRESETS } from '../src/sheet/presets.ts';
+import { PRESETS } from '../src/v1/presets.ts';
 import { DEMO_IDS, demoMap, silentMap } from './support/sounds.ts';
+import { sheetSize } from './support/v1/settings.ts';
 import { sine } from './support/wav.ts';
 
 const { width, height } = sheetSize('fourfive', false);
@@ -21,7 +22,7 @@ function request(id: string, patch: Partial<ArtRequest> = {}): ArtRequest {
   const { family, form, params, inks, reading } = preset.look;
   const whole = { from: 0, to: 1 };
   return {
-    ...{ family, form, params, inks, reading },
+    ...{ family, form, params, inks: threeInks(inks), reading },
     ...{ seed: 0, range: whole, box: BOX, unit: width / 1000 },
     ...patch,
   };
@@ -93,7 +94,7 @@ describe('every preset', () => {
 
   it('only uses inks it was told to', () => {
     for (const { id } of PRESETS) {
-      const layers = generate(demoMap('glasswork'), request(id, { inks: 'one' }));
+      const layers = generate(demoMap('glasswork'), request(id, { inks: threeInks('one') }));
       expect(
         layers.every(({ ink }) => ink === 0 || ['jacquard', 'weave', 'partbook'].includes(id)),
         id,
@@ -211,7 +212,10 @@ describe('growth rings', () => {
     const sound = Float32Array.from({ length: RATE * 8 }, (_, i) =>
       i < RATE * 4 ? (low[i] as number) : (high[i - RATE * 4] as number),
     );
-    const layers = generate(extract([sound], RATE), request('heartwood', { inks: 'pitch' }));
+    const layers = generate(
+      extract([sound], RATE),
+      request('heartwood', { inks: threeInks('pitch') }),
+    );
     const inksIn = (from: number, to: number) =>
       layers
         .filter(({ times }) => times.some((time) => time > from && time < to))

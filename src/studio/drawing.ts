@@ -10,9 +10,13 @@ interface Job {
   fail: (reason: Error) => void;
 }
 
+/** Starts the name of a lane that can wait, such as one for a small sample. */
+export const BEHIND = '~';
+
 /**
  * Draws in a worker, one job at a time. Each lane keeps only its newest
- * waiting job, so a fast drag never builds a queue. The main lane goes first.
+ * waiting job, so a fast drag never builds a queue. The main lane goes first,
+ * and those that start with `BEHIND` wait for all others.
  */
 export class Drawing {
   readonly #worker = new Worker(new URL('./drawing.worker.ts', import.meta.url), {
@@ -61,6 +65,12 @@ export class Drawing {
     });
   }
 
+  /** Gives up a job that has not begun. */
+  drop(lane: string): void {
+    this.#waiting.get(lane)?.settle(null);
+    this.#waiting.delete(lane);
+  }
+
   close(): void {
     this.#worker.terminate();
   }
@@ -77,7 +87,10 @@ export class Drawing {
       this.#waiting.clear();
       return;
     }
-    const lane = this.#waiting.has('main') ? 'main' : this.#waiting.keys().next().value;
+    const lanes = [...this.#waiting.keys()];
+    const lane = this.#waiting.has('main')
+      ? 'main'
+      : (lanes.find((name) => !name.startsWith(BEHIND)) ?? lanes[0]);
     if (lane === undefined) return;
     const job = this.#waiting.get(lane) as Job;
     this.#waiting.delete(lane);

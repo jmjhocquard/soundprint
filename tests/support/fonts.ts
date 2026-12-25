@@ -1,10 +1,6 @@
 import { readFileSync } from 'node:fs';
-import type { Face } from '../../src/sheet/model.ts';
-import {
-  createTypesetter,
-  type FontFiles,
-  type SystemMeasure,
-} from '../../src/sheet/typesetter.ts';
+import type { Face } from './v1/model.ts';
+import { createTypesetter, type FontFiles, type SystemMeasure } from './v1/typesetter.ts';
 
 const FILES: Record<Face, readonly [string, number]> = {
   grotesk: ['schibsted-grotesk', 900],

@@ -2,33 +2,43 @@ import { Slider } from '@base-ui/react/slider';
 import { PauseIcon } from '@phosphor-icons/react/dist/csr/Pause';
 import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
 import { StampIcon } from '@phosphor-icons/react/dist/csr/Stamp';
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import type { Range } from '../art/passage.ts';
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
+import { type Range, SHORTEST_PASSAGE } from '../art/passage.ts';
 import { COLUMNS, type SoundMap } from '../audio/soundmap.ts';
-import { formatDuration } from '../sheet/figures.ts';
+import { formatDuration } from '../doc/figures.ts';
 import { Button, useHint } from './controls.tsx';
 import type { Source } from './sources.ts';
 import { useMedia } from './useMedia.ts';
 import type { Player } from './usePlayer.ts';
 import { useSize } from './useSize.ts';
 
-/** The shortest passage worth drawing, as a share of the sound. */
-const SHORTEST = 0.01;
 const STEP = 0.001;
+const PRINT_ALONG = {
+  label: 'Print along',
+  hint: 'While the sound plays, each mark prints at the moment it was heard.',
+};
 
 interface TransportProps {
-  source: Source;
+  source: Pick<Source, 'map'>;
   range: Range;
   player: Player;
-  follow: boolean;
+  follow?: boolean;
   /** False when the person asked for less motion. Only the playhead moves then. */
-  canFollow: boolean;
-  onFollow: (follow: boolean) => void;
+  canFollow?: boolean;
+  /** What the switch for it is called, and what it says. */
+  followSays?: { label: string; hint: string };
+  /** Left out where nothing prints along. */
+  onFollow?: (follow: boolean) => void;
+  /** Set when only what was measured is here: asks for the file, to hear it as well. */
+  onListen?: (() => void) | undefined;
+  /** In front of everything else. */
+  lead?: ReactNode;
   onRange: (range: Range) => void;
 }
 
 export function Transport(props: TransportProps) {
-  const { source, range, player, follow, canFollow, onFollow, onRange } = props;
+  const { source, range, player, follow = false, canFollow = false, onFollow, onRange } = props;
+  const { onListen, followSays = PRINT_ALONG } = props;
   const { map } = source;
   const track = useRef<HTMLDivElement>(null);
   const wave = useRef<HTMLCanvasElement>(null);
@@ -38,7 +48,9 @@ export function Transport(props: TransportProps) {
   const { width, height } = useSize(track);
   const { playing, now } = player;
   const fingers = useMedia('(pointer: coarse)');
-  const playHint = `Plays the passage in a loop.${fingers ? '' : ' The space bar does the same.'}`;
+  const playHint = onListen
+    ? 'The audio itself is not kept, only what was measured in it. Open the file again to hear it.'
+    : `Plays the passage in a loop.${fingers ? '' : ' The space bar does the same.'}`;
   const aboutPlay = useHint(playHint);
   const aboutPassage = useHint('The artwork is drawn from this passage.');
   const whole = range.from <= 0 && range.to >= 1;
@@ -51,6 +63,7 @@ export function Transport(props: TransportProps) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new sound or passage moves the playhead too
   useEffect(() => {
     let frame = 0;
+    let read = -1;
     const show = () => {
       const time = now();
       if (head.current) head.current.style.transform = `translateX(${time * width}px)`;
@@ -58,7 +71,10 @@ export function Transport(props: TransportProps) {
       if (clock.current && clock.current.textContent !== text) clock.current.textContent = text;
       if (seek.current) {
         seek.current.value = String(time);
-        seek.current.setAttribute('aria-valuetext', text);
+        // Screen readers read each change out, so while it plays there are few.
+        const part = Math.floor((time * map.duration) / 5);
+        if (!playing || part !== read) seek.current.setAttribute('aria-valuetext', text);
+        read = part;
       }
       if (playing) frame = requestAnimationFrame(show);
     };
@@ -70,19 +86,22 @@ export function Transport(props: TransportProps) {
     player.seek(time);
     const at = player.now();
     if (head.current) head.current.style.transform = `translateX(${at * width}px)`;
-    if (clock.current) clock.current.textContent = formatClock(at * map.duration);
+    const text = formatClock(at * map.duration);
+    if (clock.current) clock.current.textContent = text;
+    seek.current?.setAttribute('aria-valuetext', text);
   };
 
   return (
     <section className="transport" aria-label="Playback and passage">
+      {props.lead}
       <div className="transport-keys">
         <button
           type="button"
           className="play"
-          aria-label={playing ? 'Pause' : 'Play'}
+          aria-label={onListen ? 'Open the file to hear it' : playing ? 'Pause' : 'Play'}
           data-hint={playHint}
           aria-describedby={aboutPlay.id}
-          onClick={player.toggle}
+          onClick={onListen ?? player.toggle}
         >
           {playing ? <PauseIcon size={22} weight="fill" /> : <PlayIcon size={22} weight="fill" />}
           {aboutPlay.note}
@@ -95,16 +114,18 @@ export function Transport(props: TransportProps) {
               : `${formatDuration(range.from * map.duration)}\u2013${formatDuration(range.to * map.duration)}`}
           </span>
         </p>
-        <Button
-          bare
-          className="follow"
-          label="Print along"
-          hint="While the sound plays, each mark prints at the moment it was heard."
-          icon={<StampIcon size={18} />}
-          pressed={follow && canFollow}
-          disabled={!canFollow}
-          onClick={() => onFollow(!follow)}
-        />
+        {onFollow && (
+          <Button
+            bare
+            className="follow"
+            label={followSays.label}
+            hint={followSays.hint}
+            icon={<StampIcon size={18} />}
+            pressed={follow && canFollow}
+            disabled={!canFollow}
+            onClick={() => onFollow(!follow)}
+          />
+        )}
       </div>
 
       <div className="tape">
@@ -117,7 +138,7 @@ export function Transport(props: TransportProps) {
           max={1}
           step={STEP}
           largeStep={0.05}
-          minStepsBetweenValues={SHORTEST / STEP}
+          minStepsBetweenValues={SHORTEST_PASSAGE / STEP}
           thumbCollisionBehavior="none"
           onValueChange={([from, to]) => onRange({ from: from as number, to: to as number })}
         >

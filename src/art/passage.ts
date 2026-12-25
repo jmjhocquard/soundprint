@@ -13,6 +13,9 @@ export interface Range {
   to: number;
 }
 
+/** The shortest passage worth drawing, as a share of the sound. */
+export const SHORTEST_PASSAGE = 0.01;
+
 export interface Reading {
   /** Levels at or below this print as nothing, 0 to 1. */
   floor: number;
@@ -38,10 +41,63 @@ export interface Landmark extends Onset {
 export class Passage {
   readonly map: SoundMap;
   readonly range: Range;
+  /** How much is heard of each moment, 0 to 1. Without it, all of everything. */
+  readonly #gain: ((time: number) => number) | null;
 
-  constructor(map: SoundMap, range: Range = { from: 0, to: 1 }) {
+  constructor(
+    map: SoundMap,
+    range: Range = { from: 0, to: 1 },
+    gain: ((time: number) => number) | null = null,
+  ) {
     this.map = map;
     this.range = range;
+    this.#gain = gain;
+  }
+
+  /** The same passage while only some of it is heard. What is loud and quiet stays measured by the whole. */
+  hushed(gain: (time: number) => number): Passage {
+    return new Passage(this.map, this.range, gain);
+  }
+
+  /**
+   * All of it, whatever is heard now. What places, orders or scales the marks of
+   * a drawing goes by this, so that they change in size but never jump about.
+   */
+  get whole(): Passage {
+    return this.#gain ? new Passage(this.map, this.range) : this;
+  }
+
+  /** How much is heard of a moment, 0 to 1. */
+  heard(time: number): number {
+    return this.#gain ? this.#gain(time) : 1;
+  }
+
+  /** A part of it, given in its own times. */
+  part(from: number, to: number): Passage {
+    const span = this.range.to - this.range.from;
+    const range = { from: this.range.from + from * span, to: this.range.from + to * span };
+    const gain = this.#gain;
+    return new Passage(this.map, range, gain && ((time) => gain(from + time * (to - from))));
+  }
+
+  /** Lowers the values of rows that run through the passage by what is heard. */
+  hush<T extends Float32Array>(values: T, columns: number): T {
+    if (!this.#gain) return values;
+    const gain = this.#gain;
+    const shares = Float32Array.from({ length: columns }, (_, c) => gain((c + 0.5) / columns));
+    for (let i = 0; i < values.length; i++) {
+      (values[i] as number) *= shares[i % columns] as number;
+    }
+    return values;
+  }
+
+  #heard<T extends Onset>(moments: readonly T[]): T[] {
+    const gain = this.#gain;
+    if (!gain) return [...moments];
+    return moments.flatMap((moment) => {
+      const share = gain(moment.time);
+      return share < 0.02 ? [] : { ...moment, strength: moment.strength * share };
+    });
   }
 
   get silent(): boolean {
@@ -68,7 +124,7 @@ export class Passage {
     const out = level.map((value) =>
       value > 0 ? Math.max(0, 1 + (20 * Math.log10(value / most)) / 48) : 0,
     );
-    return blur > 0 ? smooth(out, count, 1, blur * count) : out;
+    return this.hush(blur > 0 ? smooth(out, count, 1, blur * count) : out, count);
   }
 
   /**
@@ -76,6 +132,18 @@ export class Passage {
    * passage and of the band scale.
    */
   grid(columns: number, rows: number, reading: Reading, blurTime = 0, blurPitch = 0): Grid {
+    const values = this.#levels(columns, rows, reading, blurTime, blurPitch);
+    this.hush(values, columns);
+    return { columns, rows, values, at: sampler(values, columns, rows) };
+  }
+
+  #levels(
+    columns: number,
+    rows: number,
+    reading: Reading,
+    blurTime: number,
+    blurPitch: number,
+  ): Float32Array {
     const { spectrum } = this.map;
     // Average over time first, for every band, then resample the bands.
     const byBand = new Float32Array(columns * BANDS);
@@ -126,10 +194,14 @@ export class Passage {
         values[i] = level ** contrast;
       }
     } else values.fill(0);
-    return { columns, rows, values, at: sampler(values, columns, rows) };
+    return values;
   }
 
   onsets(): Onset[] {
+    return this.#heard(this.#attacks());
+  }
+
+  #attacks(): Onset[] {
     const { from, to } = this.range;
     return this.map.onsets
       .filter(({ time }) => time >= from && time <= to)
@@ -141,16 +213,20 @@ export class Passage {
    * sustained music the places where a register swells to its loudest.
    */
   landmarks(count: number): Landmark[] {
+    return this.#heard(this.#shaping(count));
+  }
+
+  #shaping(count: number): Landmark[] {
     const strongest = (list: Landmark[]) =>
       list
         .sort((a, b) => b.strength - a.strength)
         .slice(0, count)
         .sort((a, b) => a.time - b.time);
-    const onsets = this.onsets();
+    const onsets = this.#attacks();
     if (onsets.length >= Math.min(8, count)) return strongest(onsets);
 
     const [columns, rows] = [96, 16];
-    const { values } = this.grid(columns, rows, { floor: 0.15, contrast: 1 }, 0.012, 0.03);
+    const values = this.#levels(columns, rows, { floor: 0.15, contrast: 1 }, 0.012, 0.03);
     const pan = this.track(this.map.balance, columns);
     const swells: Landmark[] = [];
     for (let r = 0; r < rows; r++) {
@@ -191,7 +267,9 @@ export class Passage {
   /** Index of the section that holds a time, and how many there are. */
   sectionAt(time: number, sections = this.sections()): number {
     let index = 0;
-    while (index < sections.length - 2 && time >= (sections[index + 1] as number)) index++;
+    // A mark exactly on a boundary may not change sides with the rounding of its place.
+    const at = time + 1e-9;
+    while (index < sections.length - 2 && at >= (sections[index + 1] as number)) index++;
     return index;
   }
 

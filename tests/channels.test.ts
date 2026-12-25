@@ -20,5 +20,6 @@ it('returns null for other files and for headers that stop short', () => {
   expect(readChannelCount(new ArrayBuffer(0))).toBeNull();
   expect(readChannelCount(new Uint8Array(500).buffer)).toBeNull();
   expect(readChannelCount(header('OpusHead', []))).toBeNull();
+  expect(readChannelCount(header('OpusHead', [1, 0]))).toBeNull();
   expect(readChannelCount(header('fLaC', [0, 0]))).toBeNull();
 });
