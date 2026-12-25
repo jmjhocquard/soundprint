@@ -4,11 +4,18 @@ import { CircleHalfIcon } from '@phosphor-icons/react/dist/csr/CircleHalf';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { type ReactNode, useRef } from 'react';
-import { MOTIONS, type MotionId } from '../../art/moment.ts';
+import { EASINGS, type EasingId, MOTIONS, type MotionId } from '../../art/moment.ts';
 import { FORMAT_GROUPS, UNITS } from '../../doc/formats.ts';
+import { DIRECTIONS } from '../../doc/motion.ts';
 import type { Strategy } from '../../doc/page.ts';
 import { LIMITS } from '../../doc/read.ts';
-import { DETAIL_FIELDS, type Doc, type LengthUnit, type Motion } from '../../doc/types.ts';
+import {
+  DETAIL_FIELDS,
+  type Direction,
+  type Doc,
+  type LengthUnit,
+  type Motion,
+} from '../../doc/types.ts';
 import { FINISHES, finishOf, setFinish } from '../../editor/finish.ts';
 import { addGuide, dropGuide, guidesOf, moveGuide } from '../../editor/guides.ts';
 import { motionOf, setMotion } from '../../editor/motion.ts';
@@ -53,6 +60,8 @@ interface SheetProps extends PanelProps {
   onStrategy(strategy: Strategy): void;
   /** Where the sound is, 0 to 1 through the passage. */
   moment(): number;
+  /** Opens what saves the sheet in motion. */
+  onFilm(): void;
 }
 
 /** The settings of the sheet itself, shown when nothing on it is selected. */
@@ -405,8 +414,8 @@ function Finish({ editor, view }: PanelProps) {
   );
 }
 
-function MotionPart({ editor, view, session, moment }: SheetProps) {
-  const { how, length, depth, still } = motionOf(view.doc);
+function MotionPart({ editor, view, session, moment, onFilm }: SheetProps) {
+  const { how, length, depth, easing, direction, phase, still } = motionOf(view.doc);
   const { range, sound } = view.doc;
   const seconds = (range.to - range.from) * (session.sound(sound?.id)?.map.duration ?? 0);
   const change = (label: string, part: Partial<Motion>, gesture?: string) =>
@@ -441,6 +450,30 @@ function MotionPart({ editor, view, session, moment }: SheetProps) {
         {...percent}
         onChange={(value) => change('Change motion', { depth: value / 100 }, 'motion-depth')}
       />
+      <p className="field-label" aria-hidden="true">
+        How marks come and go
+      </p>
+      <Choice<EasingId>
+        label="How marks come and go"
+        value={easing}
+        options={EASINGS}
+        onChange={(id) => change('Change motion', { easing: id })}
+      />
+      <Pick<Direction>
+        label="Direction"
+        hint={DIRECTIONS.find(({ id }) => id === direction)?.hint ?? ''}
+        value={direction}
+        groups={[{ options: DIRECTIONS.map(({ id, name }) => ({ id, name })) }]}
+        onChange={(id) => change('Change motion', { direction: id })}
+      />
+      <Fader
+        label="Starts at"
+        hint="The moment of the drawing that the start of the sound shows. It goes round from there."
+        value={Math.round(phase * 100)}
+        rest={0}
+        {...percent}
+        onChange={(value) => change('Change motion', { phase: value / 100 }, 'motion-phase')}
+      />
       {still === null ? (
         <>
           <Button
@@ -471,6 +504,11 @@ function MotionPart({ editor, view, session, moment }: SheetProps) {
           />
         </>
       )}
+      <Button
+        label="Save in motion"
+        hint="A film with its sound, or numbered pictures."
+        onClick={onFilm}
+      />
     </Section>
   );
 }

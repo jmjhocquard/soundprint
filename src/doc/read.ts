@@ -12,13 +12,13 @@ import { FEATURE_IDS } from '../art/features.ts';
 import { type InkMode, MOST_STEPS } from '../art/inks.ts';
 import type { Mapping } from '../art/mapping.ts';
 import { isMarkTarget } from '../art/marks.ts';
-import { MOTIONS } from '../art/moment.ts';
+import { EASINGS, MOTIONS } from '../art/moment.ts';
 import type { Range, Reading } from '../art/passage.ts';
 import { INK_MODES, isLive, type Params } from '../art/types.ts';
 import { readPath } from '../scene/outline.ts';
 import { isColour, isHex } from './colour.ts';
 import { layoutOf } from './layouts.ts';
-import { PLAIN_MOTION } from './motion.ts';
+import { DIRECTIONS, PLAIN_MOTION } from './motion.ts';
 import type { Geometry, Home, PageSize, Pin, Pins, Placement } from './page.ts';
 import {
   type Align,
@@ -316,14 +316,14 @@ class DocReader {
   }
 
   #motion(fields: Fields): Motion {
+    const idsOf = <T extends string>(all: readonly { id: T }[]) => all.map(({ id }) => id);
     const motion = {
-      how: fields.choice(
-        'how',
-        MOTIONS.map(({ id }) => id),
-        PLAIN_MOTION.how,
-      ),
+      how: fields.choice('how', idsOf(MOTIONS), PLAIN_MOTION.how),
       length: fields.number('length', 0.01, 1, PLAIN_MOTION.length),
       depth: fields.number('depth', 0, 1, PLAIN_MOTION.depth),
+      easing: fields.choice('easing', idsOf(EASINGS), PLAIN_MOTION.easing),
+      direction: fields.choice('direction', idsOf(DIRECTIONS), PLAIN_MOTION.direction),
+      phase: fields.number('phase', 0, 1, PLAIN_MOTION.phase),
       still: fields.get('still') === null ? null : fields.number('still', 0, 1, 1),
     };
     fields.done();

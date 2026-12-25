@@ -34,7 +34,7 @@ jobs:
       # Firefox refuses to play without a sound output, and runners have none.
       - name: Start a virtual sound output
         run: |
-          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils poppler-utils
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils poppler-utils ffmpeg
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink sink_name=tests
           pactl set-default-sink tests

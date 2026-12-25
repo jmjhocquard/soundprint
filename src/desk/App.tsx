@@ -31,6 +31,7 @@ import { COMMANDS, written } from './commands.ts';
 import { Dock } from './Dock.tsx';
 import { Documents, TROUBLES } from './Documents.tsx';
 import { Export } from './Export.tsx';
+import { Film } from './Film.tsx';
 import {
   DOC_ENDING,
   docFile,
@@ -87,6 +88,7 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
   const [browsing, setBrowsing] = useState(false);
   const [listing, setListing] = useState(false);
   const [lining, setLining] = useState(false);
+  const [filming, setFilming] = useState(false);
   /** What waits until a person has decided about a document that could not be kept. */
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const keeping = useSyncExternalStore(keeper.subscribe, () => keeper.keeping);
@@ -464,6 +466,7 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
           onGone={() => keeper.start(openingDoc(), { force: true })}
         />
         <Series {...{ session, keeper, view }} open={lining} onOpen={setLining} onPick={openKept} />
+        <Film {...{ session, view }} open={filming} onOpen={setFilming} />
         <Unkept leaving={leaving} onStay={() => setLeaving(null)} onSave={save} />
         <input
           ref={picker}
@@ -616,7 +619,15 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
               </Menu.Positioner>
             </Menu.Portal>
           </Menu.Root>
-          <Export session={session} view={view} open={exporting} onOpen={setExporting} />
+          <Export
+            {...{ session, view }}
+            open={exporting}
+            onOpen={setExporting}
+            onFilm={() => {
+              setExporting(false);
+              setFilming(true);
+            }}
+          />
         </div>
       </header>
       <ObjectMenu editor={editor}>
@@ -740,6 +751,7 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
           return (player.now() - from) / (to - from);
         }}
         onPicture={choosePicture}
+        onFilm={() => setFilming(true)}
         hidden={!open.settings}
         end={!compact && <Close panel="settings" onClose={() => showPanel('settings', false)} />}
         foot={!compact && <InfoLine />}

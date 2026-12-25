@@ -316,7 +316,8 @@ function tieKnot(input: ArtInput, frame: Frame, shapes: Sink): void {
   const thick = (x: number, y: number) => {
     const time = clamp(frame.time(x, y));
     const range = (dial('taper', time) / 100) * 0.85;
-    return Math.min(w, h) * 1.25 * (dial('weight', time) / 100) * lerp(1 - range, 1, heard(x, y));
+    const level = heard(x, y) * passage.heard(time);
+    return Math.min(w, h) * 1.25 * (dial('weight', time) / 100) * lerp(1 - range, 1, level);
   };
 
   // How loud each field is as a whole: its middle and the middles of its sides.

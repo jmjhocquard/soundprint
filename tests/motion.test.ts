@@ -3,11 +3,13 @@ import { ALL_FAMILIES, type FamilyId } from '../src/art/families.ts';
 import { generate } from '../src/art/generate.ts';
 import type { Layer } from '../src/art/geometry.ts';
 import { threeInks } from '../src/art/inks.ts';
-import { gainAt, MOTIONS, type Moment } from '../src/art/moment.ts';
+import { EASINGS, gainAt, MOTIONS, type Moment } from '../src/art/moment.ts';
 import { Passage } from '../src/art/passage.ts';
+import { extract } from '../src/audio/extract.ts';
 import { fromClassic } from '../src/doc/classic.ts';
+import { drawnAt, PLAIN_MOTION } from '../src/doc/motion.ts';
 import { readDoc } from '../src/doc/read.ts';
-import type { ArtObject, Doc } from '../src/doc/types.ts';
+import type { ArtObject, Doc, Motion } from '../src/doc/types.ts';
 import { motionOf, setMotion, stillAt } from '../src/editor/motion.ts';
 import { presetFrom } from '../src/editor/ownPresets.ts';
 import { requestOf } from '../src/scene/evaluate.ts';
@@ -50,6 +52,43 @@ describe('how much is heard of each moment', () => {
       return gain(0.5);
     });
     expect(Math.max(...levels)).toBeGreaterThan(Math.min(...levels) + 0.1);
+  });
+  it('comes softly, evenly or at once', () => {
+    const at = (easing: Moment['easing']) => gainAt(moment(easing ? { easing } : {}), whole)(0.575);
+    expect(at('even')).toBeCloseTo(0.25, 6);
+    expect(at('soft')).toBeLessThan(0.2);
+    expect(at('soft')).toBe(at(undefined));
+    expect(at('quick')).toBeGreaterThan(0.5);
+  });
+  it('never flashes with the whole sheet more than three times a second', () => {
+    // A strobe of noise, twelve times a second, is the worst that anyone could open.
+    const strobe = Float32Array.from({ length: 44_100 * 6 }, (_, i) =>
+      Math.floor(i / 1837.5) % 2 ? 0 : Math.sin(i * 0.9) * 0.8,
+    );
+    const maps = [map, demoMap('tidewater'), extract([strobe], 44_100)];
+    for (const sound of maps) {
+      const passage = new Passage(sound);
+      const second = Math.round(1024 / passage.seconds);
+      for (const { id } of EASINGS) {
+        const levels = Array.from({ length: 1024 }, (_, i) =>
+          gainAt(moment({ how: 'pulse', at: i / 1024, length: 0.01, easing: id }), passage)(0.5),
+        );
+        // Three flashes in one second are the limit of WCAG 2.3.1. One is a fall by a tenth and back.
+        for (let from = 0; from + second <= levels.length; from++) {
+          let [flashes, high, low] = [0, levels[from] as number, levels[from] as number];
+          for (const level of levels.slice(from, from + second)) {
+            if (low >= high - 0.1) {
+              high = Math.max(high, level);
+              low = level;
+            } else if (level < low) low = level;
+            else if (level > low + 0.1) [flashes, high, low] = [flashes + 1, level, level];
+          }
+          expect(flashes, `${id} from ${from}`).toBeLessThanOrEqual(3);
+        }
+        // Calm enough not to harm, and still a pulse.
+        if (sound === map) expect(Math.max(...levels) - Math.min(...levels)).toBeGreaterThan(0.3);
+      }
+    }
   });
   it('leaves as much as the depth says', () => {
     for (const { id } of MOTIONS) {
@@ -123,12 +162,14 @@ describe('a document in motion', () => {
   const [art] = doc.objects.filter((object): object is ArtObject => object.kind === 'art');
 
   it('is read back as it was, and damaged settings become plain ones', () => {
-    expect(motionOf(doc)).toEqual({ how: 'build', length: 0.08, depth: 1, still: null });
-    for (const one of [setMotion(doc, { how: 'pass', length: 0.3 }), stillAt(doc, 0.4)]) {
+    const plain = { how: 'build', length: 0.08, depth: 1, easing: 'soft', direction: 'forward' };
+    expect(motionOf(doc)).toEqual({ ...plain, phase: 0, still: null });
+    const other = { how: 'pass', length: 0.3, easing: 'quick', direction: 'both' } as const;
+    for (const one of [setMotion(doc, { ...other, phase: 0.25 }), stillAt(doc, 0.4)]) {
       expect(readDoc(JSON.parse(JSON.stringify(one)))).toEqual({ ok: true, doc: one, notes: [] });
     }
     const odd = readDoc({ ...doc, motion: { how: 'fly', length: 9, depth: 'much', still: -1 } });
-    expect(odd.ok && odd.doc.motion).toEqual({ how: 'build', length: 1, depth: 1, still: 0 });
+    expect(odd.ok && odd.doc.motion).toEqual({ ...plain, phase: 0, length: 1, still: 0 });
     expect(odd.ok && odd.notes.length).toBeGreaterThan(0);
   });
   it('asks for the artwork of a moment only once one is kept', () => {
@@ -138,6 +179,19 @@ describe('a document in motion', () => {
     expect(requestOf(art as ArtObject, stillAt(doc, 0.4)).moment?.at).toBe(0.4);
     // At its end a build-up is the drawing itself, and does not have to be drawn again.
     expect(requestOf(art as ArtObject, stillAt(doc, 1))).toEqual(plain);
+  });
+  it('can go back, there and back, and start anywhere', () => {
+    const seen = (part: Partial<Motion>) => {
+      const motion = { ...PLAIN_MOTION, ...part };
+      return [0, 0.25, 0.5, 0.75, 1].map((at) => drawnAt(motion, at));
+    };
+    expect(seen({})).toEqual([0, 0.25, 0.5, 0.75, 1]);
+    expect(seen({ direction: 'back' })).toEqual([1, 0.75, 0.5, 0.25, 0]);
+    expect(seen({ direction: 'both' })).toEqual([0, 0.5, 1, 0.5, 0]);
+    expect(seen({ phase: 0.5 })).toEqual([0.5, 0.75, 1, 0.25, 0.5]);
+    const back = setMotion(doc, { direction: 'back' });
+    expect(requestOf(art as ArtObject, stillAt(back, 0.25)).moment?.at).toBe(0.75);
+    expect(requestOf(art as ArtObject, stillAt(back, 0))).toEqual(requestOf(art as ArtObject, doc));
   });
   it('goes by the time of the sound where an artwork has a passage of its own', () => {
     const own = { ...(art as ArtObject), range: { from: 0.5, to: 1 } };

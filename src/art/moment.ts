@@ -24,6 +24,20 @@ export const MOTIONS = [
 ] as const;
 export type MotionId = (typeof MOTIONS)[number]['id'];
 
+/** How a mark grows from nothing to all of it. */
+export const EASINGS = [
+  { id: 'soft', name: 'Soft', hint: 'Starts slowly and settles slowly.' },
+  { id: 'even', name: 'Even', hint: 'At the same speed all the way.' },
+  { id: 'quick', name: 'Quick', hint: 'Most of a mark is there at once.' },
+] as const;
+export type EasingId = (typeof EASINGS)[number]['id'];
+
+const CURVES: Record<EasingId, (share: number) => number> = {
+  soft: ease,
+  even: clamp,
+  quick: (share) => 1 - (1 - clamp(share)) ** 3,
+};
+
 /** One moment of an artwork in motion. The same one always gives the same marks. */
 export interface Moment {
   how: MotionId;
@@ -33,31 +47,90 @@ export interface Moment {
   length: number;
   /** How far what is not heard goes away. At 1 nothing of it is left. */
   depth: number;
+  /** Soft when nothing is said. */
+  easing?: EasingId;
 }
 
 /** Below this nothing is left of a mark that anyone could see. */
 const GONE = 0.02;
+/**
+ * Seconds over which loudness is evened out at least, and more where it still
+ * flickers. The beat of dance music stays, but a whole sheet that flashes faster
+ * than that could harm somebody.
+ */
+const CALM = 0.1;
 
 /** How much of a mark there is, 0 to 1, by the time it sounds. */
 export function gainAt(moment: Moment, passage: Passage): (time: number) => number {
   const { how, at, depth } = moment;
   const length = Math.max(0.002, moment.length);
+  const curve = CURVES[moment.easing ?? 'soft'];
   const left = 1 - depth;
   const full = (share: number) => left + depth * share;
-  if (how === 'build') return (time) => full(ease(1 - (time - at) / length));
+  if (how === 'build') return (time) => full(curve(1 - (time - at) / length));
   if (how === 'pass') {
     // It comes quickly and goes slowly, as a struck string does.
     const [before, after] = [length * 0.2, length * 0.8];
     return (time) => {
       const past = (((at - time) % 1) + 1) % 1;
       const ahead = 1 - past;
-      return full(Math.max(ease(1 - past / after), ease(1 - ahead / before)));
+      return full(Math.max(curve(1 - past / after), curve(1 - ahead / before)));
     };
   }
-  const track = smooth(passage.loudness(STEPS), STEPS, 1, length * 0.06 * STEPS);
-  const most = track.reduce((a, b) => Math.max(a, b), 0) || 1;
-  const now = full(clamp((track[Math.min(STEPS - 1, Math.floor(at * STEPS))] as number) / most));
+  const pulse = pulseOf(passage, length, moment.easing ?? 'soft');
+  const now = full(pulse[Math.min(STEPS - 1, Math.floor(at * STEPS))] as number);
   return () => now;
+}
+
+/**
+ * How often something goes down by a tenth and up again, in the worst stretch of
+ * so many steps. That is what WCAG 2.3.1 calls a flash, if the whole of it is
+ * taken for brightness, which is the strictest way to look at a drawing.
+ */
+export function flashesIn(levels: Float32Array, stretch: number): number {
+  const ends: number[] = [];
+  let [high, low] = [levels[0] ?? 0, levels[0] ?? 0];
+  levels.forEach((level, i) => {
+    if (low > high - 0.1) {
+      high = Math.max(high, level);
+      low = level;
+    } else if (level < low) low = level;
+    else if (level > low + 0.1) {
+      ends.push(i);
+      [high, low] = [level, level];
+    }
+  });
+  return ends.reduce((most, end, i) => {
+    const first = ends.findIndex((other) => other > end - stretch);
+    return Math.max(most, i - first + 1);
+  }, 0);
+}
+
+const pulses = new WeakMap<object, Map<string, Float32Array>>();
+
+/** The loudness of a passage, evened out until it cannot flash more than three times a second. */
+function pulseOf(passage: Passage, length: number, easing: EasingId): Float32Array {
+  const { map, range, seconds } = passage;
+  const known = pulses.get(map) ?? new Map<string, Float32Array>();
+  pulses.set(map, known);
+  const key = [range.from, range.to, length, easing].join();
+  let pulse = known.get(key);
+  if (!pulse) {
+    const loudness = passage.loudness(STEPS);
+    let calm = Math.max(length * 0.06, CALM / Math.max(CALM, seconds));
+    const second = Math.ceil(STEPS / Math.max(seconds, 1));
+    for (;;) {
+      const track = smooth(loudness, STEPS, 1, calm * STEPS);
+      const most = track.reduce((a, b) => Math.max(a, b), 0) || 1;
+      pulse = track.map((value) => CURVES[easing](value / most));
+      if (calm > 0.5 || flashesIn(pulse, second) <= 3) break;
+      calm *= 1.25;
+    }
+    // Somebody who drags the slider asks for many of them.
+    if (known.size > 40) known.clear();
+    known.set(key, pulse);
+  }
+  return pulse;
 }
 
 /** Finished marks as they are at one moment: thinner lines, smaller dots and shapes. */

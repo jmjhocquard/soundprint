@@ -7,7 +7,7 @@
 import type { FamilyId } from '../art/families.ts';
 import type { InkMode } from '../art/inks.ts';
 import type { Mapping } from '../art/mapping.ts';
-import type { MotionId } from '../art/moment.ts';
+import type { EasingId, MotionId } from '../art/moment.ts';
 import type { Range, Reading } from '../art/passage.ts';
 import type { Params } from '../art/types.ts';
 import type { Home, Pins, Placement } from './page.ts';
@@ -325,6 +325,9 @@ export interface Series {
   sheets: readonly SeriesSheet[];
 }
 
+/** Which way the drawing goes while the sound goes forward. */
+export type Direction = 'forward' | 'back' | 'both';
+
 /** How the artwork goes with its sound while it plays. */
 export interface Motion {
   how: MotionId;
@@ -332,6 +335,10 @@ export interface Motion {
   length: number;
   /** How far what is not heard goes away, 0 to 1. */
   depth: number;
+  easing: EasingId;
+  direction: Direction;
+  /** Where in the drawing it starts, 0 to 1. */
+  phase: number;
   /** A moment that was kept, 0 to 1 through the passage. Null shows the whole drawing. */
   still: number | null;
 }

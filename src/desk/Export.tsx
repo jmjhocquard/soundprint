@@ -15,9 +15,11 @@ interface ExportProps {
   view: View;
   open: boolean;
   onOpen(open: boolean): void;
+  /** Goes on to films. */
+  onFilm(): void;
 }
 
-export function Export({ session, view, open, onOpen }: ExportProps) {
+export function Export({ session, view, open, onOpen, onFilm }: ExportProps) {
   const { page } = view.doc;
   const { scene } = view.shown;
   // By its place in the list, so that it still means the same on another page size.
@@ -146,6 +148,12 @@ export function Export({ session, view, open, onOpen }: ExportProps) {
               <p className="export-status" role="status" data-tone={state?.tone}>
                 {state?.text}
               </p>
+              <Button
+                label="Save in motion"
+                hint="A film with its sound, or numbered pictures."
+                disabled={busy}
+                onClick={onFilm}
+              />
             </div>
           </Popover.Popup>
         </Popover.Positioner>

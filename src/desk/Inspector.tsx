@@ -20,6 +20,8 @@ interface InspectorProps {
   view: View;
   /** Where the sound is, 0 to 1 through the passage. */
   moment(): number;
+  /** Opens what saves the sheet in motion. */
+  onFilm(): void;
   hidden: boolean;
   /** In the first line, beside the name of what is selected. */
   end?: ReactNode;
@@ -29,7 +31,7 @@ interface InspectorProps {
 
 /** The settings of whatever is selected, or of the sheet when nothing is. */
 export function Inspector(props: InspectorProps) {
-  const { session, view, moment, onPicture, hidden, end, foot } = props;
+  const { session, view, moment, onPicture, onFilm, hidden, end, foot } = props;
   const { editor } = session;
   const { doc, shown, selection } = view;
   const objects = selection.flatMap((id) => find(doc, id) ?? []);
@@ -60,7 +62,10 @@ export function Inspector(props: InspectorProps) {
       </div>
       <div className="inspector-body">
         {objects.length === 0 ? (
-          <SheetPanel {...{ session, editor, view, strategy, moment }} onStrategy={setStrategy} />
+          <SheetPanel
+            {...{ session, editor, view, strategy, moment, onFilm }}
+            onStrategy={setStrategy}
+          />
         ) : (
           // Another object starts with fields of its own, not with a number half typed for the last one.
           <div key={selection.join(' ')}>

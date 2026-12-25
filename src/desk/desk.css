@@ -1653,6 +1653,70 @@
   }
 }
 
+/* Saving the sheet in motion */
+.film {
+  display: flex;
+  position: fixed;
+  z-index: 9;
+  top: 50%;
+  left: 50%;
+  flex-direction: column;
+  width: min(440px, 100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 24px 60px -16px rgb(18 20 19 / 55%);
+  transform: translate(-50%, -50%);
+}
+.film-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+/* The fieldset does not scroll by itself in every browser, so it lies in a box that does. */
+.film-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.film-body fieldset {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 16px 16px;
+  border: 0;
+}
+.film-body p {
+  margin: 0;
+}
+.film-body fieldset:disabled {
+  opacity: 0.55;
+}
+.film-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+}
+.film-facts {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+.film-foot .button:not(.button-solid) {
+  background: var(--well);
+}
+.film-foot .export-status {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 /* A question that has to be answered */
 .shade-ask {
   z-index: 10;
@@ -1880,6 +1944,94 @@
   .browser-about {
     margin-inline: -12px;
     padding-inline: 12px;
+  }
+}
+/* A phone on its side is wide but low, so the parts go beside each other again. */
+@media (min-width: 600px) and (max-width: 899px) and (max-height: 499px) {
+  .browser {
+    grid-template: "top top top" auto "rail main about" minmax(0, 1fr) / 148px minmax(0, 1fr) 224px;
+  }
+  .preset-browser.preset-browser {
+    grid-template: "top top" auto "rail main" minmax(0, 1fr) / 148px minmax(0, 1fr);
+  }
+  .browser .browser-top {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-auto-flow: column;
+    padding-block: 5px;
+  }
+  .browser .browser-top > .browser-search,
+  .browser .browser-top > .browser-words {
+    grid-row: auto;
+    grid-column: auto;
+  }
+  .browser-rail:not(.series-rail) {
+    display: block;
+    padding: 6px;
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+    overflow: hidden auto;
+    white-space: normal;
+  }
+  .browser-rail:not(.series-rail) h3 {
+    padding: 10px 6px 4px;
+  }
+  .browser-shelf {
+    width: 100%;
+    margin-bottom: 3px;
+    padding-block: 6px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+  .browser-details {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  .browser-filters {
+    padding-block: 4px;
+  }
+  .preset-frame {
+    height: 220px;
+  }
+  .browser.series {
+    display: grid;
+    grid-template:
+      "top top" auto "rail main" minmax(0, 1fr) "foot foot" auto / 196px
+      minmax(0, 1fr);
+    overflow: hidden;
+  }
+  .browser-rail.series-rail {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+    overflow-y: auto;
+  }
+  .series-main {
+    overflow-y: auto;
+  }
+  .series-foot {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+/* A desktop window zoomed to 400%: the parts stack at their natural height and all of it scrolls. */
+@media (max-width: 599px) and (max-height: 499px) {
+  .browser.browser {
+    display: block;
+    overflow-y: auto;
+  }
+  .browser-main,
+  .preset-list,
+  .browser-details {
+    display: block;
+    overflow: visible;
+  }
+  .browser-list {
+    height: 200px;
+  }
+  .series .browser-top,
+  .series-foot {
+    position: static;
   }
 }
 @media (pointer: coarse) {

@@ -15,6 +15,7 @@ import {
 } from '../doc/colour.ts';
 import { fieldsOf, fillIn } from '../doc/fields.ts';
 import { arrange } from '../doc/layouts.ts';
+import { drawnAt } from '../doc/motion.ts';
 import type { Placement } from '../doc/page.ts';
 import type {
   ArtObject,
@@ -212,12 +213,12 @@ export function requestOf(object: ArtObject, doc: Pick<Doc, 'range' | 'motion'>)
 /** The moment that a document stands still at, in the times of an artwork's own passage. */
 function momentOf({ range, motion }: Pick<Doc, 'range' | 'motion'>, own: Range): Moment | null {
   if (!motion || motion.still === null) return null;
-  const { how, length, depth, still } = motion;
+  const { how, length, depth, easing, still } = motion;
   const span = range.to - range.from;
-  const at = (range.from + still * span - own.from) / (own.to - own.from);
+  const at = (range.from + drawnAt(motion, still) * span - own.from) / (own.to - own.from);
   // The end of a build-up is the whole drawing.
   if (how === 'build' && at >= 1) return null;
-  return { how, at: Math.max(0, Math.min(1, at)), length, depth };
+  return { how, at: Math.max(0, Math.min(1, at)), length, depth, easing };
 }
 
 /**

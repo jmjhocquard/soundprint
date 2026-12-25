@@ -209,12 +209,17 @@ export class Session {
     }
   }
 
-  /** Another document with nothing missing, for a file. Throws a `NotReadyError` that says what is. */
-  completeOf(doc: Doc, signal: AbortSignal): Promise<Evaluated> {
+  /**
+   * Another document with nothing missing, for a file. Throws a `NotReadyError`
+   * that says what is. A film keeps none of its drawings, or they would push out
+   * the ones on the screen.
+   */
+  completeOf(doc: Doc, signal: AbortSignal, keep = true): Promise<Evaluated> {
     return this.#look(
       doc,
       signal,
       (shown) => this.#fontTrouble(shown) ?? this.#soundTrouble(shown) ?? this.#gap(shown),
+      keep,
     );
   }
 
