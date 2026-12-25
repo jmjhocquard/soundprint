@@ -74,7 +74,7 @@ export interface ReadNote {
 
 /** What a layout may decide about an object besides its place. */
 const GIVEN: readonly string[] = [
-  ...['text', 'style', 'sizing', 'fill', 'hidden', 'offset', 'line'],
+  ...['text', 'style', 'sizing', 'curve', 'fill', 'hidden', 'offset', 'line'],
 ];
 
 const pick = (from: Raw, keys: readonly string[]) =>

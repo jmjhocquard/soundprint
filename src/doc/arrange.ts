@@ -2,7 +2,16 @@ import type { Box } from '../art/geometry.ts';
 import type { TextBlock } from '../text/layout.ts';
 import { asRow } from './fields.ts';
 import type { Placement } from './page.ts';
-import type { Doc, DocObject, Paint, Sizing, TextObject, TextStyle } from './types.ts';
+import type {
+  Align,
+  Curve,
+  Doc,
+  DocObject,
+  Paint,
+  Sizing,
+  TextObject,
+  TextStyle,
+} from './types.ts';
 
 /** What a layout decides about one object. Everything left out stays as the object has it. */
 export interface Patch {
@@ -12,6 +21,8 @@ export interface Patch {
   text?: string;
   style?: Partial<TextStyle>;
   sizing?: Sizing;
+  /** There, but undefined, it takes a curve away. */
+  curve?: Curve | undefined;
   fill?: Paint;
   hidden?: boolean;
 }
@@ -142,17 +153,21 @@ export class Desk {
 
   /** The artwork runs into the bleed wherever it reaches the edge of the sheet. */
   art(box: Box): void {
+    const place = boxAt(this.#bled(box));
+    for (const { id } of this.#art) this.patches.set(id, { place, line: this.short / 1000 });
+  }
+
+  #bled(box: Box): Box {
     const { width, height, bleed } = this;
     const [left, top] = [box.x <= 0 ? -bleed : box.x, box.y <= 0 ? -bleed : box.y];
     const right = box.x + box.width >= width - 1e-6 ? width + bleed : box.x + box.width;
     const bottom = box.y + box.height >= height - 1e-6 ? height + bleed : box.y + box.height;
-    const place = boxAt({
+    return {
       x: left,
       y: top,
       width: Math.max(right - left, this.short * 0.02),
       height: Math.max(bottom - top, this.short * 0.02),
-    });
-    for (const { id } of this.#art) this.patches.set(id, { place, line: this.short / 1000 });
+    };
   }
 
   /** Finds the size and breaks that let the title print largest in a box. */
@@ -186,8 +201,34 @@ export class Desk {
     this.patches.set(object.id, {
       place: change.up ? readingUp(x, y, width, height) : boxAt({ x, y, width, height }),
       sizing: { mode: 'fit', lines: block.lines.length, exact: true },
+      curve: undefined,
       style: { ...change.style, size: block.size },
       ...(change.fill && { fill: change.fill }),
+    });
+  }
+
+  /**
+   * The title on a ring, its letters standing outside it. It is as large as
+   * `most`, or smaller where it would run into itself.
+   */
+  ring(x: number, y: number, radius: number, most: number): void {
+    const object = this.#title;
+    if (!object) return;
+    const text = this.#set(object, {
+      style: { size: most },
+      sizing: { mode: 'natural' },
+      width: 0,
+      height: 0,
+    });
+    if (text.lines.length === 0) return;
+    const round = 2 * Math.PI * radius * 0.86;
+    const size = most * Math.min(1, round / text.width) * this.#share;
+    const side = radius * 2;
+    this.patches.set(object.id, {
+      place: boxAt({ x: x - radius, y: y - radius, width: side, height: side }),
+      sizing: { mode: 'natural' },
+      curve: { kind: 'circle', at: 0, inside: false },
+      style: { size, align: 'centre' },
     });
   }
 
@@ -219,7 +260,7 @@ export class Desk {
     caption: SetCaption,
     x: number,
     baseline: number,
-    change: { fill?: Paint; up?: boolean } = {},
+    change: { fill?: Paint; up?: boolean; align?: Align } = {},
   ) {
     const { object, block, sizing, text, leading } = caption;
     const { width } = block.box;
@@ -228,14 +269,14 @@ export class Desk {
     this.patches.set(object.id, {
       place: change.up ? readingUp(top, x, width, height) : boxAt({ x, y: top, width, height }),
       sizing,
-      style: { size: this.size, leading },
+      style: { size: this.size, leading, ...(change.align && { align: change.align }) },
       ...(text !== undefined && { text }),
       ...(change.fill && { fill: change.fill }),
     });
   }
 
   /** One line of captions, first flush left and last flush right. */
-  row(x: number, baseline: number, width: number): void {
+  row(x: number, baseline: number, width: number, change: { fill?: Paint } = {}): void {
     // Length, channels and peak, whatever would fit, so sheets of one series match.
     let items = [...this.credits, ...this.facts.slice(0, 3)].map((item) => ({
       item,
@@ -249,7 +290,7 @@ export class Desk {
     const [only] = items;
     if (!only) return;
     if (items.length === 1) {
-      this.put(this.single(only.item, width), x, baseline);
+      this.put(this.single(only.item, width), x, baseline, change);
       return;
     }
     const gap = (width - used(items)) / (items.length - 1);
@@ -260,9 +301,57 @@ export class Desk {
         { object, block, sizing: { mode: 'natural' }, leading: object.style.leading },
         at,
         baseline,
+        change,
       );
       at += block.width + gap;
     }
+  }
+
+  /** Captions side by side in the middle of a width, on as many lines as they need. */
+  cluster(x: number, baseline: number, width: number, change: { fill?: Paint } = {}): number {
+    let at = baseline;
+    for (const { items, used } of this.#clusters(width)) {
+      let left = x + (width - used) / 2;
+      for (const { item, wide } of items) {
+        this.put(this.single(item, Math.min(wide * 1.001, width)), left, at, change);
+        left += wide + this.size * CLUSTER_GAP;
+      }
+      at += this.step;
+    }
+    return at;
+  }
+
+  /** How many lines a cluster takes. */
+  clusterLines(width: number): number {
+    return this.#clusters(width).length;
+  }
+
+  #clusters(width: number) {
+    const gap = this.size * CLUSTER_GAP;
+    const rows: { items: { item: Caption; wide: number }[]; used: number }[] = [];
+    for (const item of this.captions) {
+      const wide = Math.min(width, this.natural(item.object).width);
+      const row = rows.at(-1);
+      if (row && row.used + gap + wide <= width) {
+        row.items.push({ item, wide });
+        row.used += gap + wide;
+      } else rows.push({ items: [{ item, wide }], used: wide });
+    }
+    // Two lines hold names and the first figures. More would be a paragraph.
+    return rows.slice(0, 2);
+  }
+
+  /** The height of a stack, from the top of its first capitals to its last baseline. */
+  stackHeight(items: readonly Caption[], width: number): number {
+    const lines = items.reduce((sum, item) => sum + this.wrap(item, width).block.lines.length, 0);
+    return lines ? this.cap + (lines - 1) * this.step : 0;
+  }
+
+  /** As many of the captions as a height has room for. */
+  within(items: readonly Caption[], width: number, height: number): readonly Caption[] {
+    let count = items.length;
+    while (count > 0 && this.stackHeight(items.slice(0, count), width) > height) count--;
+    return items.slice(0, count);
   }
 
   /** Captions one under another. Returns the baseline after the last. */
@@ -271,7 +360,7 @@ export class Desk {
     x: number,
     baseline: number,
     width: number,
-    change: { fill?: Paint; from?: 'top' | 'bottom' } = {},
+    change: { fill?: Paint; from?: 'top' | 'bottom'; align?: Align } = {},
   ): number {
     const set = items.map((item) => this.wrap(item, width));
     const lines = set.reduce((sum, { block }) => sum + block.lines.length, 0);
@@ -314,6 +403,12 @@ export class Desk {
     return items.reduce((most, { object }) => Math.max(most, this.natural(object).width), 0);
   }
 
+  /** A solid area that runs off the sheet wherever it reaches an edge. */
+  solid(box: Box): void {
+    const { x, y, width, height } = this.#bled(box);
+    this.panel({ x, y, width, height }, 0);
+  }
+
   /** A solid area behind words, and a rim of bare paper around it. */
   panel(box: Box, rim: number): void {
     for (const { id, role } of this.#panels) {
@@ -331,6 +426,8 @@ export class Desk {
 }
 
 const TABLE_STEP = 1.15;
+/** Between captions of a cluster, in type sizes. */
+const CLUSTER_GAP = 2.4;
 /** Lines counted once, however many parts tabs cut them into. */
 const rowsOf = (block: TextBlock) => new Set(block.lines.map(({ y }) => y)).size;
 

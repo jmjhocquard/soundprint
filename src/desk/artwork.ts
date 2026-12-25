@@ -14,6 +14,7 @@ interface Kept {
 /** Artwork by what it depends on. What is missing is drawn in a worker. */
 export class ArtStore {
   readonly #drawing = new Drawing();
+  #samples = 0;
   readonly #kept = new Map<string, Kept>();
   readonly #last = new Map<string, DrawnArt>();
   /** Object by object, the key that is being drawn for it. */
@@ -92,10 +93,11 @@ export class ArtStore {
    * Null when it was given up before it began.
    */
   async sample(wanted: ArtWanted, signal: AbortSignal): Promise<readonly Layer[] | null> {
-    const { id, key, sound, request } = wanted;
+    const { key, sound, request } = wanted;
     const known = this.get(key);
     if (known || signal.aborted) return known ?? null;
-    const lane = BEHIND + id;
+    // One for each picture. In a shared one, the next would take the place of the last.
+    const lane = `${BEHIND}${this.#samples++}`;
     const stop = () => this.#drawing.drop(lane);
     signal.addEventListener('abort', stop, { once: true });
     try {

@@ -648,6 +648,84 @@
   }
 }
 
+/* ---------------------------------------------------------------- Layouts */
+
+.layouts {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(560px, var(--available-width));
+  height: min(720px, var(--available-height));
+  padding: 0;
+  overflow: hidden;
+}
+.layouts-top {
+  padding: 8px;
+}
+.layouts-top .button {
+  background: var(--well);
+}
+.layouts-top .button[aria-pressed="true"] {
+  color: var(--panel);
+  background: var(--ink);
+}
+.layouts .palette-groups {
+  grid-row: 2;
+}
+.layouts-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+.layouts-list .key {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: end;
+  gap: 5px;
+  min-height: 0;
+  padding: 0;
+  font-weight: 400;
+  text-align: left;
+  background: none;
+}
+/* Sheets of every shape take the same room. */
+.layouts-frame {
+  display: grid;
+  height: 132px;
+  container-type: size;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--well);
+}
+.layouts-sample {
+  display: block;
+  width: min(100cqw - 12px, (100cqh - 12px) * var(--ratio));
+  background: var(--well-deep);
+}
+.layouts-list .key[data-checked] {
+  color: var(--ink);
+  background: none;
+}
+.layouts-list .key[data-checked] .layouts-frame {
+  outline: 2px solid var(--ink);
+}
+.layouts-list .key[data-checked] .palette-name {
+  font-weight: 600;
+}
+@media (max-width: 560px) {
+  .layouts-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.advice {
+  display: grid;
+  gap: 6px;
+}
+.advice p {
+  color: var(--soft);
+  text-wrap: pretty;
+}
+
 /* ------------------------------------------------------------------ Fonts */
 
 .fonts {

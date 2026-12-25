@@ -5,7 +5,6 @@ import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { type ReactNode, useRef } from 'react';
 import { FORMAT_GROUPS, UNITS } from '../../doc/formats.ts';
-import { LAYOUTS } from '../../doc/layouts.ts';
 import type { Strategy } from '../../doc/page.ts';
 import { LIMITS } from '../../doc/read.ts';
 import { DETAIL_FIELDS, type Doc, type LengthUnit } from '../../doc/types.ts';
@@ -13,14 +12,14 @@ import { FINISHES, finishOf, setFinish } from '../../editor/finish.ts';
 import { addGuide, dropGuide, guidesOf, moveGuide } from '../../editor/guides.ts';
 import * as pages from '../../editor/page.ts';
 import { makeMain, setPalette, type Tones, toned } from '../../editor/palettes.ts';
+import { type Problem, problemsOf, tidy } from '../../editor/tidy.ts';
 import { find } from '../../editor/tree.ts';
 import { setDetail } from '../../editor/words.ts';
 import { leavesOf } from '../../scene/evaluate.ts';
-import type { TemplateId } from '../../sheet/options.ts';
 import { Button, Choice, Fader, TextField, Toggle } from '../../studio/controls.tsx';
-import { TemplatePlan } from '../../studio/icons.tsx';
 import { HexField } from '../ColourField.tsx';
 import { Length, Num, Pick, Section } from '../fields.tsx';
+import { LayoutPicker } from '../LayoutPicker.tsx';
 import { Mixer } from '../Mixer.tsx';
 import { PalettePicker } from '../PalettePicker.tsx';
 import type { Session } from '../session.ts';
@@ -190,38 +189,25 @@ function Size({ editor, view, strategy, onStrategy }: SheetProps) {
   );
 }
 
-function Layout({ editor, view }: PanelProps) {
-  const { doc } = view;
+function sayProblems(problems: readonly Problem[]): string {
+  const over = problems.filter(({ kind }) => kind === 'over').length;
+  const edge = problems.length - over;
+  const said = [
+    over > 0 && (over === 1 ? 'Two texts overlap.' : `Texts overlap in ${over} places.`),
+    edge > 0 && (edge === 1 ? 'A text runs off the sheet.' : `${edge} texts run off the sheet.`),
+  ];
+  return `${said.filter(Boolean).join(' ')} Leave it if you mean it.`;
+}
+
+function Layout({ session, editor, view }: SheetProps) {
+  const { doc, shown } = view;
   const { layout } = doc;
   const loose = leavesOf(doc.objects).filter(({ role, auto }) => role && !auto).length;
+  const problems = problemsOf(doc, shown);
+  const wrong = [...new Set(problems.flatMap(({ ids }) => ids))];
   return (
     <Section title="Layout">
-      <Choice<string>
-        label="Layout"
-        className="plans"
-        value={layout?.id ?? 'none'}
-        options={[
-          ...LAYOUTS.map(({ id, name, hint }) => ({
-            ...{ id, name, hint },
-            face: (
-              <>
-                <TemplatePlan id={id as TemplateId} />
-                <span>{name}</span>
-              </>
-            ),
-          })),
-          {
-            id: 'none',
-            name: 'None',
-            hint: 'Leaves everything where it is, for you to place.',
-          },
-        ]}
-        onChange={(id) =>
-          editor.edit('Change layout', (now, seen) =>
-            pages.setLayout(now, seen, id === 'none' ? null : id),
-          )
-        }
-      />
+      <LayoutPicker {...{ session, editor, doc }} />
       {layout && (
         <>
           <Fader
@@ -260,6 +246,19 @@ function Layout({ editor, view }: PanelProps) {
             />
           )}
         </>
+      )}
+      {problems.length > 0 && (
+        <div className="advice">
+          <p>{sayProblems(problems)}</p>
+          <div className="keys">
+            <Button label="Show" hint="Selects them." onClick={() => editor.select(wrong)} />
+            <Button
+              label="Make room"
+              hint="Moves the words apart and back onto the sheet, as little as will do."
+              onClick={() => editor.edit('Make room', tidy)}
+            />
+          </div>
+        </div>
       )}
     </Section>
   );

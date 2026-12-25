@@ -1,4 +1,5 @@
 import { type Arranged, Desk, type SetText } from './arrange.ts';
+import { MODERN } from './compositions.ts';
 import type { Doc, DocObject, Role } from './types.ts';
 
 export interface LayoutSpec {
@@ -189,7 +190,27 @@ const CLASSIC: readonly LayoutSpec[] = [
   },
 ];
 
-export const LAYOUTS: readonly LayoutSpec[] = [...CLASSIC];
+export const LAYOUTS: readonly LayoutSpec[] = [...CLASSIC, ...MODERN];
+
+/** Every layout once, by what leads in it. */
+export const LAYOUT_GROUPS: readonly { name: string; says: string; layouts: readonly string[] }[] =
+  [
+    {
+      name: 'Art first',
+      says: 'The artwork is large, or runs off the sheet.',
+      layouts: ['masthead', 'plate', 'label', 'band', 'spine', 'obi', 'overhang', 'bare'],
+    },
+    {
+      name: 'Words first',
+      says: 'The title or the small lines carry the sheet.',
+      layouts: ['loud', 'split', 'columns', 'modules', 'index', 'column', 'flush', 'round'],
+    },
+    {
+      name: 'Quiet',
+      says: 'Much empty paper around everything.',
+      layouts: ['sleeve', 'centred', 'mat', 'caption', 'strip', 'open'],
+    },
+  ];
 
 export const layoutOf = (id: string): LayoutSpec | undefined =>
   LAYOUTS.find((layout) => layout.id === id);

@@ -134,8 +134,11 @@ export function patched<T extends Leaf>(object: T, patch: Patch): T {
   }
   if (out.kind === 'shape') return { ...out, ...(fill && { fill }) } as T;
   if (out.kind !== 'text') return out as T;
+  const { curve, ...straight } = out;
+  const bent = 'curve' in patch ? patch.curve : curve;
   return {
-    ...out,
+    ...straight,
+    ...(bent && { curve: bent }),
     ...(text !== undefined && { text }),
     ...(sizing && { sizing }),
     ...(fill && { fill }),

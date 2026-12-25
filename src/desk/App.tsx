@@ -12,6 +12,7 @@ import type { ImageObject } from '../doc/types.ts';
 import * as act from '../editor/actions.ts';
 import { boundsOfAll } from '../editor/geometry.ts';
 import { newArt, newImage, newShape, newText, newTexture, placeFor } from '../editor/make.ts';
+import { emptied } from '../editor/page.ts';
 import { selectable } from '../editor/pick.ts';
 import { setSound } from '../editor/sound.ts';
 import { find, insert, isHeld, update } from '../editor/tree.ts';
@@ -279,6 +280,12 @@ export function App({ session }: { session: Session }) {
           <Menu.Portal>
             <Menu.Positioner className="popup-positioner" sideOffset={6} align="start">
               <Menu.Popup className="popup menu">
+                <Menu.Item
+                  className="menu-item menu-item-plain"
+                  onClick={() => editor.edit('Empty the sheet', emptied)}
+                >
+                  Empty the sheet
+                </Menu.Item>
                 <Menu.Item
                   className="menu-item menu-item-plain"
                   onClick={() => picker.current?.click()}

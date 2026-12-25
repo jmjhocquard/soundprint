@@ -1,12 +1,15 @@
+import { boxAt } from '../doc/arrange.ts';
 import { detach } from '../doc/detach.ts';
 import { formatOf } from '../doc/formats.ts';
 import { layoutOf } from '../doc/layouts.ts';
 import type { Strategy } from '../doc/page.ts';
 import { LIMITS } from '../doc/read.ts';
-import type { Doc, LayoutChoice, Page, Palette } from '../doc/types.ts';
+import type { Doc, DocObject, LayoutChoice, Page, Palette } from '../doc/types.ts';
 import { type Evaluated, leavesOf } from '../scene/evaluate.ts';
 import { toLayout } from './actions.ts';
+import { newShape } from './make.ts';
 import { resizePage } from './sheet.ts';
+import { namer } from './tree.ts';
 
 /** What a person does to the sheet itself. */
 
@@ -71,10 +74,38 @@ export function setLayout(doc: Doc, shown: Evaluated, id: string | null): Doc {
   }
   if (!layoutOf(id)) return doc;
   const choice: LayoutChoice = { title: 1, caption: 0.0165, ...doc.layout, id };
-  const next = { ...doc, layout: choice };
+  const next = { ...withParts(doc, id), layout: choice };
   // Without a layout every object was placed by hand, so the new one gets them all.
   return doc.layout ? next : layAll(next);
 }
+
+/** Adds what a layout cannot do without, such as the solid area its words stand in. */
+export function withParts(doc: Doc, id: string): Doc {
+  const have = new Set(leavesOf(doc.objects).map(({ role }) => role));
+  const lacking = (layoutOf(id)?.needs ?? []).filter((role) => !have.has(role));
+  if (lacking.length === 0) return doc;
+  const name = namer(doc);
+  const { width, height } = doc.page;
+  // Only until the layout puts it somewhere.
+  const everywhere = boxAt({ x: 0, y: 0, width, height });
+  const parts = lacking.map((role): DocObject => {
+    const { name: _, ...shape } = newShape(doc, 'rect', everywhere);
+    const fill = role === 'frame' ? 'paper' : 'ink1';
+    return { ...shape, id: name(role), role, auto: true, fill, stroke: 'none', strokeWidth: 0 };
+  });
+  // Over the artwork and under the words.
+  const isWords = (object: DocObject): boolean =>
+    object.kind === 'group'
+      ? object.children.some(isWords)
+      : object.kind === 'text' && object.role !== undefined;
+  const first = doc.objects.findIndex(isWords);
+  const at = first < 0 ? doc.objects.length : first;
+  return { ...doc, objects: [...doc.objects.slice(0, at), ...parts, ...doc.objects.slice(at)] };
+}
+
+/** The same sheet with nothing on it, to build one up from nothing. */
+export const emptied = (doc: Doc): Doc =>
+  doc.objects.length === 0 && doc.layout === null ? doc : { ...doc, layout: null, objects: [] };
 
 /** Gives every object that has a part in the layout back to it. */
 export const layAll = (doc: Doc): Doc =>
