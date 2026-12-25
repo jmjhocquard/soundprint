@@ -1,9 +1,8 @@
-import { PIXEL } from '../doc/formats.ts';
-import type { LengthUnit } from '../doc/types.ts';
+import { nudgeOf } from '../doc/formats.ts';
 import * as act from '../editor/actions.ts';
 import type { Editor } from '../editor/editor.ts';
 import { find, groupsAround, isHeld } from '../editor/tree.ts';
-import { type Press, runKey } from './commands.ts';
+import { isPressed, type Press, runKey } from './commands.ts';
 import type { Tool } from './hand.ts';
 
 /**
@@ -24,6 +23,10 @@ export interface KeyHost {
   /** What Escape does once nothing is left to let go of. False when that is nothing. */
   leave(): boolean;
   tool(tool: Tool): void;
+  /** Shows or hides something, or turns lining up on or off. */
+  toggle(what: 'rulers' | 'guides' | 'snap' | 'preview'): void;
+  /** Whether only the picture is shown, so that nothing on it can be changed. */
+  previewing(): boolean;
   fit(): void;
   zoomBy(way: 1 | -1): void;
   zoomTo(share: number): void;
@@ -44,16 +47,20 @@ export const TOOL_KEYS = {
   ...{ r: 'rect', o: 'ellipse', l: 'line' },
 } as const satisfies Record<string, Tool>;
 
+/** What is seen while working. */
+export const SIGHT_KEYS = [
+  { id: 'rulers', keys: 'Shift+R' },
+  { id: 'guides', keys: 'Shift+G' },
+  { id: 'snap', keys: 'Shift+S' },
+  { id: 'preview', keys: 'P' },
+] as const;
+
 const ARROWS: Record<string, readonly [number, number]> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
 };
-
-/** How far an arrow key moves something: a unit as the page shows it, never less than one can see. */
-export const nudgeOf = (unit: LengthUnit): number =>
-  unit === 'px' ? PIXEL : unit === 'in' ? 25.4 / 32 : 1;
 
 /** Turns keys into edits. It knows nothing of React or the DOM. */
 export class Keys {
@@ -74,6 +81,7 @@ export class Keys {
       return press.key === 'Escape' || press.mod;
     }
     if (press.mod && !press.alt && this.#file(press)) return true;
+    if (this.#host.previewing()) return this.#look(press);
     // Escape lets go of an object from its settings too. Lists and menus keep it for themselves.
     if (focus === 'control' && !press.mod && press.key !== 'Escape') return false;
     if (!press.mod && !press.alt && this.#plain(press)) return true;
@@ -105,8 +113,18 @@ export class Keys {
     return true;
   }
 
+  /** Of a preview one can only change how large it is, and leave it. */
+  #look(press: KeyPress): boolean {
+    if (press.mod || press.alt) return false;
+    if (/^p$/i.test(press.key) || press.key === 'Escape') {
+      if (!press.repeat) this.#host.toggle('preview');
+      return true;
+    }
+    return this.#zoom(press.key);
+  }
+
   #plain(press: KeyPress): boolean {
-    const { editor, enter, zoomBy, zoomTo } = this.#host;
+    const { editor, enter } = this.#host;
     const { selection } = editor.view;
     const arrow = ARROWS[press.key];
     if (arrow) return this.#nudge(arrow, press.shift);
@@ -119,6 +137,14 @@ export class Keys {
       }
       case 'Escape':
         return this.#escape();
+      default:
+        return this.#zoom(press.key) || this.#sight(press) || this.#tool(press);
+    }
+  }
+
+  #zoom(key: string): boolean {
+    const { zoomBy, zoomTo, look } = this.#host;
+    switch (key) {
       case '+':
       case '=':
         zoomBy(1);
@@ -133,11 +159,18 @@ export class Keys {
         zoomTo(1);
         return true;
       case '2':
-        this.#host.look();
+        look();
         return true;
       default:
-        return this.#tool(press);
+        return false;
     }
+  }
+
+  #sight(press: KeyPress): boolean {
+    const what = SIGHT_KEYS.find(({ keys }) => isPressed(keys, press))?.id;
+    if (!what) return false;
+    if (!press.repeat) this.#host.toggle(what);
+    return true;
   }
 
   #tool({ key, code, shift, repeat }: KeyPress): boolean {

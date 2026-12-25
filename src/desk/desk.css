@@ -740,6 +740,74 @@
   stroke-opacity: 0.35;
 }
 
+/* The one under the pointer, or in the hand. */
+.aid-guide[data-held] {
+  stroke: var(--mark);
+  stroke-width: 2;
+}
+.rulers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  stroke: var(--soft);
+}
+.rulers text {
+  fill: var(--soft);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  stroke: none;
+}
+.ruler-back {
+  fill: var(--panel);
+  stroke: none;
+}
+.ruler-over {
+  fill: rgb(10 108 255 / 18%);
+  stroke: none;
+}
+.ruler-edge {
+  fill: none;
+  stroke: var(--line);
+}
+.guide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.menu-check {
+  grid-template-columns: 16px 1fr auto;
+  gap: 6px;
+  align-items: center;
+  font-weight: 500;
+}
+.menu-check[data-inner] {
+  padding-left: 31px;
+}
+.menu-check[data-disabled] {
+  opacity: 0.45;
+}
+.menu-tick {
+  display: grid;
+}
+.desk[data-preview] {
+  grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr);
+}
+.desk[data-preview] :is(.header, .desk-side, .desk-inspector) {
+  display: none;
+}
+.preview-end {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
 /* ------------------------------------------------------- Phones and tablets */
 
 @media (max-width: 899px) {
@@ -756,6 +824,20 @@
   .desk-side,
   .desk .header h1 {
     display: none;
+  }
+  /* A line at the foot, so that a message never lies on the title. */
+  .desk-stage .messages {
+    top: auto;
+    bottom: 8px;
+    width: max-content;
+    max-width: calc(100% - 16px);
+  }
+  .desk-stage .message {
+    flex-wrap: nowrap;
+    padding-block: 4px;
+  }
+  .desk-stage .message p {
+    flex: 0 1 auto;
   }
   .desk-inspector {
     border-top: 1px solid var(--line);

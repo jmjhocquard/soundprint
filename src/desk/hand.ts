@@ -1,3 +1,4 @@
+import { nudgeOf } from '../doc/formats.ts';
 import type { Placement } from '../doc/page.ts';
 import type { Doc, ShapeKind } from '../doc/types.ts';
 import * as act from '../editor/actions.ts';
@@ -11,8 +12,17 @@ import {
   handlesOf,
   keepsShape,
 } from '../editor/geometry.ts';
+import { addGuide, dropGuide, guidesOf, moveGuide } from '../editor/guides.ts';
 import { selectable, touched, under } from '../editor/pick.ts';
-import { type Gap, linesOf, type SnapTo, snapBox } from '../editor/snap.ts';
+import {
+  type Axis,
+  type Gap,
+  linesAt,
+  linesOf,
+  type SnapTo,
+  snapBox,
+  snapEdge,
+} from '../editor/snap.ts';
 import { find, isHeld, leavesIn } from '../editor/tree.ts';
 import { at, matrixOf } from '../scene/matrix.ts';
 import { type Camera, panned, toPage, zoomed } from './camera.ts';
@@ -27,11 +37,14 @@ export interface Marks {
   gaps: readonly Gap[];
   /** A few words at the pointer: a size, an angle, a distance. */
   note: { x: number; y: number; text: string } | null;
+  /** The guide under the pointer, or in the hand. */
+  guide: { axis: Axis; index: number } | null;
   /** A gesture is going on, so the handles stay out of the way. */
   busy: boolean;
 }
 export const NO_MARKS: Marks = {
   ...{ hover: null, area: null, line: null, lines: [], gaps: [], note: null, busy: false },
+  guide: null,
 };
 
 export type Tool = 'select' | 'pan' | Drawable;
@@ -46,6 +59,12 @@ export interface HandHost {
   draw(tool: Drawable, from: Point, to: Point): void;
   mark(marks: Marks): void;
   snapTo(): SnapTo | null;
+  /** How wide the rulers are along the top and the left. 0 when they are not shown. */
+  rulers(): number;
+  /** Whether the guides are shown, and so can be taken hold of. */
+  guides(): boolean;
+  /** A guide is pulled out of a ruler, so guides have to be seen. */
+  guiding(): void;
   /** Lengths as the page shows them. */
   length(millimetres: number): string;
   cursor(name: string): void;
@@ -129,6 +148,7 @@ export class Hand {
   #pinch: { apart: number; x: number; y: number; camera: Camera } | null = null;
   #last: { time: number; id: string | null; x: number; y: number } | null = null;
   #hover: string | null = null;
+  #near: string | null = null;
 
   constructor(host: HandHost) {
     this.#host = host;
@@ -200,8 +220,9 @@ export class Hand {
   }
 
   leave(): void {
-    if (this.busy || this.#hover === null) return;
+    if (this.busy || (this.#hover === null && this.#near === null)) return;
     this.#hover = null;
+    this.#near = null;
     this.#host.mark(NO_MARKS);
   }
 
@@ -215,8 +236,14 @@ export class Hand {
 
   /** Shows what a click would take hold of. */
   #look(touch: Touch): void {
-    const { camera, tool, cursor, mark } = this.#host;
+    const { camera, tool, cursor } = this.#host;
     const now = tool();
+    const ruler = this.#ruler(touch);
+    if (ruler) {
+      cursor(ruler === 'x' ? 'ew-resize' : ruler === 'y' ? 'ns-resize' : 'default');
+      this.#show(null, null);
+      return;
+    }
     if (now !== 'select') {
       cursor(now === 'pan' ? 'grab' : 'crosshair');
       return;
@@ -224,14 +251,48 @@ export class Hand {
     const page = toPage(camera(), touch.x, touch.y);
     const grip = this.#grip(touch);
     let hover: string | null = null;
-    if (grip) cursor(grip.kind === 'turn' ? 'grab' : cursorOf(grip.box, grip.handle));
+    const guide = grip ? null : this.#guide(touch, page);
+    if (guide) cursor(guide.axis === 'x' ? 'ew-resize' : 'ns-resize');
+    else if (grip) cursor(grip.kind === 'turn' ? 'grab' : cursorOf(grip.box, grip.handle));
     else {
       hover = this.#pick(page, touch.kind, touch.command)[0] ?? null;
       cursor(hover ? 'move' : 'default');
     }
-    if (hover === this.#hover) return;
+    this.#show(hover, guide);
+  }
+
+  #show(hover: string | null, guide: Marks['guide']): void {
+    const near = guide && `${guide.axis}${guide.index}`;
+    if (hover === this.#hover && near === this.#near) return;
     this.#hover = hover;
-    mark({ ...NO_MARKS, hover });
+    this.#near = near;
+    this.#host.mark({ ...NO_MARKS, hover, guide });
+  }
+
+  /** The ruler under the pointer, by the guide that comes out of it. */
+  #ruler({ x, y }: Touch): Axis | 'corner' | null {
+    const wide = this.#host.rulers();
+    if (x < wide && y < wide) return 'corner';
+    return x < wide ? 'x' : y < wide ? 'y' : null;
+  }
+
+  /** The guide under the pointer. What is selected already comes first. */
+  #guide(touch: Touch, page: Point): { axis: Axis; index: number } | null {
+    const { editor, camera, guides } = this.#host;
+    // One finger moves the view, and a line is too thin to be meant by it.
+    if (!guides() || touch.kind === 'touch') return null;
+    const { doc, selection } = editor.view;
+    const reach = 4 / camera().scale;
+    let best: { axis: Axis; index: number; far: number } | null = null;
+    for (const axis of ['x', 'y'] as const) {
+      for (const [index, at] of guidesOf(doc, axis).entries()) {
+        const far = Math.abs(at - page[axis]);
+        if (far <= reach && (!best || far < best.far)) best = { axis, index, far };
+      }
+    }
+    if (!best) return null;
+    if (this.#pick(page, touch.kind, false).some((id) => selection.includes(id))) return null;
+    return { axis: best.axis, index: best.index };
   }
 
   /** Objects under the pointer that can be selected, front to back. */
@@ -270,11 +331,15 @@ export class Hand {
     const { editor, camera, tool } = this.#host;
     const now = tool();
     const page = toPage(camera(), touch.x, touch.y);
+    const ruler = touch.button === 0 ? this.#ruler(touch) : null;
+    if (ruler) return ruler === 'corner' ? null : this.#guiding(ruler, null);
     if (now === 'pan' || touch.button === 1) return this.#pan(touch);
     if (now !== 'select') return this.#drawing(now, page);
     const grip = this.#grip(touch);
     if (grip?.kind === 'turn') return this.#turning(page);
     if (grip) return this.#pulling(page, grip.handle);
+    const guide = this.#guide(touch, page);
+    if (guide) return this.#guiding(guide.axis, guide.index);
 
     const found = this.#pick(page, touch.kind, touch.command);
     const [top] = found;
@@ -447,6 +512,43 @@ export class Hand {
       },
       end: () => gesture.end(),
       cancel: () => gesture.cancel(),
+    };
+  }
+
+  /** Moves a guide, or a new one out of a ruler. One that goes back into a ruler is gone. */
+  #guiding(axis: Axis, old: number | null): Work {
+    const { editor, camera, mark, snapTo, length, guiding } = this.#host;
+    const { doc, shown } = editor;
+    const to = snapTo();
+    const lines = to && linesOf(doc, shown, new Set(), { ...to, guides: false })[axis];
+    const { unit } = doc.page;
+    let gesture: Gesture | null = null;
+    return {
+      move: (now, page) => {
+        if (!gesture) {
+          if (old === null) guiding();
+          gesture = editor.gesture(old === null ? 'Add guide' : 'Move guide');
+        }
+        const away = now[axis] < this.#host.rulers();
+        const reach = 6 / camera().scale;
+        // Whole steps of the unit with Shift, tenths without, so that its place is easy to read.
+        const step = nudgeOf(unit) * (now.shift ? 1 : 0.1);
+        const even = Number((Math.round(page[axis] / step) * step).toFixed(6));
+        const near = lines && !now.command ? snapEdge(page[axis], lines, reach) : page[axis];
+        const at = near === page[axis] ? even : near;
+        const index = old ?? guidesOf(doc, axis).length;
+        gesture.to((base) => {
+          if (away) return old === null ? base : dropGuide(base, axis, old);
+          return old === null ? addGuide(base, axis, at) : moveGuide(base, axis, old, at);
+        });
+        mark({
+          ...{ ...NO_MARKS, busy: true, guide: away ? null : { axis, index } },
+          lines: lines && !away ? linesAt(at, lines, axis) : [],
+          note: { x: now.x, y: now.y, text: away ? 'Remove' : length(at) },
+        });
+      },
+      end: () => gesture?.end(),
+      cancel: () => gesture?.cancel(),
     };
   }
 

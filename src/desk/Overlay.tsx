@@ -60,7 +60,7 @@ export function Overlay({
   const around = inside !== null ? act.boxOf(doc, shown, [inside]) : null;
   return (
     <svg className="desk-overlay" width={size.width} height={size.height} aria-hidden="true">
-      {aids && <Aids view={view} px={px} py={py} scale={scale} size={size} />}
+      {aids && <Aids {...{ view, px, py, scale, size }} held={marks.guide} />}
       {around && <polygon className="mark-inside" points={box(around)} />}
       {hover && <polygon className="mark-hover" points={box(hover)} />}
       {outlined.map(({ id, place }) => (
@@ -156,10 +156,11 @@ interface AidsProps {
   py(y: number): number;
   scale: number;
   size: Size;
+  held: Marks['guide'];
 }
 
 /** Margins, bleed, safe area, grid and guides. */
-function Aids({ view: { doc }, px, py, scale, size }: AidsProps) {
+function Aids({ view: { doc }, px, py, scale, size, held }: AidsProps) {
   const { width, height, margin, safe, bleed } = doc.page;
   const { grid, guides } = doc;
   const frame = (inset: number) => ({
@@ -204,17 +205,21 @@ function Aids({ view: { doc }, px, py, scale, size }: AidsProps) {
           {...{ x1: px(margin), x2: px(width - margin), y1: py(at), y2: py(at) }}
         />
       ))}
-      {guides.across.map((at) => (
+      {guides.across.map((at, i) => (
         <line
-          key={`x${at}`}
+          // biome-ignore lint/suspicious/noArrayIndexKey: a guide is known by its place in the list
+          key={`x${i}`}
           className="aid-guide"
+          data-held={(held?.axis === 'x' && held.index === i) || undefined}
           {...{ x1: px(at), x2: px(at), y1: 0, y2: size.height }}
         />
       ))}
-      {guides.down.map((at) => (
+      {guides.down.map((at, i) => (
         <line
-          key={`y${at}`}
+          // biome-ignore lint/suspicious/noArrayIndexKey: a guide is known by its place in the list
+          key={`y${i}`}
           className="aid-guide"
+          data-held={(held?.axis === 'y' && held.index === i) || undefined}
           {...{ x1: 0, x2: size.width, y1: py(at), y2: py(at) }}
         />
       ))}

@@ -6,10 +6,14 @@ import { COMMANDS, isPressed, type Press, runKey, written } from '../src/desk/co
 import { pngChoices, stemOf } from '../src/desk/files.ts';
 import { Hand, type HandHost, type Tool, type Touch } from '../src/desk/hand.ts';
 import { type Focus, type KeyHost, type KeyPress, Keys } from '../src/desk/keys.ts';
+import { ticksOf } from '../src/desk/ruler.ts';
 import { NotReadyError, Session, type Sound } from '../src/desk/session.ts';
+import { readSights } from '../src/desk/useSights.ts';
 import { fromClassic } from '../src/doc/classic.ts';
+import { readDoc } from '../src/doc/read.ts';
 import type { Doc, DocObject, ShapeObject } from '../src/doc/types.ts';
 import { Editor } from '../src/editor/editor.ts';
+import { addGuide, dropGuide, MOST_GUIDES } from '../src/editor/guides.ts';
 import * as tree from '../src/editor/tree.ts';
 import { wordsOf, write } from '../src/editor/words.ts';
 import type { FontLibrary } from '../src/fonts/library.ts';
@@ -136,13 +140,15 @@ describe('keys', () => {
   let host: { [K in keyof KeyHost]: KeyHost[K] };
   let keys: Keys;
   let busy = false;
+  let previewing = false;
   beforeEach(() => {
-    busy = false;
+    [busy, previewing] = [false, false];
     editor = new Editor(plain(box('a', 20, 20), box('b', 60, 60)), resources());
     host = {
       ...{ editor, busy: () => busy, cancel: vi.fn(), enter: vi.fn(), leave: () => false },
       ...{ tool: vi.fn(), fit: vi.fn(), zoomBy: vi.fn(), zoomTo: vi.fn(), look: vi.fn() },
       ...{ save: vi.fn(), open: vi.fn(), export: vi.fn() },
+      ...{ toggle: vi.fn(), previewing: () => previewing },
     };
     keys = new Keys(host);
   });
@@ -249,6 +255,36 @@ describe('keys', () => {
     expect(host.tool).toHaveBeenCalledTimes(4);
   });
 
+  it('show and hide what helps', () => {
+    for (const name of ['Shift+R', 'Shift+G', 'Shift+S', 'p']) down(name);
+    expect(vi.mocked(host.toggle).mock.calls).toStrictEqual([
+      ['rulers'],
+      ['guides'],
+      ['snap'],
+      ['preview'],
+    ]);
+    down('Shift+R', 'sheet', { repeat: true });
+    down('Shift+R', 'control');
+    expect(host.toggle).toHaveBeenCalledTimes(4);
+  });
+
+  it('change nothing in a preview but its size, and leave it', () => {
+    editor.select(['a']);
+    const before = editor.doc;
+    previewing = true;
+    for (const name of ['Delete', 'ArrowLeft', 'Mod+d', 'Shift+H', 't', 'Enter', 'Mod+x']) {
+      expect(down(name), name).toBe(false);
+    }
+    expect(editor.doc).toBe(before);
+    expect(host.tool).not.toHaveBeenCalled();
+    expect([down('+'), down('0', 'control'), down('Escape', 'control')]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(vi.mocked(host.toggle).mock.calls).toStrictEqual([['preview']]);
+  });
+
   it('open, save, export and zoom', () => {
     for (const name of ['Mod+o', 'Mod+s', 'Mod+Shift+E', '0', '1', '-']) down(name);
     down('+');
@@ -266,9 +302,10 @@ describe('the pointer', () => {
   let hand: Hand;
   let camera: Camera;
   let tool: Tool;
+  let rulers = 0;
   let time = 0;
   beforeEach(() => {
-    [camera, tool] = [{ scale: 2, x: 10, y: 10 }, 'select'];
+    [camera, tool, rulers] = [{ scale: 2, x: 10, y: 10 }, 'select', 0];
     editor = new Editor(plain(box('a', 30, 30), box('b', 100, 100)), resources());
     host = {
       ...{ editor, camera: () => camera, tool: () => tool, snapTo: () => null },
@@ -277,6 +314,7 @@ describe('the pointer', () => {
       },
       ...{ draw: vi.fn(), mark: vi.fn(), cursor: vi.fn(), enter: vi.fn() },
       length: (mm) => String(Math.round(mm)),
+      ...{ rulers: () => rulers, guides: () => true, guiding: vi.fn() },
     };
     hand = new Hand(host);
   });
@@ -299,6 +337,55 @@ describe('the pointer', () => {
     hand.move(on(...to, more));
     hand.up(on(...to, more));
   };
+
+  const guides = () => [editor.doc.guides.across, editor.doc.guides.down];
+
+  it('pulls guides out of the rulers, moves them, and drops them back in', () => {
+    rulers = 20;
+    // The left ruler gives upright guides, the top one level guides.
+    drag([0, 60], [70.04, 90]);
+    drag([60, 0], [90, 41.26]);
+    expect(guides()).toEqual([[70], [41.3]]);
+    expect(host.guiding).toHaveBeenCalledTimes(2);
+    drag([70, 150], [55.31, 10], { shift: true });
+    expect(guides()).toEqual([[55], [41.3]]);
+    expect(editor.view.steps.undo).toBe('Move guide');
+    drag([55, 150], [1, 150]);
+    expect(guides()).toEqual([[], [41.3]]);
+    editor.undo();
+    expect(guides()).toEqual([[55], [41.3]]);
+    // One that never left the ruler leaves no step behind.
+    const steps = editor.view.steps.undo;
+    drag([0, 60], [2, 90]);
+    expect(guides()).toEqual([[55], [41.3]]);
+    expect(editor.view.steps.undo).toBe(steps);
+    expect(editor.view.selection).toEqual([]);
+  });
+
+  it('lines guides up with objects, and leaves a selected object in front of them', () => {
+    host.snapTo = () => ({ sheet: true, guides: true, grid: true, objects: true });
+    editor.edit('Guide', (doc) => addGuide(doc, 'x', 70));
+    drag([70, 150], [39.2, 150]);
+    // The right edge of a.
+    expect(guides()[0]).toEqual([40]);
+    drag([70, 150], [39.2, 150], { command: true });
+    editor.select(['a']);
+    // Between two handles, which come first.
+    drag([39.5, 25], [49.5, 25], { command: true });
+    expect(guides()[0]).toEqual([40]);
+    expect(placeOf(editor, 'a').x).toBeCloseTo(40, 6);
+  });
+
+  it('gives up a guide with Escape', () => {
+    rulers = 20;
+    time += 1000;
+    hand.down(on(0, 60), time);
+    hand.move(on(50, 60));
+    expect(guides()[0]).toHaveLength(1);
+    hand.cancel();
+    expect(guides()[0]).toHaveLength(0);
+    expect(editor.view.steps.undo).toBeNull();
+  });
 
   it('selects with a click, adds with Shift, and lets go beside everything', () => {
     click(30, 30);
@@ -651,5 +738,49 @@ describe('an export', () => {
     stop.abort(new Error('called off'));
     await tick();
     expect(String(seen.error)).toContain('called off');
+  });
+});
+
+describe('rulers', () => {
+  it('have numbers that are round and never crowded, at every zoom', () => {
+    for (const halves of [false, true]) {
+      for (let scale = 0.02; scale < 5000; scale *= 1.37) {
+        const ticks = ticksOf(-300 / scale, 900 / scale, scale, halves);
+        const long = ticks.filter((tick) => tick.long).map(({ at }) => at);
+        expect(long.length, `${scale}`).toBeGreaterThan(halves && scale > 900 ? 0 : 3);
+        for (const [i, at] of long.entries()) {
+          expect(String(at).length).toBeLessThan(9);
+          if (i > 0) expect((at - (long[i - 1] as number)) * scale).toBeGreaterThan(55.9);
+        }
+        for (const [i, { at }] of ticks.entries()) {
+          if (i > 0) expect((at - (ticks[i - 1]?.at ?? 0)) * scale).toBeGreaterThan(4.9);
+        }
+        expect(ticks.some(({ at, long: big }) => at === 0 && big)).toBe(true);
+      }
+    }
+    expect(ticksOf(0, 10, 0)).toEqual([]);
+    expect(ticksOf(5, 5, 1)).toEqual([]);
+  });
+});
+
+describe('guides', () => {
+  it('are held to a number a document may have', () => {
+    let doc = plain();
+    for (let i = 0; i < MOST_GUIDES + 5; i++) doc = addGuide(doc, 'x', i);
+    expect(doc.guides.across).toHaveLength(MOST_GUIDES);
+    expect(readDoc(JSON.parse(JSON.stringify(doc)))).toEqual({ ok: true, doc, notes: [] });
+    expect(dropGuide(doc, 'x', 1).guides.across.slice(0, 2)).toEqual([0, 2]);
+  });
+});
+
+describe('what a person sees while working', () => {
+  it('is remembered, and nothing else is believed', () => {
+    const start = readSights(null);
+    expect(start).toMatchObject({ rulers: false, guides: true, snap: true });
+    const changed = { ...start, rulers: true, snapTo: { ...start.snapTo, grid: false } };
+    expect(readSights(JSON.stringify(changed))).toEqual(changed);
+    for (const odd of ['', '7', 'null', '[]', '{"rulers":"yes","snapTo":3,"more":true}']) {
+      expect(readSights(odd)).toEqual(start);
+    }
   });
 });

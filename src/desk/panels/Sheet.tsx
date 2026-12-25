@@ -7,6 +7,7 @@ import { LAYOUTS } from '../../doc/layouts.ts';
 import type { Strategy } from '../../doc/page.ts';
 import { LIMITS } from '../../doc/read.ts';
 import { DETAIL_FIELDS, type Doc, type LengthUnit } from '../../doc/types.ts';
+import { addGuide, dropGuide, guidesOf, moveGuide } from '../../editor/guides.ts';
 import * as pages from '../../editor/page.ts';
 import { find } from '../../editor/tree.ts';
 import { setDetail } from '../../editor/words.ts';
@@ -415,10 +416,47 @@ function GridPart({ editor, view }: PanelProps) {
           onCommit={(baseline) => change({ baseline })}
         />
       </div>
-      {lines > 0 && (
+      {(['x', 'y'] as const).map((axis) =>
+        guidesOf(view.doc, axis).map((at, i) => {
+          const name = `${axis === 'x' ? 'Upright' : 'Level'} guide ${i + 1}`;
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a guide is known by its place in the list
+            <div key={`${axis}${i}`} className="guide">
+              <Length
+                sign={axis === 'x' ? 'X' : 'Y'}
+                label={name}
+                page={page.unit}
+                value={at}
+                onCommit={(to) => editor.edit('Move guide', (now) => moveGuide(now, axis, i, to))}
+              />
+              <Button
+                bare
+                label={`Remove ${name.toLowerCase()}`}
+                icon={<XIcon size={14} />}
+                onClick={() => editor.edit('Remove guide', (now) => dropGuide(now, axis, i))}
+              />
+            </div>
+          );
+        }),
+      )}
+      <div className="pair">
         <Button
           className="hold"
-          label={`Remove ${lines === 1 ? 'the guide' : `all ${lines} guides`}`}
+          label="Upright guide"
+          icon={<PlusIcon size={14} />}
+          onClick={() => editor.edit('Add guide', (now) => addGuide(now, 'x', page.width / 2))}
+        />
+        <Button
+          className="hold"
+          label="Level guide"
+          icon={<PlusIcon size={14} />}
+          onClick={() => editor.edit('Add guide', (now) => addGuide(now, 'y', page.height / 2))}
+        />
+      </div>
+      {lines > 1 && (
+        <Button
+          className="hold"
+          label={`Remove all ${lines} guides`}
           onClick={() =>
             editor.edit('Remove guides', (now) => ({ ...now, guides: { across: [], down: [] } }))
           }

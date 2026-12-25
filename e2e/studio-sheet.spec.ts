@@ -148,3 +148,51 @@ test('holds a title to the edge that was chosen, once it is out of the layout', 
   expect(after.width).toBe(700);
   expect(after.right).toBeCloseTo(before.right, 6);
 });
+
+test('pulls a guide out of a ruler, lines a title up with it, and shows a preview', async ({
+  studio,
+}) => {
+  const view = (name: string) => studio.getByRole('menuitemcheckbox', { name });
+  await studio.getByRole('button', { name: /^View/ }).click();
+  await view('Rulers').click();
+  await expect(view('Rulers')).toBeChecked();
+  // Only the guide is left to line up with.
+  for (const name of ['Sheet and margins', 'Grid', 'Other objects']) {
+    await studio.getByRole('menuitemcheckbox', { name, exact: true }).click();
+  }
+  await studio.keyboard.press('Escape');
+  await expect(studio.getByRole('menu')).toHaveCount(0);
+
+  const bench = (await stage(studio).boundingBox()) as Rect;
+  const sheet = (await studio.locator('.desk-sheet').boundingBox()) as Rect;
+  const at = sheet.x + sheet.width * 0.1;
+  await drag(studio, [bench.x + 8, bench.y + 200], [at, bench.y + 220]);
+  const { guides, page } = await sheetOf(studio);
+  expect(guides.across).toHaveLength(1);
+  expect(guides.across[0] / page.width).toBeCloseTo(0.1, 1);
+
+  const { title } = await objects(studio);
+  const [x, y] = middle(title as Rect);
+  await studio.mouse.click(x, y);
+  // Two pixels short of the guide.
+  const scale = sheet.width / page.width;
+  const by = sheet.x + guides.across[0] * scale - (title as Rect).x + 2;
+  await drag(studio, [x, y], [x + by, y + 40]);
+  const place = (await sheetOf(studio)).objects.find(
+    ({ id }: { id: string }) => id === 'title',
+  ).place;
+  expect(place.x - place.width / 2).toBeCloseTo(guides.across[0], 4);
+
+  await stage(studio).focus();
+  await studio.keyboard.press('p');
+  await expect(studio.getByRole('complementary')).toHaveCount(0);
+  await expect(studio.locator('.desk-overlay, .rulers')).toHaveCount(0);
+  await expect(studio.getByRole('button', { name: 'Back to editing' })).toBeFocused();
+  await studio.keyboard.press('Escape');
+  await expect(studio.getByRole('complementary', { name: 'Settings' })).toBeVisible();
+  await expect(stage(studio)).toBeFocused();
+
+  await studio.reload();
+  await settled(studio);
+  await expect(studio.locator('.rulers')).toBeVisible();
+});

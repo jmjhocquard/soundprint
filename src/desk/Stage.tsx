@@ -8,8 +8,9 @@ import {
   useRef,
   useState,
 } from 'react';
+import { seen } from '../editor/actions.ts';
 import type { Editor, View } from '../editor/editor.ts';
-import type { Edges } from '../editor/geometry.ts';
+import { boundsOfAll, type Edges } from '../editor/geometry.ts';
 import type { SnapTo } from '../editor/snap.ts';
 import { drawScene } from '../output/canvas.ts';
 import type { Pictures } from '../output/rasters.ts';
@@ -25,6 +26,8 @@ import {
   type Touch,
 } from './hand.ts';
 import { Overlay } from './Overlay.tsx';
+import { Rulers } from './Rulers.tsx';
+import { RULER } from './ruler.ts';
 import { Words } from './Words.tsx';
 
 export interface StageHandle {
@@ -48,6 +51,10 @@ export interface StageProps {
   snapTo: SnapTo | null;
   /** Shows margins, grid and guides. */
   aids: boolean;
+  /** Lengths along the top and the left, to pull guides out of. */
+  rulers: boolean;
+  /** A guide was pulled out of a ruler. */
+  onGuide(): void;
   /** Only the picture, without anything to work on it. */
   clean: boolean;
   length(millimetres: number): string;
@@ -66,6 +73,7 @@ const INSET = 32;
 /** The sheet, and everything that is done to it with a pointer. */
 export function Stage(props: StageProps) {
   const { ref, editor, view, pictures, tool, aids, clean, length, onZoom, children } = props;
+  const rulers = props.rulers && !clean;
   const { doc, shown } = view;
   const { page } = doc;
   const root = useRef<HTMLDivElement>(null);
@@ -76,7 +84,8 @@ export function Stage(props: StageProps) {
   const [marks, setMarks] = useState<Marks>(NO_MARKS);
   const [cursor, setCursor] = useState('default');
   const whole = { x: 0, y: 0, width: page.width, height: page.height };
-  const inset = Math.min(INSET, Math.min(size.width, size.height) * 0.06);
+  const inset =
+    Math.min(INSET, Math.min(size.width, size.height) * 0.06) + (rulers ? RULER / 2 : 0);
   const camera = chosen ?? fitted(size, whole, inset);
   const ready = size.width > 0 && size.height > 0;
   const { scale, x, y } = camera;
@@ -98,6 +107,9 @@ export function Stage(props: StageProps) {
         draw: (...how) => now.current.props.onDraw(...how),
         mark: setMarks,
         snapTo: () => now.current.props.snapTo,
+        rulers: () => (now.current.props.rulers && !now.current.props.clean ? RULER : 0),
+        guides: () => now.current.props.aids && !now.current.props.clean,
+        guiding: () => now.current.props.onGuide(),
         length: (value) => now.current.props.length(value),
         cursor: setCursor,
         enter: (...what) => now.current.props.onEnter(...what),
@@ -230,6 +242,11 @@ export function Stage(props: StageProps) {
       onPointerCancel={(event) => hand.cancel(event.pointerId)}
       onPointerLeave={() => hand.leave()}
       onContextMenu={(event) => {
+        if (clean) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         if (event.target instanceof Element && event.target.closest('[data-over]')) {
           // Words have the browser's own menu, with its dictionary.
           event.stopPropagation();
@@ -270,6 +287,12 @@ export function Stage(props: StageProps) {
           editing={tool !== 'pan'}
           editor={editor}
           length={length}
+        />
+      )}
+      {ready && rulers && (
+        <Rulers
+          {...{ camera, size, unit: page.unit }}
+          over={boundsOfAll(seen(doc, shown, view.selection))}
         />
       )}
       {ready && props.writing !== null && (

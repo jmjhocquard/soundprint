@@ -107,3 +107,7 @@ export function inUnit(millimetres: number, unit: LengthUnit): number {
 
 export const writeLength = (millimetres: number, unit: LengthUnit): string =>
   `${inUnit(millimetres, unit)} ${unit}`;
+
+/** How far an arrow key moves something: a unit as the page shows it, never less than one can see. */
+export const nudgeOf = (unit: LengthUnit): number =>
+  unit === 'px' ? PIXEL : unit === 'in' ? 25.4 / 32 : 1;

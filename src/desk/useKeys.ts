@@ -19,6 +19,8 @@ export function useKeys(host: KeyHost): void {
       enter: (id) => now().enter(id),
       leave: () => now().leave(),
       tool: (tool) => now().tool(tool),
+      toggle: (what) => now().toggle(what),
+      previewing: () => now().previewing(),
       fit: () => now().fit(),
       zoomBy: (way) => now().zoomBy(way),
       zoomTo: (share) => now().zoomTo(share),

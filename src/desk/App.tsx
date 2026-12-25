@@ -2,8 +2,9 @@ import { Menu } from '@base-ui/react/menu';
 import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
 import { ArrowUUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpRight';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
+import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
-import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { writeLength } from '../doc/formats.ts';
 import { LIMITS } from '../doc/read.ts';
 import type { ImageObject } from '../doc/types.ts';
@@ -21,6 +22,7 @@ import { Export } from './Export.tsx';
 import { DOC_ENDING, docFile, isDocFile, openFailure, readDocFile, stemOf } from './files.ts';
 import { areaOf, type Drawable, type Point, type Tool } from './hand.ts';
 import { Inspector } from './Inspector.tsx';
+import type { SIGHT_KEYS } from './keys.ts';
 import { ObjectMenu } from './ObjectMenu.tsx';
 import { Layers } from './panels/Layers.tsx';
 import { PictureError } from './pictures.ts';
@@ -30,8 +32,15 @@ import { Toolbar } from './Toolbar.tsx';
 import { useClipboard } from './useClipboard.ts';
 import { useKeys } from './useKeys.ts';
 import { useSaid } from './useSaid.ts';
+import { useSights } from './useSights.ts';
 
-const SNAP = { sheet: true, guides: true, grid: true, objects: true };
+/** What a drag can line up with. */
+const SNAPS = [
+  ['sheet', 'Sheet and margins'],
+  ['guides', 'Guides'],
+  ['grid', 'Grid'],
+  ['objects', 'Other objects'],
+] as const;
 
 export function App({ session }: { session: Session }) {
   const { editor } = session;
@@ -46,6 +55,24 @@ export function App({ session }: { session: Session }) {
   const [tool, setTool] = useState<Tool>('select');
   const [zoom, setZoom] = useState(1);
   const { said, note, alert, hush } = useSaid();
+  const { sights, setSights, snapTo } = useSights();
+  const [preview, setPreview] = useState(false);
+  const back = useRef<HTMLButtonElement>(null);
+  const toggle = (what: (typeof SIGHT_KEYS)[number]['id']) => {
+    if (what !== 'preview') return setSights((now) => ({ ...now, [what]: !now[what] }));
+    // Something selected could be changed without being seen.
+    if (!preview) {
+      setTool('select');
+      setWriting(null);
+      editor.select([], null);
+    }
+    setPreview(!preview);
+  };
+  useEffect(() => {
+    if (!preview) return;
+    back.current?.focus();
+    return () => document.querySelector<HTMLElement>('.desk-stage')?.focus();
+  }, [preview]);
 
   const { unit } = view.doc.page;
   const length = useCallback((mm: number) => writeLength(mm, unit), [unit]);
@@ -169,6 +196,8 @@ export function App({ session }: { session: Session }) {
       return true;
     },
     tool: setTool,
+    toggle,
+    previewing: () => preview,
     fit: () => stage.current?.fit(),
     zoomBy: (way) => stage.current?.zoomBy(way),
     zoomTo: (share) => stage.current?.zoomTo(share),
@@ -200,7 +229,7 @@ export function App({ session }: { session: Session }) {
         kind === 'font' || (kind === 'sound' && session.soundState(detail) === 'loading'),
     );
   return (
-    <main className="desk" aria-busy={waiting}>
+    <main className="desk" aria-busy={waiting} data-preview={preview || undefined}>
       <header className="header">
         <h1>
           <Wordmark />
@@ -276,7 +305,7 @@ export function App({ session }: { session: Session }) {
             />
           </div>
           <Menu.Root>
-            <Menu.Trigger className="button zoom" aria-label={`Zoom, ${Math.round(zoom * 100)}%`}>
+            <Menu.Trigger className="button zoom" aria-label={`View, ${Math.round(zoom * 100)}%`}>
               {Math.round(zoom * 100)}%
               <CaretDownIcon size={10} />
             </Menu.Trigger>
@@ -297,6 +326,46 @@ export function App({ session }: { session: Session }) {
                       <span>{key}</span>
                     </Menu.Item>
                   ))}
+                  <Menu.Separator className="menu-separator" />
+                  <Check
+                    name="Rulers"
+                    keys="Shift+R"
+                    on={sights.rulers}
+                    onChange={() => toggle('rulers')}
+                  />
+                  <Check
+                    name="Margins, grid and guides"
+                    keys="Shift+G"
+                    on={sights.guides}
+                    onChange={() => toggle('guides')}
+                  />
+                  <Menu.Separator className="menu-separator" />
+                  <Check
+                    name="Line up while moving"
+                    keys="Shift+S"
+                    on={sights.snap}
+                    onChange={() => toggle('snap')}
+                  />
+                  {SNAPS.map(([id, name]) => (
+                    <Check
+                      key={id}
+                      inner
+                      name={name}
+                      on={sights.snapTo[id]}
+                      disabled={!sights.snap}
+                      onChange={(on) =>
+                        setSights((now) => ({ ...now, snapTo: { ...now.snapTo, [id]: on } }))
+                      }
+                    />
+                  ))}
+                  <Menu.Separator className="menu-separator" />
+                  <Menu.Item
+                    className="menu-item menu-item-plain"
+                    onClick={() => toggle('preview')}
+                  >
+                    Preview
+                    <span>P</span>
+                  </Menu.Item>
                 </Menu.Popup>
               </Menu.Positioner>
             </Menu.Portal>
@@ -316,9 +385,11 @@ export function App({ session }: { session: Session }) {
             {...{ editor, view, length, writing }}
             pictures={session.pictures.get}
             tool={tool}
-            snapTo={SNAP}
-            aids
-            clean={false}
+            snapTo={snapTo}
+            aids={sights.guides}
+            rulers={sights.rulers}
+            clean={preview}
+            onGuide={() => setSights((now) => (now.guides ? now : { ...now, guides: true }))}
             onDraw={draw}
             onEnter={enter}
             onZoom={setZoom}
@@ -332,6 +403,18 @@ export function App({ session }: { session: Session }) {
                 </div>
               )}
             </div>
+            {preview && (
+              <div className="preview-end" data-over>
+                <button
+                  ref={back}
+                  type="button"
+                  className="button"
+                  onClick={() => toggle('preview')}
+                >
+                  Back to editing
+                </button>
+              </div>
+            )}
           </Stage>
         </div>
       </ObjectMenu>
@@ -340,3 +423,29 @@ export function App({ session }: { session: Session }) {
     </main>
   );
 }
+
+interface CheckProps {
+  name: string;
+  keys?: string;
+  on: boolean;
+  /** Part of the switch above it. */
+  inner?: boolean;
+  disabled?: boolean;
+  onChange(on: boolean): void;
+}
+
+const Check = ({ name, keys, on, inner, disabled, onChange }: CheckProps) => (
+  <Menu.CheckboxItem
+    className="menu-item menu-check"
+    data-inner={inner}
+    checked={on}
+    disabled={disabled ?? false}
+    onCheckedChange={onChange}
+  >
+    <Menu.CheckboxItemIndicator className="menu-tick" keepMounted>
+      {on && <CheckIcon size={13} weight="bold" />}
+    </Menu.CheckboxItemIndicator>
+    {name}
+    {keys && <span>{written(keys)}</span>}
+  </Menu.CheckboxItem>
+);
