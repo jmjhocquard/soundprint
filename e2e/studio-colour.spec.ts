@@ -165,5 +165,6 @@ test('says when words are hard to read, and makes them readable', async ({ studi
   await panel(studio).getByRole('button', { name: 'Make them readable' }).click();
   await expect(panel(studio).getByText('hard to read on this paper')).toHaveCount(0);
   await settled(studio);
-  expect((await documentOf(studio)).palette.inks[0]).toBe(palette.paper);
+  const [main] = (await documentOf(studio)).palette.inks;
+  expect(main?.toLowerCase()).toBe(palette.paper.toLowerCase());
 });

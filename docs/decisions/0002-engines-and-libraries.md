@@ -62,4 +62,5 @@ Every font is shipped as its foundry published it, whole, only packed as **WOFF2
 - The Fontsource files have lost most typographic features. The originals have them all.
 - The candidates are 265 MB before packing. A GitHub Pages site may be 1 GB. The heaviest files (large CJK sets, colour experiments) are left out of the build by a limit for each family, and a family keeps at most the styles that posters need.
 - HarfBuzz reads neither WOFF format, so WOFF2 needs a decoder of 124K (woff2-encoder 2.0.0, MIT), fetched once. In return each font is 11K to 219K smaller than gzipped TTF, which pays off after three to five families, and preset pictures alone open more than that. Imported fonts need the decoder in any case.
+- The decoder runs in a worker of its own (`src/fonts/woff2.ts`). It evaluates functions that it writes as text, which the content policy of the page forbids, and the page needs no exception this way. Tests put the decoder in place directly.
 - The loader looks at the first bytes of a file and accepts TTF, OTF, WOFF and WOFF2, so the choice can be reversed.

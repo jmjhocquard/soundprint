@@ -8,8 +8,14 @@ const undo = (page: Page) => page.getByRole('button', { name: /^Undo/ });
 const boxOf = async (what: Locator) => (await what.boundingBox()) as Rect;
 /** The bar around a slider, which is what a hand takes hold of. */
 const barOf = (page: Page, name: string) => {
-  const slider = panel(page).getByRole('slider', { name });
-  return { slider, bar: page.locator('.fader', { has: slider }).locator('.fader-control') };
+  const slider = page.getByRole('slider', { name });
+  // What is looked for inside something is looked for from there, so it cannot begin at the panel.
+  const fader = panel(page).locator('.fader', { has: slider });
+  return {
+    slider: panel(page).getByRole('slider', { name }),
+    fader,
+    bar: fader.locator('.fader-control'),
+  };
 };
 
 /** Selects the artwork and shows its settings. */
@@ -59,15 +65,19 @@ test.describe('when something cannot be drawn', () => {
   });
 });
 
-test('has nothing that axe finds wrong while it says something', async ({ studio }) => {
-  await studio
-    .getByLabel('Audio file')
-    .setInputFiles({ name: 'broken.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('no sound') });
-  await expect(studio.getByRole('alert')).toContainText('broken.mp3');
-  const { violations } = await new AxeBuilder({ page: studio }).analyze();
-  expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target)}`)).toEqual(
-    [],
-  );
+test.describe('while it says something', () => {
+  // Firefox says itself that it cannot read the file.
+  test.use({ expected: [[/could not be decoded/], { scope: 'test' }] });
+
+  test('has nothing that axe finds wrong', async ({ studio }) => {
+    await studio.getByLabel('Audio file').setInputFiles({
+      ...{ name: 'broken.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('no sound') },
+    });
+    await expect(studio.getByRole('alert')).toContainText('broken.mp3');
+    const { violations } = await new AxeBuilder({ page: studio }).analyze();
+    const found = violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target)}`);
+    expect(found).toEqual([]);
+  });
 });
 
 test('keeps the focus on a button that has nothing left to do', async ({ studio, isMobile }) => {
@@ -87,7 +97,7 @@ test('explains controls, and takes a typed number without changing it', async ({
 }) => {
   test.skip(isMobile, 'There is no double click on a phone.');
   await selectArt(studio);
-  const { slider } = barOf(studio, 'Relief');
+  const { slider, fader } = barOf(studio, 'Relief');
   await expect(slider).toHaveAccessibleDescription(/\w+ \w+/);
   const before = await slider.inputValue();
   const field = studio.getByRole('textbox', { name: 'Relief, exact value' });
@@ -97,8 +107,7 @@ test('explains controls, and takes a typed number without changing it', async ({
   // A double click selects the number in the field. On the bar it goes back to the start.
   await field.dblclick();
   await expect(slider).toHaveValue('40');
-  const label = studio.locator('.fader', { has: slider }).locator('.fader-label');
-  await label.dblclick({ force: true });
+  await fader.locator('.fader-label').dblclick({ force: true });
   await expect(slider).toHaveValue(before);
 });
 
@@ -211,10 +220,10 @@ test.describe('under a finger', () => {
 
   test('a resting one reads the hint and changes nothing', async ({ studio }) => {
     await selectByTouch(studio);
-    const { slider, bar } = barOf(studio, 'Relief');
+    const { slider, bar, fader } = barOf(studio, 'Relief');
     await bar.scrollIntoViewIfNeeded();
     const before = await slider.inputValue();
-    const hint = await studio.locator('.fader', { has: slider }).getAttribute('data-hint');
+    const hint = await fader.getAttribute('data-hint');
     await tap(studio, bar, 800);
     await expect(studio.locator('.info')).toContainText(hint ?? 'no hint');
     expect(await slider.inputValue()).toBe(before);
