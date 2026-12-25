@@ -97,6 +97,9 @@ export function problemsOf(doc: Doc, shown: Evaluated): Problem[] {
   return found;
 }
 
+const isBeside = (one: Words, two: Words): boolean =>
+  Math.abs(one.size - two.size) < 1e-6 && Math.abs(one.edges.top - two.edges.top) < 1e-3;
+
 const shifted = (words: Words, dx: number, dy: number): Words => {
   const { left, top, right, bottom } = words.edges;
   return {
@@ -108,9 +111,18 @@ const shifted = (words: Words, dx: number, dy: number): Words => {
 /** Moves words back onto the sheet and away from each other, each as little as will do. */
 export function tidy(doc: Doc, shown: Evaluated): Doc {
   const before = wordsOn(doc, shown);
-  const words = before.map((one) => {
-    const { dx, dy } = backOn(one, doc);
-    return shifted(one, dx, dy);
+  const back = before.map((one) => backOn(one, doc));
+  const words = before.map((one, i) => {
+    // Texts on one line stay on one line, though only some have letters that hang below it.
+    const dy = before.reduce((most, other, k) => {
+      const own = back[k]?.dy ?? 0;
+      return isBeside(one, other) && Math.abs(own) > Math.abs(most) ? own : most;
+    }, back[i]?.dy ?? 0);
+    return shifted(one, back[i]?.dx ?? 0, dy);
+  });
+  const returned = words.map(({ edges }, i) => {
+    const was = (before[i] as Words).edges;
+    return was.left !== edges.left || was.top !== edges.top;
   });
   // A text that made room can stand in the way of another, so it takes a few rounds.
   for (let round = 0; round < 4; round++) {
@@ -119,17 +131,21 @@ export function tidy(doc: Doc, shown: Evaluated): Doc {
       for (let j = i + 1; j < words.length; j++) {
         const [one, two] = [words[i] as Words, words[j] as Words];
         if (!overlap(one, two)) continue;
-        // What a person placed gives way to the layout, and small words to large ones.
-        const second = one.auto === two.auto ? two.size <= one.size : one.auto;
-        const [stays, goes, at] = second ? [one, two, j] : [two, one, i];
-        const better = asideOf(
-          goes,
-          stays,
-          words.filter((_, k) => k !== i && k !== j),
-          doc,
-        );
-        if (!better) continue;
-        words[at] = better;
+        const others = words.filter((_, k) => k !== i && k !== j);
+        // What came back from the edge should stay. Otherwise, what a person placed
+        // gives way to the layout, and small words to large ones.
+        const [here, there] = [returned[i] === true, returned[j] === true];
+        const lesser = one.auto === two.auto ? two.size <= one.size : one.auto;
+        const second = here === there ? lesser : here;
+        const ways = [
+          { at: i, cost: second ? AGAINST : 1, way: asideOf(one, two, others, doc) },
+          { at: j, cost: second ? 1 : AGAINST, way: asideOf(two, one, others, doc) },
+        ];
+        const priceOf = ({ cost, way }: (typeof ways)[number]) =>
+          way ? way.far * cost + (way.free ? 0 : 1e6) : Number.POSITIVE_INFINITY;
+        const [best] = ways.sort((a, b) => priceOf(a) - priceOf(b));
+        if (!best?.way) continue;
+        words[best.at] = best.way.at;
         moved = true;
       }
     }
@@ -141,23 +157,36 @@ export function tidy(doc: Doc, shown: Evaluated): Doc {
   }, doc);
 }
 
+/** How many times shorter a move has to be for the other text to make it instead. */
+const AGAINST = 4;
+
+interface Way {
+  at: Words;
+  far: number;
+  /** Nothing else is there. */
+  free: boolean;
+}
+
 /** The nearest place beside another text that is on the sheet, and free if there is such a one. */
-function asideOf(goes: Words, stays: Words, others: readonly Words[], doc: Doc): Words | null {
+function asideOf(goes: Words, stays: Words, others: readonly Words[], doc: Doc): Way | null {
   const gap = Math.min(goes.size, stays.size) * 0.5;
   const [a, b] = [goes.edges, stays.edges];
-  const ways = [
+  const steps = [
     [0, b.bottom + gap - a.top],
     [0, b.top - gap - a.bottom],
     [b.right + gap - a.left, 0],
     [b.left - gap - a.right, 0],
   ] as const;
-  const places = ways
-    .map(([dx, dy]) => ({ far: Math.abs(dx + dy), at: shifted(goes, dx, dy) }))
+  const ways = steps
+    .map(([dx, dy]): Way => {
+      const at = shifted(goes, dx, dy);
+      const free = !others.some((other) => overlap(at, other));
+      return { at, free, far: Math.abs(dx + dy) };
+    })
     .filter(({ at }) => {
       const { dx, dy } = backOn(at, doc);
       return dx === 0 && dy === 0;
     })
     .sort((one, two) => one.far - two.far);
-  const free = places.find(({ at }) => !others.some((other) => overlap(at, other)));
-  return (free ?? places[0])?.at ?? null;
+  return ways.find(({ free }) => free) ?? ways[0] ?? null;
 }

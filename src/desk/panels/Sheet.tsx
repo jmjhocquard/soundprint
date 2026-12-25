@@ -189,12 +189,13 @@ function Size({ editor, view, strategy, onStrategy }: SheetProps) {
   );
 }
 
-function sayProblems(problems: readonly Problem[]): string {
+function sayProblems(problems: readonly Problem[], safe: boolean): string {
+  const where = safe ? 'outside the safe area' : 'off the sheet';
   const over = problems.filter(({ kind }) => kind === 'over').length;
   const edge = problems.length - over;
   const said = [
     over > 0 && (over === 1 ? 'Two texts overlap.' : `Texts overlap in ${over} places.`),
-    edge > 0 && (edge === 1 ? 'A text runs off the sheet.' : `${edge} texts run off the sheet.`),
+    edge > 0 && (edge === 1 ? `A text runs ${where}.` : `${edge} texts run ${where}.`),
   ];
   return `${said.filter(Boolean).join(' ')} Leave it if you mean it.`;
 }
@@ -249,7 +250,7 @@ function Layout({ session, editor, view }: SheetProps) {
       )}
       {problems.length > 0 && (
         <div className="advice">
-          <p>{sayProblems(problems)}</p>
+          <p>{sayProblems(problems, doc.page.safe > 0)}</p>
           <div className="keys">
             <Button label="Show" hint="Selects them." onClick={() => editor.select(wrong)} />
             <Button

@@ -123,6 +123,21 @@ describe('words in each other’s way', () => {
     expect(edgesOf(place).left).toBeGreaterThanOrEqual(29.9);
   });
 
+  it('stay on one line where they were on one', () => {
+    const start = pages.setPage(laid(titled('Ballast'), 'centred'), { safe: 40 });
+    const next = tidy(start, see(start));
+    const tops = ['artist', 'length', 'channels'].map((id) => {
+      const { place } = see(next).objects.get(id) as TextObject;
+      return edgesOf(place).top;
+    });
+    expect(next).not.toBe(start);
+    for (const top of tops) expect(top).toBeCloseTo(tops[0] as number, 6);
+    expect(problemsOf(next, see(next))).toEqual([]);
+    // The title made room for them, and no more than that.
+    const [was, is] = [start, next].map((doc) => see(doc).objects.get('title')?.place.y ?? 0);
+    expect(Math.abs((is as number) - (was as number))).toBeLessThan(40);
+  });
+
   it('change nothing on a sheet that is in order', () => {
     const doc = laid(titled('Ballast'), 'index');
     expect(tidy(doc, see(doc))).toBe(doc);

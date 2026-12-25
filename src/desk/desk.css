@@ -721,6 +721,9 @@
   display: grid;
   gap: 6px;
 }
+.advice .button {
+  background: var(--well);
+}
 .advice p {
   color: var(--soft);
   text-wrap: pretty;
