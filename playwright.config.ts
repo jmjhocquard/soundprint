@@ -38,6 +38,7 @@ export default defineConfig({
         'studio-presets.spec.ts',
         'studio-documents.spec.ts',
         'studio-series.spec.ts',
+        'studio-shell.spec.ts',
         'studio-own-presets.spec.ts',
       ],
     },

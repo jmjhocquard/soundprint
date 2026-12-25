@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { Strategy } from '../doc/page.ts';
 import type { Leaf } from '../doc/types.ts';
 import type { View } from '../editor/editor.ts';
 import { nameOf } from '../editor/names.ts';
 import { find, leavesIn } from '../editor/tree.ts';
-import { InfoLine } from '../studio/InfoLine.tsx';
 import { holding } from './holding.ts';
 import { Artwork } from './panels/Artwork.tsx';
 import { PicturePanel, TexturePanel } from './panels/Picture.tsx';
@@ -19,10 +18,18 @@ interface InspectorProps {
   /** Asks for a file to take the place of a picture. */
   onPicture(instead: string): void;
   view: View;
+  /** Where the sound is, 0 to 1 through the passage. */
+  moment(): number;
+  hidden: boolean;
+  /** In the first line, beside the name of what is selected. */
+  end?: ReactNode;
+  /** Under the settings. */
+  foot?: ReactNode;
 }
 
 /** The settings of whatever is selected, or of the sheet when nothing is. */
-export function Inspector({ session, view, onPicture }: InspectorProps) {
+export function Inspector(props: InspectorProps) {
+  const { session, view, moment, onPicture, hidden, end, foot } = props;
   const { editor } = session;
   const { doc, shown, selection } = view;
   const objects = selection.flatMap((id) => find(doc, id) ?? []);
@@ -44,13 +51,16 @@ export function Inspector({ session, view, onPicture }: InspectorProps) {
         : doc.name || 'Sheet';
 
   return (
-    <aside className="desk-inspector" aria-label="Settings" {...holding(editor)}>
-      <h2 className="inspector-title" title={title}>
-        {title}
-      </h2>
+    <aside className="desk-inspector" aria-label="Settings" hidden={hidden} {...holding(editor)}>
+      <div className="panel-top">
+        <h2 className="inspector-title" title={title}>
+          {title}
+        </h2>
+        {end}
+      </div>
       <div className="inspector-body">
         {objects.length === 0 ? (
-          <SheetPanel {...{ session, editor, view, strategy }} onStrategy={setStrategy} />
+          <SheetPanel {...{ session, editor, view, strategy, moment }} onStrategy={setStrategy} />
         ) : (
           // Another object starts with fields of its own, not with a number half typed for the last one.
           <div key={selection.join(' ')}>
@@ -67,7 +77,7 @@ export function Inspector({ session, view, onPicture }: InspectorProps) {
           </div>
         )}
       </div>
-      <InfoLine />
+      {foot}
     </aside>
   );
 }

@@ -1,0 +1,225 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import { drag, expect, openPanel, type Rect, settled, stage, test } from './studio.ts';
+
+const SIZES = (
+  '320x640 375x667 390x844 430x932 768x1024 667x375 844x390 932x430 ' +
+  '1024x768 1024x1366 1280x800 1440x900 1920x1080 2560x1440'
+)
+  .split(' ')
+  .map((size) => size.split('x').map(Number) as [number, number]);
+
+const boxOf = async (page: Page, selector: string) =>
+  (await page.locator(selector).boundingBox()) as Rect;
+const panels = {
+  Settings: (page: Page) => page.getByRole('complementary', { name: 'Settings' }),
+  Layers: (page: Page) => page.getByRole('complementary', { name: 'Layers' }),
+  Sound: (page: Page) => page.getByRole('region', { name: 'Playback and passage' }),
+};
+const NAMES = Object.keys(panels) as (keyof typeof panels)[];
+
+/** What sticks out of the window, or lies on something else. */
+const wrong = (page: Page) =>
+  page.evaluate(() => {
+    const found: string[] = [];
+    const root = document.documentElement;
+    if (root.scrollWidth > innerWidth) found.push(`the page is ${root.scrollWidth} wide`);
+    const seen = (element: Element) => {
+      const { x, y, right, bottom, width, height } = element.getBoundingClientRect();
+      return width > 0 && height > 0 ? { x, y, right, bottom } : null;
+    };
+    for (const button of document.querySelectorAll('.header button, .dock button')) {
+      const box = seen(button);
+      const name = button.getAttribute('aria-label') ?? button.textContent;
+      if (!box) continue;
+      if (box.x < -0.5 || box.right > innerWidth + 0.5) found.push(`${name} is cut off`);
+      const at = document.elementFromPoint((box.x + box.right) / 2, (box.y + box.bottom) / 2);
+      if (!at || !button.contains(at)) found.push(`${name} is covered`);
+    }
+    const parts = [
+      '.header',
+      '.desk-stage',
+      '.desk-side',
+      '.desk-inspector',
+      '.desk-sound',
+      '.dock',
+    ]
+      .map((name) => ({ name, box: document.querySelector(name) }))
+      .flatMap(({ name, box }) => {
+        const place = box && seen(box);
+        return place ? [{ name, ...place }] : [];
+      });
+    for (const [i, a] of parts.entries()) {
+      if (a.bottom > innerHeight + 0.5 || a.right > innerWidth + 0.5)
+        found.push(`${a.name} sticks out`);
+      for (const b of parts.slice(i + 1)) {
+        const across = Math.min(a.right, b.right) - Math.max(a.x, b.x);
+        const down = Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y);
+        if (across > 1 && down > 1) found.push(`${a.name} lies on ${b.name}`);
+      }
+    }
+    // Panels scroll down, never sideways.
+    for (const name of ['.inspector-body', '.layers', '.desk-sound']) {
+      const panel = document.querySelector(name);
+      if (panel && seen(panel) && panel.scrollWidth > panel.clientWidth + 1) {
+        found.push(`${name} scrolls sideways`);
+      }
+    }
+    return found;
+  });
+
+test('shows the sheet and reaches every panel at every size of window', async ({ studio }) => {
+  test.slow();
+  for (const [width, height] of SIZES) {
+    await studio.setViewportSize({ width, height });
+    for (const name of NAMES) {
+      const label = `${name} at ${width} by ${height}`;
+      await openPanel(studio, name);
+      await expect(panels[name](studio), label).toBeVisible();
+      await expect.poll(() => wrong(studio), { message: label }).toEqual([]);
+      const [sheet, stage] = [
+        await boxOf(studio, '.desk-sheet'),
+        await boxOf(studio, '.desk-stage'),
+      ];
+      expect(sheet.x, label).toBeGreaterThanOrEqual(stage.x);
+      expect(sheet.y + sheet.height, label).toBeLessThanOrEqual(stage.y + stage.height);
+      expect(Math.min(sheet.width, sheet.height), label).toBeGreaterThan(width < 640 ? 90 : 160);
+    }
+    const dock = studio.getByRole('navigation', { name: 'Panels' });
+    if (!(await dock.isVisible())) continue;
+    // Pressed again, the open one closes and the sheet takes its room.
+    const before = await boxOf(studio, '.desk-stage');
+    await dock.getByRole('button', { name: 'Sound' }).click();
+    await expect
+      .poll(async () => {
+        const now = await boxOf(studio, '.desk-stage');
+        return now.width * now.height;
+      })
+      .toBeGreaterThan(before.width * before.height);
+    for (const name of NAMES) await expect(panels[name](studio)).toBeHidden();
+  }
+});
+
+test('is as small as a window zoomed to 400%, and still reaches everything', async ({ studio }) => {
+  await studio.setViewportSize({ width: 320, height: 256 });
+  await openPanel(studio, 'Settings');
+  const sideways = () =>
+    studio.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+  expect(await sideways()).toBe(0);
+  await panels.Settings(studio).getByRole('button', { name: 'Print finish' }).click();
+  await openPanel(studio, 'Layers');
+  await panels
+    .Layers(studio)
+    .getByRole('button', { name: /artwork|strata/i })
+    .first()
+    .click();
+  await openPanel(studio, 'Settings');
+  await expect(panels.Settings(studio).getByRole('button', { name: 'Position' })).toBeVisible();
+  expect(await sideways()).toBe(0);
+});
+
+test('makes panels larger, closes them and brings them back', async ({ studio, isMobile }) => {
+  const vertical = isMobile;
+  const [label, selector] = vertical
+    ? ['Height of the panel', '.desk-inspector']
+    : ['Width of the settings', '.desk-inspector'];
+  const edge = studio.getByRole('separator', { name: label });
+  const size = async () => (await boxOf(studio, selector))[vertical ? 'height' : 'width'];
+  const before = await size();
+  await edge.press(vertical ? 'ArrowUp' : 'ArrowLeft');
+  await expect.poll(size).toBe(before + 16);
+  const { x, y, width, height } = (await edge.boundingBox()) as Rect;
+  const from = [x + width / 2, y + (vertical ? height / 2 : 60)] as const;
+  const to = vertical ? ([from[0], from[1] - 50] as const) : ([from[0] - 50, from[1]] as const);
+  await drag(studio, from, to, { touch: isMobile });
+  await expect.poll(size).toBe(before + 66);
+  await expect(edge).toHaveAttribute('aria-valuenow', String(before + 66));
+
+  await studio.reload();
+  await settled(studio);
+  expect(await size()).toBe(before + 66);
+
+  await edge.press('Enter');
+  await expect(panels.Settings(studio)).toBeHidden();
+  await expect(edge).toBeHidden();
+  if (vertical) return;
+  await expect(stage(studio)).toBeFocused();
+  await studio.reload();
+  await settled(studio);
+  await expect(panels.Settings(studio)).toBeHidden();
+  await studio.getByRole('button', { name: 'Show settings' }).click();
+  await expect(studio.getByRole('button', { name: 'Close settings' })).toBeFocused();
+  await studio.getByRole('button', { name: 'Close layers' }).click();
+  await expect(panels.Layers(studio)).toBeHidden();
+  await stage(studio).press('Shift+L');
+  await expect(panels.Layers(studio)).toBeVisible();
+});
+
+test('zooms with two fingers and moves the view with them', async ({
+  studio,
+  isMobile,
+  browserName,
+}) => {
+  test.skip(!isMobile || browserName !== 'chromium', 'Only the phone has fingers.');
+  const session = await studio.context().newCDPSession(studio);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+    });
+  const area = await boxOf(studio, '.desk-stage');
+  const [cx, cy] = [area.x + area.width / 2, area.y + area.height / 2];
+  const sheet = () => boxOf(studio, '.desk-sheet');
+  const before = await sheet();
+  await send('touchStart', [[cx - 40, cy]]);
+  await send('touchStart', [
+    [cx - 40, cy],
+    [cx + 40, cy],
+  ]);
+  for (let i = 1; i <= 5; i++) {
+    await send('touchMove', [
+      [cx - 40 - i * 8, cy],
+      [cx + 40 + i * 8, cy],
+    ]);
+  }
+  await expect.poll(async () => (await sheet()).width / before.width).toBeCloseTo(2, 1);
+  const zoomed = await sheet();
+  // The middle of the two fingers stays where it was on the sheet.
+  expect(zoomed.x + zoomed.width / 2).toBeCloseTo(before.x + before.width / 2, 0);
+  for (let i = 1; i <= 5; i++) {
+    await send('touchMove', [
+      [cx - 80 + i * 6, cy + i * 4],
+      [cx + 80 + i * 6, cy + i * 4],
+    ]);
+  }
+  await expect.poll(async () => Math.round((await sheet()).x - zoomed.x)).toBe(30);
+  expect(Math.round((await sheet()).y - zoomed.y)).toBe(20);
+  await send('touchEnd', []);
+  // Nothing on the sheet was touched by that.
+  await expect(studio.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+  await expect(studio.locator('.mark-selected')).toHaveCount(0);
+});
+
+test('has nothing that axe finds wrong, in any panel', async ({ studio, isMobile }) => {
+  for (const [width, height] of isMobile
+    ? ([
+        [390, 844],
+        [844, 390],
+      ] as const)
+    : ([
+        [1440, 900],
+        [768, 1024],
+      ] as const)) {
+    await studio.setViewportSize({ width, height });
+    for (const name of NAMES) {
+      await openPanel(studio, name);
+      const { violations } = await new AxeBuilder({ page: studio }).analyze();
+      expect(
+        violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target).join(', ')}`),
+        `${name} at ${width}`,
+      ).toEqual([]);
+    }
+  }
+});

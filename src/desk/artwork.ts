@@ -90,9 +90,14 @@ export class ArtStore {
 
   /**
    * Draws something that is not on the sheet, once the sheet has all it needs.
+   * With `keep` it is remembered like the rest.
    * Null when it was given up before it began.
    */
-  async sample(wanted: ArtWanted, signal: AbortSignal): Promise<readonly Layer[] | null> {
+  async sample(
+    wanted: ArtWanted,
+    signal: AbortSignal,
+    keep = true,
+  ): Promise<readonly Layer[] | null> {
     const { key, sound, request } = wanted;
     const known = this.get(key);
     if (known || signal.aborted) return known ?? null;
@@ -102,7 +107,7 @@ export class ArtStore {
     signal.addEventListener('abort', stop, { once: true });
     try {
       const layers = await this.#drawing.draw(lane, sound, request);
-      if (layers) {
+      if (layers && keep) {
         this.#kept.set(key, { layers, size: pointCount(layers) });
         this.#tidy();
       }

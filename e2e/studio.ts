@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test as base, expect, type Page } from '@playwright/test';
+import { COMPACT } from '../src/desk/shell.ts';
 import type { Doc } from '../src/doc/types.ts';
 
 /** What the browser itself says in the console, about nothing this app did wrong. */
@@ -27,11 +28,25 @@ interface Fixtures {
   studio: Page;
   /** Console messages a test expects. */
   expected: RegExp[];
+  /** The one that is open at the start on a small screen, where they do not all fit. */
+  panel: PanelName;
+}
+
+export type PanelName = 'Settings' | 'Layers' | 'Sound';
+
+/** Opens a panel where only one of them fits. Elsewhere all are open already. */
+export async function openPanel(page: Page, name: PanelName): Promise<void> {
+  const dock = page.getByRole('navigation', { name: 'Panels' });
+  if (!(await page.evaluate((query) => matchMedia(query).matches, COMPACT))) return;
+  const button = dock.getByRole('button', { name });
+  if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
 }
 
 export const test = base.extend<Fixtures>({
   expected: [[], { option: true }],
-  studio: async ({ page, expected }, use) => {
+  panel: ['Settings', { option: true }],
+  studio: async ({ page, expected, panel }, use) => {
     const problems: string[] = [];
     const add = (text: string) => {
       if (![...BROWSER_NOTES, ...expected].some((known) => known.test(text))) problems.push(text);
@@ -44,6 +59,8 @@ export const test = base.extend<Fixtures>({
       if (!request.url().startsWith('blob:')) add(`Failed request: ${request.url()}`);
     });
     await page.goto('./studio.html');
+    await settled(page);
+    await openPanel(page, panel);
     await settled(page);
     await use(page);
     expect(problems).toEqual([]);
@@ -159,7 +176,7 @@ export function documentIn({ bytes }: Saved): Doc {
 }
 
 /** The same browser as somebody else has it, where nothing was ever kept. */
-export async function asSomebodyElse(page: Page): Promise<void> {
+export async function asSomebodyElse(page: Page, panel: PanelName = 'Settings'): Promise<void> {
   const studio = page.url();
   // From another page of the site, because an open studio holds on to its storage.
   await page.goto(new URL('favicon.svg', studio).href);
@@ -176,6 +193,7 @@ export async function asSomebodyElse(page: Page): Promise<void> {
   });
   await page.goto(studio);
   await settled(page);
+  await openPanel(page, panel);
 }
 
 export async function openDocument(page: Page, name: string, bytes: Buffer): Promise<void> {

@@ -1,6 +1,8 @@
 import type { ArtRequest } from '../art/generate.ts';
 import type { Box, Layer } from '../art/geometry.ts';
 import type { InkPlan } from '../art/inks.ts';
+import type { Moment } from '../art/moment.ts';
+import type { Range } from '../art/passage.ts';
 import type { SoundMap } from '../audio/soundmap.ts';
 import type { Arranged, Patch, SetText } from '../doc/arrange.ts';
 import {
@@ -172,7 +174,7 @@ export function hugged({ place, sizing, style, curve }: TextObject, block: TextB
 const even = (value: number) => Math.round(value * 1e4) / 1e4;
 
 /** What has to be drawn for an artwork. Where it is, how it is turned and its colours are not in it. */
-export function requestOf(object: ArtObject, doc: Pick<Doc, 'range'>): ArtRequest {
+export function requestOf(object: ArtObject, doc: Pick<Doc, 'range' | 'motion'>): ArtRequest {
   const { family, form, params, by, colours, mappings, reading, seed, line, place } = object;
   const scale = ART_UNIT / line;
   const count = colours.kind === 'ramp' ? colours.steps : colours.colours.length;
@@ -181,6 +183,8 @@ export function requestOf(object: ArtObject, doc: Pick<Doc, 'range'>): ArtReques
       ? { by, steps: 1, ramp: false }
       : { by, steps: Math.max(1, count), ramp: colours.kind === 'ramp' };
   const used = mappings.filter(({ off }) => !off);
+  const range = object.range ?? doc.range;
+  const moment = momentOf(doc, range);
   const short = Math.min(place.width, place.height);
   const offset =
     object.offset === 'place'
@@ -196,12 +200,24 @@ export function requestOf(object: ArtObject, doc: Pick<Doc, 'range'>): ArtReques
     inks,
     reading,
     seed,
-    range: object.range ?? doc.range,
+    range,
     box: { x: 0, y: 0, width: even(place.width * scale), height: even(place.height * scale) },
     unit: ART_UNIT,
     ...(used.length > 0 && { mappings: used }),
     ...(offset && { offset }),
+    ...(moment && { moment }),
   };
+}
+
+/** The moment that a document stands still at, in the times of an artwork's own passage. */
+function momentOf({ range, motion }: Pick<Doc, 'range' | 'motion'>, own: Range): Moment | null {
+  if (!motion || motion.still === null) return null;
+  const { how, length, depth, still } = motion;
+  const span = range.to - range.from;
+  const at = (range.from + still * span - own.from) / (own.to - own.from);
+  // The end of a build-up is the whole drawing.
+  if (how === 'build' && at >= 1) return null;
+  return { how, at: Math.max(0, Math.min(1, at)), length, depth };
 }
 
 /**

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SnapTo } from '../editor/snap.ts';
+import { BOUNDS, DOCKED, type Docked, SIZES, type Sizes } from './shell.ts';
 
 /** What somebody sees while they work. It belongs to the person, not to the document. */
 export interface Sights {
@@ -8,15 +9,38 @@ export interface Sights {
   guides: boolean;
   snap: boolean;
   snapTo: SnapTo;
+  /** Whether the panels beside the sheet are open, where there is room for both. */
+  layers: boolean;
+  settings: boolean;
+  sizes: Sizes;
+  /** Whether the artwork goes along while the sound plays. */
+  moves: boolean;
+  /** The one panel that is open on a small screen. Null until somebody has chosen. */
+  dock: Docked | 'none' | null;
 }
 
 const START: Sights = {
   ...{ rulers: false, guides: true, snap: true },
   snapTo: { sheet: true, guides: true, grid: true, objects: true },
+  ...{ layers: true, settings: true, moves: true, sizes: SIZES, dock: null },
 };
 const KEY = 'soundprint-sights';
 
-/** Anything could be stored under the key, so only what is a yes or a no is taken. */
+const isObject = (raw: unknown): raw is Record<string, unknown> =>
+  typeof raw === 'object' && raw !== null;
+
+/** What is on and off in `start`, as `from` has it. */
+const taken = <T extends object>(start: T, from: unknown): T => {
+  const given = isObject(from) ? from : {};
+  return Object.fromEntries(
+    Object.entries(start).map(([key, value]) => [
+      key,
+      typeof value === 'boolean' && typeof given[key] === 'boolean' ? given[key] : value,
+    ]),
+  ) as T;
+};
+
+/** Anything could be stored under the key, so only what makes sense is taken. */
 export function readSights(text: string | null): Sights {
   let raw: unknown;
   try {
@@ -24,23 +48,21 @@ export function readSights(text: string | null): Sights {
   } catch {
     return START;
   }
-  const taken = <T extends object>(start: T, from: unknown): T => {
-    const given = (typeof from === 'object' && from !== null ? from : {}) as Record<
-      string,
-      unknown
-    >;
-    return Object.fromEntries(
-      Object.entries(start).map(([key, value]) => [
-        key,
-        typeof value === 'object'
-          ? taken(value, given[key])
-          : typeof given[key] === 'boolean'
-            ? given[key]
-            : value,
-      ]),
-    ) as T;
+  if (!isObject(raw)) return START;
+  const sizes = isObject(raw.sizes) ? raw.sizes : {};
+  const { dock } = raw;
+  return {
+    ...taken(START, raw),
+    snapTo: taken(START.snapTo, raw.snapTo),
+    sizes: Object.fromEntries(
+      Object.entries(BOUNDS).map(([key, [min, max]]) => {
+        const size = sizes[key];
+        const sound = typeof size === 'number' && size >= min && size <= max;
+        return [key, sound ? size : SIZES[key as keyof Sizes]];
+      }),
+    ) as unknown as Sizes,
+    dock: dock === 'none' || DOCKED.includes(dock as Docked) ? (dock as Sights['dock']) : null,
   };
-  return taken(START, raw);
 }
 
 const stored = (): string | null => {

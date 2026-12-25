@@ -4,10 +4,12 @@
   display: grid;
   height: 100dvh;
   overflow: clip;
-  grid-template: "header header header" 48px "side stage inspector" minmax(0, 1fr) "sound sound inspector" auto / 232px minmax(
-      0,
-      1fr
-    ) 288px;
+  grid-template: "header header header" 48px "side stage inspector" minmax(0, 1fr) "sound sound inspector" auto / var(
+      --layers
+    ) minmax(0, 1fr) var(--settings);
+}
+.desk [hidden] {
+  display: none;
 }
 .desk-middle {
   display: grid;
@@ -17,11 +19,82 @@
 }
 .desk-side {
   grid-area: side;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   min-height: 0;
-  padding: 8px 6px;
   border-right: 1px solid var(--line);
+}
+.desk-side .layers {
+  flex: 1;
+  align-content: start;
+  min-height: 0;
+  padding: 0 6px 8px;
   overflow-y: auto;
   scrollbar-width: thin;
+}
+.panel-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding-right: 6px;
+}
+.panel-close {
+  color: var(--soft);
+}
+.splitter {
+  position: relative;
+  z-index: 2;
+  width: 9px;
+  touch-action: none;
+  cursor: col-resize;
+}
+/* The line that shows where it can be held. */
+.splitter::before {
+  position: absolute;
+  inset: 0 4px;
+  background: transparent;
+  content: "";
+  transition: background-color 120ms;
+}
+.splitter:is(:focus-visible, :active)::before {
+  background: var(--ink);
+}
+.splitter:focus-visible {
+  outline: 0;
+}
+.splitter:focus-visible::before {
+  inset: 0 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .splitter:hover::before {
+    background: var(--ink);
+  }
+}
+.splitter[data-side="left"] {
+  grid-area: side;
+  justify-self: end;
+  margin-right: -4px;
+}
+.splitter[data-side="right"] {
+  grid-area: inspector;
+  justify-self: start;
+  margin-left: -4px;
+}
+.bring-back {
+  position: absolute;
+  bottom: 10px;
+}
+.bring-back[data-side="left"] {
+  left: 10px;
+}
+.bring-back[data-side="right"] {
+  right: 10px;
+}
+.bring-back .button {
+  background: var(--panel);
 }
 .desk-inspector {
   display: flex;
@@ -31,8 +104,8 @@
   border-left: 1px solid var(--line);
 }
 .inspector-title {
-  flex: none;
-  padding: 11px 14px 9px;
+  min-width: 0;
+  padding: 9px 14px;
   overflow: hidden;
   font-size: 14px;
   font-weight: 600;
@@ -1835,6 +1908,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+.header-tools {
+  display: flex;
+  gap: 8px;
+}
+.unkept-mark {
+  display: none;
+  color: var(--alert);
+  font-weight: 700;
+}
+
 /* ----------------------------------------------------------------- Layers */
 
 .layers {
@@ -1863,8 +1946,14 @@
   color: var(--panel);
   background: var(--ink);
 }
-.layer[data-faint] :is(.layer-kind, .layer-name) {
+.layer[data-faint] .layer-kind {
   opacity: 0.55;
+}
+.layer[data-faint] .layer-name {
+  color: var(--soft);
+}
+.layer[data-faint][data-chosen] .layer-name {
+  color: #c3c7c1;
 }
 .layer-fold {
   display: grid;
@@ -2017,6 +2106,9 @@
 .desk-sound .clock {
   min-width: 82px;
 }
+.desk-sound .follow {
+  display: inline-flex;
+}
 .desk-sound .play {
   width: 48px;
   height: 48px;
@@ -2047,7 +2139,7 @@
 .sound-choice-facts {
   grid-column: 1 / -1;
   font-size: 13px;
-  color: var(--strip-soft);
+  color: #c3c7c1;
 }
 .sound-missing {
   grid-column: 2 / 4;
@@ -2218,7 +2310,7 @@
 .desk[data-preview] {
   grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr);
 }
-.desk[data-preview] :is(.header, .desk-side, .desk-inspector, .desk-sound) {
+.desk[data-preview] :is(.header, .desk-side, .desk-inspector, .desk-sound, .splitter, .dock) {
   display: none;
 }
 .preview-end {
@@ -2229,20 +2321,108 @@
 
 /* ------------------------------------------------------- Phones and tablets */
 
-@media (max-width: 899px) {
+.dock {
+  display: none;
+}
+/* One panel at a time, and a strip of buttons to choose it. The queries are in `shell.ts` too. */
+@media (max-width: 899px), (max-height: 499px) {
   .desk {
-    grid-template: "header" auto "stage" minmax(0, 1fr) "sound" auto "inspector" minmax(0, 34dvh) / minmax(
-        0,
-        1fr
-      );
+    grid-template: "header" auto "stage" minmax(0, 1fr) "panel" auto "dock" auto / minmax(0, 1fr);
   }
   .desk .header {
     flex-wrap: wrap;
-    padding-block: 4px;
+    gap: 2px 4px;
+    padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
   }
-  .desk-side,
-  .desk .header h1 {
+  .desk .header h1,
+  .header .header-unkept {
     display: none;
+  }
+  .unkept-mark {
+    display: inline;
+  }
+  .desk .header .sound {
+    flex: 0 1 auto;
+  }
+  .header-end {
+    order: 1;
+  }
+  .header-tools {
+    order: 2;
+    flex: 1 0 100%;
+    gap: 4px;
+  }
+  .header-tools .tools {
+    flex: 1;
+    justify-content: space-between;
+    margin-left: 0;
+  }
+  .header-tools .tools > .button {
+    flex: 0 1 52px;
+    width: auto;
+    min-width: 32px;
+    padding: 0;
+  }
+  .desk :is(.desk-side, .desk-inspector, .desk-sound) {
+    box-sizing: border-box;
+    grid-area: panel;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  .desk :is(.desk-side, .desk-inspector) {
+    height: var(--panel-size);
+  }
+  .splitter[data-side="bottom"] {
+    grid-area: panel;
+    justify-self: center;
+    width: 100%;
+    height: 21px;
+    margin-top: -11px;
+    cursor: row-resize;
+  }
+  .splitter[data-side="bottom"]::before,
+  .splitter[data-side="bottom"]:focus-visible::before {
+    inset: 9px auto auto calc(50% - 22px);
+    width: 44px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--ink);
+  }
+  .splitter[data-side="bottom"]:focus-visible::before {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .dock {
+    display: grid;
+    grid-area: dock;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-top: 1px solid var(--line);
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: var(--panel);
+  }
+  .dock button {
+    display: grid;
+    gap: 1px;
+    align-content: center;
+    justify-items: center;
+    min-height: 52px;
+    padding: 0;
+    border: 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--soft);
+    background: none;
+  }
+  .dock button[aria-pressed="true"] {
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: inset 0 3px 0 var(--ink);
+  }
+  .dock button[data-playing] svg {
+    color: var(--ink);
+  }
+  .dock button:focus-visible {
+    outline-offset: -3px;
   }
   /* A line at the foot, so that a message never lies on the title. */
   .desk-stage .messages {
@@ -2258,18 +2438,114 @@
   .desk-stage .message p {
     flex: 0 1 auto;
   }
-  .desk-inspector {
-    border-top: 1px solid var(--line);
-    border-left: 0;
-  }
   .desk-sound .transport {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px 12px;
+    padding: 10px 14px 12px;
   }
   .desk-sound .sound-choice {
     width: 100%;
   }
   .desk-sound :is(.tape, .sound-missing, .transport-note) {
     grid-column: 1 / -1;
+  }
+  /* What a control does is said while it is held, over the sheet. */
+  .desk > .info {
+    display: none;
+  }
+  .desk > .info[data-held="true"] {
+    display: block;
+    position: fixed;
+    box-sizing: border-box;
+    z-index: 5;
+    top: 54px;
+    left: 8px;
+    width: calc(100% - 16px);
+    max-width: 380px;
+    height: auto;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: var(--radius);
+    color: var(--panel);
+    background: var(--ink);
+    pointer-events: none;
+  }
+}
+@media (min-width: 640px) and (max-width: 899px), (min-width: 540px) and (max-height: 499px) {
+  .desk {
+    grid-template: "header header header" auto "stage panel dock" minmax(0, 1fr) / minmax(0, 1fr) auto auto;
+  }
+  .desk .header {
+    flex-wrap: nowrap;
+  }
+  .header-tools {
+    order: 0;
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .desk :is(.desk-side, .desk-inspector, .desk-sound) {
+    width: var(--panel-size);
+    height: auto;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  .desk-sound {
+    overflow-y: auto;
+    background: var(--strip);
+  }
+  .splitter[data-side="right"] {
+    grid-area: panel;
+  }
+  .dock {
+    grid-template-columns: 64px;
+    grid-template-rows: repeat(3, 64px);
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+  }
+  .dock button[aria-pressed="true"] {
+    box-shadow: inset 3px 0 0 var(--ink);
+  }
+}
+/* Fingers need more to hold than a line. */
+@media (pointer: coarse) {
+  .splitter:not([data-side="bottom"]) {
+    width: 24px;
+  }
+  .splitter[data-side="left"] {
+    margin-right: -12px;
+  }
+  .splitter[data-side="right"] {
+    margin-left: -12px;
+  }
+  .splitter:not([data-side="bottom"])::before {
+    inset: calc(50% - 22px) 10px;
+    border-radius: 2px;
+    background: var(--ink);
+  }
+}
+/*
+ * A desktop window zoomed to 400% is this small. The parts stack at their
+ * natural height and the page scrolls. The buttons for the panels stay in reach.
+ */
+@media (max-width: 539px) and (max-height: 499px) {
+  .desk:not([data-preview]) {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+  .desk:not([data-preview]) .desk-middle {
+    height: max(200px, 80dvh);
+  }
+  .desk :is(.desk-side, .desk-inspector) {
+    height: auto;
+  }
+  .splitter {
+    display: none;
+  }
+  .dock {
+    position: sticky;
+    z-index: 3;
+    bottom: 0;
   }
 }

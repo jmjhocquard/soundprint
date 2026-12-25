@@ -1,7 +1,7 @@
 import { apart } from '../cuts.ts';
 import { type InkIndex, perInk, Shapes } from '../geometry.ts';
 import { type Frame, frameOf, spreadPitch, toPage } from '../local.ts';
-import { type Landmark, Passage } from '../passage.ts';
+import type { Landmark } from '../passage.ts';
 import { type ArtInput, clamp, ease, type Family, lerp, reader } from '../types.ts';
 
 const RIGHT = Math.PI / 2;
@@ -205,12 +205,7 @@ function throwVessels(input: ArtInput, frame: Frame, shapes: Sink): void {
 
   for (let n = 0; n < count; n++) {
     const [from, to] = [n / count, (n + 1) / count];
-    const { range } = passage;
-    const span = range.to - range.from;
-    const part = new Passage(passage.map, {
-      from: range.from + from * span,
-      to: range.from + to * span,
-    });
+    const part = passage.part(from, to);
     const loud = part.loudness(120, 0.035);
     const low = part.grid(120, 3, reading, 0.03);
     const [least, most] = [Math.min(...loud), Math.max(...loud)];

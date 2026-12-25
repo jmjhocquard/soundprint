@@ -4,6 +4,8 @@ import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
 import { ArrowUUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpRight';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
+import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal';
+import { StackIcon } from '@phosphor-icons/react/dist/csr/Stack';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { DemoId } from '../audio/demos.ts';
@@ -19,11 +21,14 @@ import { setSound } from '../editor/sound.ts';
 import { find, insert, isHeld, update } from '../editor/tree.ts';
 import { download } from '../render/download.ts';
 import { Button } from '../studio/controls.tsx';
+import { InfoLine } from '../studio/InfoLine.tsx';
 import { Wordmark } from '../studio/icons.tsx';
 import { useLoader } from '../studio/sources.ts';
 import { useFileDrop } from '../studio/useFileDrop.ts';
+import { useMedia } from '../studio/useMedia.ts';
 import { usePlayer } from '../studio/usePlayer.ts';
 import { COMMANDS, written } from './commands.ts';
+import { Dock } from './Dock.tsx';
 import { Documents, TROUBLES } from './Documents.tsx';
 import { Export } from './Export.tsx';
 import {
@@ -40,19 +45,24 @@ import {
 import { areaOf, type Drawable, type Point, type Tool } from './hand.ts';
 import { Inspector } from './Inspector.tsx';
 import type { Keeper } from './keeper.ts';
-import type { SIGHT_KEYS } from './keys.ts';
+import type { Sight } from './keys.ts';
 import { ObjectMenu } from './ObjectMenu.tsx';
 import { PresetBrowser } from './PresetBrowser.tsx';
 import { Layers } from './panels/Layers.tsx';
 import { PictureError } from './pictures.ts';
 import { Series } from './Series.tsx';
 import { SoundBar } from './SoundBar.tsx';
+import { Splitter } from './Splitter.tsx';
 import { Stage, type StageHandle } from './Stage.tsx';
+import { type Docked, type Rooms, roomsFor, SIZES, type Sizes } from './shell.ts';
 import { openingDoc, type Studio } from './start.ts';
 import { Toolbar } from './Toolbar.tsx';
 import { useClipboard } from './useClipboard.ts';
+import { canFill, fillScreen, leaveScreen, useScreenLeft } from './useFullScreen.ts';
 import { useKeys } from './useKeys.ts';
+import { useMotion } from './useMotion.ts';
 import { useSaid } from './useSaid.ts';
+import { useShape, useWindow } from './useShape.ts';
 import { useSights } from './useSights.ts';
 
 /** What a drag can line up with. */
@@ -86,16 +96,46 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
   const { sights, setSights, snapTo } = useSights();
   const [preview, setPreview] = useState(false);
   const back = useRef<HTMLButtonElement>(null);
-  const toggle = (what: (typeof SIGHT_KEYS)[number]['id']) => {
-    if (what !== 'preview') return setSights((now) => ({ ...now, [what]: !now[what] }));
-    // Something selected could be changed without being seen.
-    if (!preview) {
-      setTool('select');
-      setWriting(null);
-      editor.select([], null);
-    }
-    setPreview(!preview);
+  const shape = useShape();
+  const compact = shape !== 'wide';
+  const rooms = roomsFor(shape, useWindow(), sights.sizes, sights);
+  // On a phone the sheet comes first. A tablet has room for the settings too.
+  const start = shape === 'beside' ? 'settings' : 'none';
+  const docked = sights.dock ?? start;
+  /** Which panels are on the screen. */
+  const open: Record<Docked, boolean> = compact
+    ? { settings: docked === 'settings', layers: docked === 'layers', sound: docked === 'sound' }
+    : { settings: sights.settings, layers: sights.layers, sound: true };
+  const showPanel = (panel: 'layers' | 'settings', on: boolean) => {
+    if (compact) setSights((now) => ({ ...now, dock: on ? panel : 'none' }));
+    else setSights((now) => ({ ...now, [panel]: on }));
+    // The button that was pressed goes away with this. The keyboard needs another place.
+    requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      const next = on ? `.desk [data-close="${panel}"]` : '.desk-stage';
+      document.querySelector<HTMLElement>(next)?.focus();
+    });
   };
+  const endPreview = () => {
+    leaveScreen();
+    setPreview(false);
+  };
+  const toggle = async (what: Sight) => {
+    if (what === 'layers' || what === 'settings') return showPanel(what, !open[what]);
+    if (what !== 'preview' && what !== 'full') {
+      return setSights((now) => ({ ...now, [what]: !now[what] }));
+    }
+    if (preview && (what === 'preview' || document.fullscreenElement)) return endPreview();
+    // Something selected could be changed without being seen.
+    setTool('select');
+    setWriting(null);
+    editor.select([], null);
+    setPreview(true);
+    if (what === 'full' && !(await fillScreen())) note('This browser does not give up its frame.');
+  };
+  useScreenLeft(() => setPreview(false));
+  const resize = (some: Partial<Sizes>) =>
+    setSights((now) => ({ ...now, sizes: { ...now.sizes, ...some } }));
   useEffect(() => {
     if (!preview) return;
     back.current?.focus();
@@ -171,7 +211,7 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
       return true;
     });
 
-  const open = async (file: File) => {
+  const openFile = async (file: File) => {
     const unpacked = await readDocFile(file).catch(() => null);
     if (!unpacked) return alert('That file could not be read.');
     const { read } = unpacked;
@@ -295,9 +335,11 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
   const sound = session.sound(view.doc.sound?.id);
   const player = usePlayer(sound?.url ?? null, sound?.map.duration ?? 0, view.doc.range);
   const [gliding, setGliding] = useState(false);
+  const calm = useMedia('(prefers-reduced-motion: reduce)');
+  useMotion(player.playing && sights.moves && !calm, session, player, stage);
 
   const over = useFileDrop((file) => {
-    if (isDocFile(file)) open(file);
+    if (isDocFile(file)) openFile(file);
     else if (file.type.startsWith('image/')) show(file);
     else if (isAudio(file)) loader.openFile(file);
     else alert('That file is not a sound, a picture or a Soundprint document.');
@@ -352,7 +394,13 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
         kind === 'font' || (kind === 'sound' && session.soundState(detail) === 'loading'),
     );
   return (
-    <main className="desk" aria-busy={waiting} data-preview={preview || undefined}>
+    <main
+      className="desk"
+      aria-busy={waiting}
+      data-shape={shape}
+      data-preview={preview || undefined}
+      style={sizesOf(rooms, open)}
+    >
       <header className="header">
         <h1>
           <Wordmark />
@@ -360,6 +408,7 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
         <Menu.Root>
           <Menu.Trigger className="sound">
             <span className="header-name">{view.doc.name || 'Untitled'}</span>
+            {why && <span className="unkept-mark">!</span>}
             <CaretDownIcon size={12} />
           </Menu.Trigger>
           <Menu.Portal>
@@ -426,7 +475,7 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
             const [file] = target.files ?? [];
             // The same file can be chosen again.
             target.value = '';
-            if (file) open(file);
+            if (file) openFile(file);
           }}
         />
         <input
@@ -441,9 +490,16 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
             if (file) show(file);
           }}
         />
-        <button type="button" className="button" onClick={() => setBrowsing(true)}>
-          Presets
-        </button>
+        <div className="header-tools">
+          <button type="button" className="button" onClick={() => setBrowsing(true)}>
+            Presets
+          </button>
+          <Toolbar
+            {...{ tool, onTool: setTool }}
+            onPicture={() => choosePicture(null)}
+            onTexture={addTexture}
+          />
+        </div>
         <PresetBrowser
           {...{ session, shelf }}
           open={browsing}
@@ -453,11 +509,6 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
             editor.edit('Use preset', apply);
             note(`${name} is on the sheet. Undo brings the last one back.`);
           }}
-        />
-        <Toolbar
-          {...{ tool, onTool: setTool }}
-          onPicture={() => choosePicture(null)}
-          onTexture={addTexture}
         />
         <div className="header-end">
           <div className="header-steps">
@@ -531,6 +582,23 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
                     />
                   ))}
                   <Menu.Separator className="menu-separator" />
+                  {!compact && (
+                    <>
+                      <Check
+                        name="Layers panel"
+                        keys="Shift+L"
+                        on={open.layers}
+                        onChange={() => toggle('layers')}
+                      />
+                      <Check
+                        name="Settings panel"
+                        keys="Shift+I"
+                        on={open.settings}
+                        onChange={() => toggle('settings')}
+                      />
+                      <Menu.Separator className="menu-separator" />
+                    </>
+                  )}
                   <Menu.Item
                     className="menu-item menu-item-plain"
                     onClick={() => toggle('preview')}
@@ -538,6 +606,12 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
                     Preview
                     <span>P</span>
                   </Menu.Item>
+                  {canFill() && (
+                    <Menu.Item className="menu-item menu-item-plain" onClick={() => toggle('full')}>
+                      Full screen
+                      <span>{written('Shift+F')}</span>
+                    </Menu.Item>
+                  )}
                 </Menu.Popup>
               </Menu.Positioner>
             </Menu.Portal>
@@ -546,7 +620,11 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
         </div>
       </header>
       <ObjectMenu editor={editor}>
-        <aside className="desk-side" aria-label="Layers">
+        <aside className="desk-side" aria-label="Layers" hidden={!open.layers}>
+          <div className="panel-top">
+            <h2 className="inspector-title">Layers</h2>
+            {!compact && <Close panel="layers" onClose={() => showPanel('layers', false)} />}
+          </div>
           <Layers {...{ editor, view }} onEnter={enter} />
         </aside>
       </ObjectMenu>
@@ -600,14 +678,33 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
                 </div>
               )}
             </div>
+            {!compact && !preview && (
+              <>
+                {!open.layers && (
+                  <div className="bring-back" data-side="left" data-over>
+                    <Button
+                      label="Show layers"
+                      bare
+                      icon={<StackIcon size={18} />}
+                      onClick={() => showPanel('layers', true)}
+                    />
+                  </div>
+                )}
+                {!open.settings && (
+                  <div className="bring-back" data-side="right" data-over>
+                    <Button
+                      label="Show settings"
+                      bare
+                      icon={<SlidersHorizontalIcon size={18} />}
+                      onClick={() => showPanel('settings', true)}
+                    />
+                  </div>
+                )}
+              </>
+            )}
             {preview && (
               <div className="preview-end" data-over>
-                <button
-                  ref={back}
-                  type="button"
-                  className="button"
-                  onClick={() => toggle('preview')}
-                >
+                <button ref={back} type="button" className="button" onClick={endPreview}>
                   Back to editing
                 </button>
               </div>
@@ -629,14 +726,96 @@ export function App({ session, keeper, shelf, rescued }: Studio) {
       />
       <SoundBar
         {...{ session, editor, view, player }}
+        hidden={!open.sound}
+        moves={sights.moves}
+        canMove={!calm}
+        onMoves={(moves) => setSights((now) => ({ ...now, moves }))}
         onOpen={() => tape.current?.click()}
         onDemo={openDemo}
       />
-      <Inspector {...{ session, view }} onPicture={choosePicture} />
+      <Inspector
+        {...{ session, view }}
+        moment={() => {
+          const { from, to } = editor.doc.range;
+          return (player.now() - from) / (to - from);
+        }}
+        onPicture={choosePicture}
+        hidden={!open.settings}
+        end={!compact && <Close panel="settings" onClose={() => showPanel('settings', false)} />}
+        foot={!compact && <InfoLine />}
+      />
+      {!compact && open.layers && (
+        <Splitter
+          label="Width of the layers"
+          side="left"
+          {...rooms.layers}
+          start={SIZES.layers}
+          onChange={(layers) => resize({ layers })}
+          onClose={() => showPanel('layers', false)}
+        />
+      )}
+      {!compact && open.settings && (
+        <Splitter
+          label="Width of the settings"
+          side="right"
+          {...rooms.settings}
+          start={SIZES.settings}
+          onChange={(settings) => resize({ settings })}
+          onClose={() => showPanel('settings', false)}
+        />
+      )}
+      {compact && (docked === 'settings' || docked === 'layers') && (
+        <Splitter
+          label={shape === 'under' ? 'Height of the panel' : 'Width of the panel'}
+          side={shape === 'under' ? 'bottom' : 'right'}
+          {...rooms.panel}
+          start={shape === 'under' ? SIZES.under * window.innerHeight : SIZES.beside}
+          onChange={(size) =>
+            resize(shape === 'under' ? { under: size / window.innerHeight } : { beside: size })
+          }
+          onClose={() => showPanel(docked, false)}
+        />
+      )}
+      {compact && (
+        <>
+          <Dock
+            open={docked === 'none' ? null : docked}
+            playing={player.playing}
+            onOpen={(panel) => setSights((now) => ({ ...now, dock: panel ?? 'none' }))}
+          />
+          <InfoLine />
+        </>
+      )}
       {over && <div className="drop">Drop a sound, a picture or a document</div>}
     </main>
   );
 }
+
+/** The room of each panel, for the grid in `desk.css`. A closed one takes none. */
+const sizesOf = (rooms: Rooms, open: Record<Docked, boolean>) =>
+  ({
+    '--layers': `${open.layers ? rooms.layers.value : 0}px`,
+    '--settings': `${open.settings ? rooms.settings.value : 0}px`,
+    '--panel-size': `${rooms.panel.value}px`,
+  }) as React.CSSProperties;
+
+interface CloseProps {
+  panel: 'layers' | 'settings';
+  onClose(): void;
+}
+
+const Close = ({ panel, onClose }: CloseProps) => (
+  <button
+    type="button"
+    className="button button-bare panel-close"
+    data-close={panel}
+    aria-label={`Close ${panel}`}
+    data-hint={`More room for the sheet. ${written(panel === 'layers' ? 'Shift+L' : 'Shift+I')} brings the ${panel} back, and so does the button at this edge.`}
+    onClick={onClose}
+  >
+    <XIcon size={14} />
+  </button>
+);
 
 /** How safe the open document is, at the top of its menu. */
 const SAYS = {

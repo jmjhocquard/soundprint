@@ -14,6 +14,7 @@ import { boundsOfAll, type Edges } from '../editor/geometry.ts';
 import type { SnapTo } from '../editor/snap.ts';
 import { drawScene } from '../output/canvas.ts';
 import type { Pictures } from '../output/rasters.ts';
+import type { Scene } from '../scene/types.ts';
 import { useSize } from '../studio/useSize.ts';
 import { ACTUAL_SIZE, type Camera, fitted, held, nextStop, panned, zoomed } from './camera.ts';
 import {
@@ -42,6 +43,8 @@ export interface StageHandle {
   busy(): boolean;
   /** Counts the times a pointer has moved the view. */
   moves(): number;
+  /** Shows a moment in motion in the place of the sheet. Null brings the sheet back. */
+  show(moment: Scene | null): void;
 }
 
 export interface StageProps {
@@ -90,8 +93,9 @@ export function Stage(props: StageProps) {
   const whole = { x: 0, y: 0, width: page.width, height: page.height };
   const inset =
     Math.min(INSET, Math.min(size.width, size.height) * 0.06) + (rulers ? RULER / 2 : 0);
-  const camera = chosen ?? fitted(size, whole, inset);
   const ready = size.width > 0 && size.height > 0;
+  // A panel can take the room where the sheet was.
+  const camera = chosen ? (ready ? held(chosen, size, page) : chosen) : fitted(size, whole, inset);
   const { scale, x, y } = camera;
 
   const place = (next: Camera) => setChosen(held(next, size, page));
@@ -146,6 +150,10 @@ export function Stage(props: StageProps) {
     },
     busy: () => hand.busy,
     moves: () => moves.current,
+    show: (scene) => {
+      moment.current = scene;
+      paint();
+    },
   }));
 
   const zoom = camera.scale / ACTUAL_SIZE;
@@ -154,41 +162,57 @@ export function Stage(props: StageProps) {
     if (ready) tell(zoom);
   }, [zoom, ready]);
 
-  useLayoutEffect(() => {
-    const element = canvas.current;
-    if (!element || !ready) return;
-    let frame = requestAnimationFrame(() => {
-      frame = 0;
-      const density = Math.min(3, window.devicePixelRatio || 1);
-      const [width, height] = [size.width * density, size.height * density].map(Math.round) as [
-        number,
-        number,
-      ];
-      if (element.width !== width) element.width = width;
-      if (element.height !== height) element.height = height;
-      const context = element.getContext('2d');
-      if (!context) return;
-      const k = scale * density;
-      const bleed = clean ? 0 : shown.scene.bleed;
-      const { width: w, height: h } = shown.scene;
-      context.clearRect(0, 0, width, height);
-      context.save();
-      context.beginPath();
-      // The sheet ends on whole pixels, so that its edge is sharp.
-      const [left, top] = [(x - bleed * scale) * density, (y - bleed * scale) * density].map(
-        Math.round,
-      ) as [number, number];
-      const right = Math.round((x + (w + bleed) * scale) * density);
-      const bottom = Math.round((y + (h + bleed) * scale) * density);
-      context.rect(left, top, right - left, bottom - top);
-      context.clip();
-      const view = [k, 0, 0, k, x * density, y * density] as const;
-      drawScene(context, shown.scene, view, { ground: true, pictures });
-      context.restore();
-      element.dataset.drawn = 'true';
+  /** What moves on the sheet at the moment. */
+  const moment = useRef<Scene | null>(null);
+  const frame = useRef(0);
+  const paint = useEffectEvent(() => {
+    if (!ready || frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      if (canvas.current) draw(canvas.current);
     });
-    return () => cancelAnimationFrame(frame);
+  });
+  const draw = useEffectEvent((element: HTMLCanvasElement) => {
+    const scene = moment.current ?? shown.scene;
+    const density = Math.min(3, window.devicePixelRatio || 1);
+    const [width, height] = [size.width * density, size.height * density].map(Math.round) as [
+      number,
+      number,
+    ];
+    if (element.width !== width) element.width = width;
+    if (element.height !== height) element.height = height;
+    const context = element.getContext('2d');
+    if (!context) return;
+    const k = scale * density;
+    const bleed = clean ? 0 : scene.bleed;
+    const { width: w, height: h } = scene;
+    context.clearRect(0, 0, width, height);
+    context.save();
+    context.beginPath();
+    // The sheet ends on whole pixels, so that its edge is sharp.
+    const [left, top] = [(x - bleed * scale) * density, (y - bleed * scale) * density].map(
+      Math.round,
+    ) as [number, number];
+    const right = Math.round((x + (w + bleed) * scale) * density);
+    const bottom = Math.round((y + (h + bleed) * scale) * density);
+    context.rect(left, top, right - left, bottom - top);
+    context.clip();
+    const view = [k, 0, 0, k, x * density, y * density] as const;
+    drawScene(context, scene, view, { ground: true, pictures });
+    context.restore();
+    element.dataset.drawn = 'true';
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each of these changes what is seen
+  useLayoutEffect(() => {
+    paint();
   }, [shown.scene, scale, x, y, size, ready, clean, pictures]);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+    },
+    [],
+  );
 
   const wheel = useEffectEvent((event: WheelEvent) => {
     event.preventDefault();

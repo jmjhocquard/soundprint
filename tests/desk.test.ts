@@ -8,6 +8,7 @@ import { Hand, type HandHost, type Tool, type Touch } from '../src/desk/hand.ts'
 import { type Focus, type KeyHost, type KeyPress, Keys } from '../src/desk/keys.ts';
 import { ticksOf } from '../src/desk/ruler.ts';
 import { NotReadyError, Session, type Sound } from '../src/desk/session.ts';
+import { roomsFor, SIZES } from '../src/desk/shell.ts';
 import { readSights } from '../src/desk/useSights.ts';
 import { fromClassic } from '../src/doc/classic.ts';
 import { readDoc } from '../src/doc/read.ts';
@@ -292,16 +293,21 @@ describe('keys', () => {
   });
 
   it('show and hide what helps', () => {
-    for (const name of ['Shift+R', 'Shift+G', 'Shift+S', 'p']) down(name);
+    for (const name of ['Shift+R', 'Shift+G', 'Shift+S', 'p', 'Shift+L', 'Shift+I', 'Shift+F']) {
+      down(name);
+    }
     expect(vi.mocked(host.toggle).mock.calls).toStrictEqual([
       ['rulers'],
       ['guides'],
       ['snap'],
       ['preview'],
+      ['layers'],
+      ['settings'],
+      ['full'],
     ]);
     down('Shift+R', 'sheet', { repeat: true });
     down('Shift+R', 'control');
-    expect(host.toggle).toHaveBeenCalledTimes(4);
+    expect(host.toggle).toHaveBeenCalledTimes(7);
   });
 
   it('change nothing in a preview but its size, and leave it', () => {
@@ -942,10 +948,48 @@ describe('what a person sees while working', () => {
   it('is remembered, and nothing else is believed', () => {
     const start = readSights(null);
     expect(start).toMatchObject({ rulers: false, guides: true, snap: true });
-    const changed = { ...start, rulers: true, snapTo: { ...start.snapTo, grid: false } };
+    const changed = {
+      ...{ ...start, rulers: true, snapTo: { ...start.snapTo, grid: false } },
+      ...{ layers: false, dock: 'none', sizes: { ...start.sizes, layers: 300, under: 0.5 } },
+    };
     expect(readSights(JSON.stringify(changed))).toEqual(changed);
-    for (const odd of ['', '7', 'null', '[]', '{"rulers":"yes","snapTo":3,"more":true}']) {
+    for (const odd of [
+      ...['', '7', 'null', '[]', '{"rulers":"yes","snapTo":3,"more":true}'],
+      '{"sizes":{"layers":9000,"settings":"wide","under":null},"dock":"kitchen","layers":0}',
+    ]) {
       expect(readSights(odd)).toEqual(start);
     }
+  });
+});
+
+describe('the room of the panels', () => {
+  const both = { layers: true, settings: true };
+  it('is what somebody chose, as long as the sheet keeps enough', () => {
+    const wide = { width: 1440, height: 900 };
+    const rooms = roomsFor('wide', wide, { ...SIZES, layers: 300, settings: 400 }, both);
+    expect([rooms.layers.value, rooms.settings.value]).toEqual([300, 400]);
+    for (const width of [900, 1024, 1280, 2560]) {
+      const most = roomsFor(
+        'wide',
+        { width, height: 700 },
+        { ...SIZES, layers: 420, settings: 520 },
+        both,
+      );
+      // At 900 both panels at their least leave the sheet that much and no less.
+      expect(width - most.layers.value - most.settings.value).toBeGreaterThanOrEqual(320);
+    }
+    // A closed panel gives its room to the other one.
+    const size = { width: 1000, height: 700 };
+    const large = { ...SIZES, settings: 520 };
+    expect(roomsFor('wide', size, large, both).settings.value).toBe(500);
+    expect(roomsFor('wide', size, large, { ...both, layers: false }).settings.value).toBe(520);
+  });
+  it('is one panel on a small screen, as a share of the height or a width', () => {
+    const phone = roomsFor('under', { width: 390, height: 844 }, SIZES, both).panel;
+    expect(phone).toEqual({ value: 321, min: 120, max: 554 });
+    const small = roomsFor('under', { width: 320, height: 500 }, { ...SIZES, under: 0.8 }, both);
+    expect(small.panel.value).toBe(210);
+    const turned = roomsFor('beside', { width: 667, height: 375 }, { ...SIZES, beside: 480 }, both);
+    expect(turned.panel).toEqual({ value: 403, min: 240, max: 403 });
   });
 });

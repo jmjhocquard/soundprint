@@ -13,6 +13,10 @@ import type { Player } from './usePlayer.ts';
 import { useSize } from './useSize.ts';
 
 const STEP = 0.001;
+const PRINT_ALONG = {
+  label: 'Print along',
+  hint: 'While the sound plays, each mark prints at the moment it was heard.',
+};
 
 interface TransportProps {
   source: Pick<Source, 'map'>;
@@ -21,6 +25,8 @@ interface TransportProps {
   follow?: boolean;
   /** False when the person asked for less motion. Only the playhead moves then. */
   canFollow?: boolean;
+  /** What the switch for it is called, and what it says. */
+  followSays?: { label: string; hint: string };
   /** Left out where nothing prints along. */
   onFollow?: (follow: boolean) => void;
   /** Set when only what was measured is here: asks for the file, to hear it as well. */
@@ -32,7 +38,7 @@ interface TransportProps {
 
 export function Transport(props: TransportProps) {
   const { source, range, player, follow = false, canFollow = false, onFollow, onRange } = props;
-  const { onListen } = props;
+  const { onListen, followSays = PRINT_ALONG } = props;
   const { map } = source;
   const track = useRef<HTMLDivElement>(null);
   const wave = useRef<HTMLCanvasElement>(null);
@@ -106,8 +112,8 @@ export function Transport(props: TransportProps) {
           <Button
             bare
             className="follow"
-            label="Print along"
-            hint="While the sound plays, each mark prints at the moment it was heard."
+            label={followSays.label}
+            hint={followSays.hint}
             icon={<StampIcon size={18} />}
             pressed={follow && canFollow}
             disabled={!canFollow}

@@ -10,24 +10,45 @@ import type { Player } from '../studio/usePlayer.ts';
 import { holding } from './holding.ts';
 import type { Session } from './session.ts';
 
+const MOVES = {
+  can: {
+    label: 'Move with the sound',
+    hint: 'While the sound plays, the artwork goes along with it. How it moves is set under Motion.',
+  },
+  calm: {
+    label: 'Move with the sound',
+    hint: 'This device asks for less motion, so the artwork stays still while the sound plays.',
+  },
+};
+
 interface SoundBarProps {
   session: Session;
   editor: Editor;
   view: View;
   player: Player;
+  hidden: boolean;
+  /** Whether the artwork goes along while the sound plays. */
+  moves: boolean;
+  /** False when the person asked for less motion. */
+  canMove: boolean;
+  onMoves(on: boolean): void;
   onOpen(): void;
   onDemo(id: DemoId): void;
 }
 
 /** The sound of the document: which it is, how it goes, and what part of it is drawn. */
-export function SoundBar({ session, editor, view, player, onOpen, onDemo }: SoundBarProps) {
+export function SoundBar(props: SoundBarProps) {
+  const { session, editor, view, player, hidden, onOpen, onDemo } = props;
   const { sound: named, range } = view.doc;
   const sound = session.sound(named?.id);
   const state = named && session.soundState(named.id);
   const menu = (
     <Menu.Root>
-      <Menu.Trigger className="sound-choice" aria-label={`Sound: ${named?.name ?? 'none'}`}>
-        <span className="sound-choice-name">{named?.name ?? 'No sound'}</span>
+      <Menu.Trigger className="sound-choice">
+        <span className="sound-choice-name">
+          <span className="unseen">Sound: </span>
+          {named?.name ?? 'No sound'}
+        </span>
         <CaretDownIcon size={12} />
         {sound && (
           <span className="sound-choice-facts">
@@ -57,11 +78,15 @@ export function SoundBar({ session, editor, view, player, onOpen, onDemo }: Soun
     </Menu.Root>
   );
   return (
-    <div className="desk-sound" {...holding(editor)}>
+    <div className="desk-sound" hidden={hidden} {...holding(editor)}>
       {sound ? (
         <Transport
           lead={menu}
           {...{ source: sound, range, player }}
+          follow={props.moves}
+          canFollow={props.canMove}
+          followSays={MOVES[props.canMove ? 'can' : 'calm']}
+          onFollow={props.onMoves}
           onListen={sound.url ? undefined : onOpen}
           onRange={({ from, to }) =>
             editor.edit('Change passage', (now) => setRange(now, from, to), 'passage')

@@ -24,7 +24,7 @@ export interface KeyHost {
   leave(): boolean;
   tool(tool: Tool): void;
   /** Shows or hides something, or turns lining up on or off. */
-  toggle(what: 'rulers' | 'guides' | 'snap' | 'preview'): void;
+  toggle(what: Sight): void;
   /** Starts or stops the sound. */
   play(): void;
   /** While the space bar is down, the pointer moves the view. */
@@ -58,8 +58,12 @@ export const SIGHT_KEYS = [
   { id: 'rulers', keys: 'Shift+R' },
   { id: 'guides', keys: 'Shift+G' },
   { id: 'snap', keys: 'Shift+S' },
+  { id: 'layers', keys: 'Shift+L' },
+  { id: 'settings', keys: 'Shift+I' },
   { id: 'preview', keys: 'P' },
+  { id: 'full', keys: 'Shift+F' },
 ] as const;
+export type Sight = (typeof SIGHT_KEYS)[number]['id'];
 
 const ARROWS: Record<string, readonly [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -146,6 +150,10 @@ export class Keys {
     if (press.mod || press.alt) return false;
     if (/^p$/i.test(press.key) || press.key === 'Escape') {
       if (!press.repeat) this.#host.toggle('preview');
+      return true;
+    }
+    if (isPressed('Shift+F', press)) {
+      if (!press.repeat) this.#host.toggle('full');
       return true;
     }
     return this.#zoom(press.key);

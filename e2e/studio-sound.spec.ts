@@ -16,9 +16,11 @@ import {
   test,
 } from './studio.ts';
 
+test.use({ panel: 'Sound' });
+
 const bar = (page: Page) => page.getByRole('region', { name: 'Playback and passage' });
 const choice = (page: Page, name: string) =>
-  bar(page).getByRole('button', { name: `Sound: ${name}`, exact: true });
+  bar(page).getByRole('button', { name: `Sound: ${name}` });
 const documentOf = async (page: Page): Promise<Doc> => documentIn(await saveDocument(page));
 const clock = async (page: Page) => {
   const said = (await bar(page).locator('.clock span').first().textContent()) ?? '';
@@ -203,7 +205,7 @@ test.describe('in the browser of somebody else', () => {
     const saved = await saveDocument(studio);
     // As a file from before measurements were packed with it.
     const document = documentIn(saved);
-    await asSomebodyElse(studio);
+    await asSomebodyElse(studio, 'Sound');
     await openDocument(studio, saved.name, Buffer.from(JSON.stringify(document)));
     await expect(bar(studio)).toContainText('drawn from night_bus.wav, which is not part of it');
 

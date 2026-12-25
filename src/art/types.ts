@@ -35,6 +35,11 @@ export interface FormSpec {
   id: string;
   name: string;
   hint: string;
+  /**
+   * How it goes with the sound in motion. Left out, each mark comes and goes by
+   * itself. Drawings of few long marks change with the levels they show instead.
+   */
+  moves?: 'levels';
   /** What sound can change about its finished marks. */
   marks?: readonly MarkTarget[];
   /** Settings that show the form well with most sounds. New artwork starts from them. */

@@ -1,6 +1,7 @@
 import type { Layer } from '../art/geometry.ts';
 import type { Doc, TextStyle } from '../doc/types.ts';
 import { Editor } from '../editor/editor.ts';
+import { stillAt } from '../editor/motion.ts';
 import { type CatalogueFace, type CatalogueFamily, FAMILIES } from '../fonts/catalogue.ts';
 import { FontLibrary, fetchFile } from '../fonts/library.ts';
 import { joined, LOCAL, readLocalFont } from '../fonts/local.ts';
@@ -195,6 +196,19 @@ export class Session {
     }
   }
 
+  /**
+   * One moment of the document in motion. What is drawn for it is not kept,
+   * because there are thousands of them. Null when it was given up.
+   */
+  async momentOf(doc: Doc, at: number, signal: AbortSignal): Promise<Evaluated | null> {
+    try {
+      return await this.#look(stillAt(doc, at), signal, () => null, false);
+    } catch (error) {
+      if (signal.aborted || error instanceof NotReadyError) return null;
+      throw error;
+    }
+  }
+
   /** Another document with nothing missing, for a file. Throws a `NotReadyError` that says what is. */
   completeOf(doc: Doc, signal: AbortSignal): Promise<Evaluated> {
     return this.#look(
@@ -212,6 +226,7 @@ export class Session {
     doc: Doc,
     signal: AbortSignal,
     trouble: (shown: Evaluated) => string | null,
+    keep = true,
   ): Promise<Evaluated> {
     const drawn = new Map<string, readonly Layer[]>();
     const { library, art } = this;
@@ -238,7 +253,7 @@ export class Session {
       if (why) throw new NotReadyError(why);
       if (shown.missing.length === 0) return shown;
       for (const wanted of shown.missing) {
-        const layers = await art.sample(wanted, signal).catch(() => null);
+        const layers = await art.sample(wanted, signal, keep).catch(() => null);
         signal.throwIfAborted();
         if (!layers) throw new NotReadyError(UNDRAWN);
         drawn.set(wanted.key, layers);

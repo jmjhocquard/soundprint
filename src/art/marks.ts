@@ -92,7 +92,7 @@ export function steerMarks(
 }
 
 /** A copy of a layer with only some of its marks. */
-function pick(layer: Layer, marks: readonly number[]): Layer {
+export function pick(layer: Layer, marks: readonly number[]): Layer {
   const times = Float32Array.from(marks, (i) => layer.times[i] as number);
   if (layer.kind === 'dots') {
     const points = new Float32Array(marks.length * 2);

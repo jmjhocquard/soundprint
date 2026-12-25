@@ -4,18 +4,21 @@ import { CircleHalfIcon } from '@phosphor-icons/react/dist/csr/CircleHalf';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { type ReactNode, useRef } from 'react';
+import { MOTIONS, type MotionId } from '../../art/moment.ts';
 import { FORMAT_GROUPS, UNITS } from '../../doc/formats.ts';
 import type { Strategy } from '../../doc/page.ts';
 import { LIMITS } from '../../doc/read.ts';
-import { DETAIL_FIELDS, type Doc, type LengthUnit } from '../../doc/types.ts';
+import { DETAIL_FIELDS, type Doc, type LengthUnit, type Motion } from '../../doc/types.ts';
 import { FINISHES, finishOf, setFinish } from '../../editor/finish.ts';
 import { addGuide, dropGuide, guidesOf, moveGuide } from '../../editor/guides.ts';
+import { motionOf, setMotion } from '../../editor/motion.ts';
 import * as pages from '../../editor/page.ts';
 import { makeMain, setPalette, type Tones, toned } from '../../editor/palettes.ts';
 import { type Problem, problemsOf, tidy } from '../../editor/tidy.ts';
 import { find } from '../../editor/tree.ts';
 import { setDetail } from '../../editor/words.ts';
 import { leavesOf } from '../../scene/evaluate.ts';
+import { formatDuration } from '../../sheet/figures.ts';
 import { Button, Choice, Fader, TextField, Toggle } from '../../studio/controls.tsx';
 import { HexField } from '../ColourField.tsx';
 import { Length, Num, Pick, Section } from '../fields.tsx';
@@ -48,6 +51,8 @@ interface SheetProps extends PanelProps {
   session: Session;
   strategy: Strategy;
   onStrategy(strategy: Strategy): void;
+  /** Where the sound is, 0 to 1 through the passage. */
+  moment(): number;
 }
 
 /** The settings of the sheet itself, shown when nothing on it is selected. */
@@ -58,6 +63,7 @@ export function SheetPanel(props: SheetProps) {
       <Layout {...props} />
       <Colours {...props} />
       <Finish {...props} />
+      <MotionPart {...props} />
       <Details {...props} />
       <GridPart {...props} />
     </>
@@ -394,6 +400,76 @@ function Finish({ editor, view }: PanelProps) {
           Its surfaces are layers of their own. Hide, change or remove any of them in the list. This
           is a look, not a proof of a real press.
         </p>
+      )}
+    </Section>
+  );
+}
+
+function MotionPart({ editor, view, session, moment }: SheetProps) {
+  const { how, length, depth, still } = motionOf(view.doc);
+  const { range, sound } = view.doc;
+  const seconds = (range.to - range.from) * (session.sound(sound?.id)?.map.duration ?? 0);
+  const change = (label: string, part: Partial<Motion>, gesture?: string) =>
+    editor.edit(label, (now) => setMotion(now, part), gesture);
+  const percent = { min: 0, max: 100, step: 1, unit: '%' } as const;
+  return (
+    <Section title="Motion">
+      <Choice<MotionId>
+        label="Motion"
+        value={how}
+        options={MOTIONS}
+        onChange={(id) => change('Change motion', { how: id })}
+      />
+      <Fader
+        label={how === 'pulse' ? 'Slowness' : 'Length'}
+        hint={
+          how === 'pulse'
+            ? 'How slowly it answers to loud and quiet.'
+            : 'How long a mark takes to come and go, as a share of the passage.'
+        }
+        value={Math.round(length * 100)}
+        rest={8}
+        {...percent}
+        min={1}
+        onChange={(value) => change('Change motion', { length: value / 100 }, 'motion-length')}
+      />
+      <Fader
+        label="Depth"
+        hint="How far the drawing goes away where it is not heard. At 100% nothing of it is left."
+        value={Math.round(depth * 100)}
+        rest={100}
+        {...percent}
+        onChange={(value) => change('Change motion', { depth: value / 100 }, 'motion-depth')}
+      />
+      {still === null ? (
+        <>
+          <Button
+            label="Keep this moment"
+            hint="The sheet stays as it is at the playhead, on the screen and in every file."
+            disabled={!sound}
+            onClick={() => change('Keep a moment', { still: moment() })}
+          />
+          <p className="quiet">
+            Play the sound to see the artwork move. A moment that you keep is a sheet like any
+            other.
+          </p>
+        </>
+      ) : (
+        <>
+          <Fader
+            label={`Kept at ${formatDuration(still * seconds)}`}
+            hint="The moment of the passage that the sheet shows."
+            value={Math.round(still * 1000) / 10}
+            rest={100}
+            {...percent}
+            step={0.1}
+            onChange={(value) => change('Move the moment', { still: value / 100 }, 'motion-still')}
+          />
+          <Button
+            label="Show the whole drawing"
+            onClick={() => change('Show the whole drawing', { still: null })}
+          />
+        </>
       )}
     </Section>
   );

@@ -7,6 +7,7 @@
 import type { FamilyId } from '../art/families.ts';
 import type { InkMode } from '../art/inks.ts';
 import type { Mapping } from '../art/mapping.ts';
+import type { MotionId } from '../art/moment.ts';
 import type { Range, Reading } from '../art/passage.ts';
 import type { Params } from '../art/types.ts';
 import type { Home, Pins, Placement } from './page.ts';
@@ -324,6 +325,17 @@ export interface Series {
   sheets: readonly SeriesSheet[];
 }
 
+/** How the artwork goes with its sound while it plays. */
+export interface Motion {
+  how: MotionId;
+  /** How long a mark takes to come and go, as a share of the passage. */
+  length: number;
+  /** How far what is not heard goes away, 0 to 1. */
+  depth: number;
+  /** A moment that was kept, 0 to 1 through the passage. Null shows the whole drawing. */
+  still: number | null;
+}
+
 export interface Doc {
   version: typeof DOC_VERSION;
   name: string;
@@ -341,6 +353,7 @@ export interface Doc {
   guides: Guides;
   /** Back to front. */
   objects: readonly DocObject[];
+  motion?: Motion | undefined;
   /** The document is the pattern of these sheets. */
   series?: Series | undefined;
 }
