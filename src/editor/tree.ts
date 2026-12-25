@@ -1,3 +1,4 @@
+import { LIMITS } from '../doc/read.ts';
 import type { Doc, DocObject, GroupObject, Leaf } from '../doc/types.ts';
 
 /** Finding and rearranging objects. Lists run back to front, as in the document. */
@@ -13,6 +14,27 @@ export function* walk(
     yield { object, parent };
     if (object.kind === 'group') yield* walk(object.children, object);
   }
+}
+
+/** Whether a sheet can take this, or whether reading it back would leave something out. */
+export function hasRoom({ objects }: Doc, before: Doc): boolean {
+  if (objects === before.objects) return true;
+  const now = measure(objects);
+  if (now.count <= LIMITS.objects && now.depth <= LIMITS.depth) return true;
+  // What is too much already can still be made less, step by step.
+  const then = measure(before.objects);
+  return now.count <= then.count && now.depth <= then.depth;
+}
+
+function measure(objects: List): { count: number; depth: number } {
+  let [count, depth] = [objects.length, 0];
+  for (const object of objects) {
+    if (object.kind !== 'group') continue;
+    const inside = measure(object.children);
+    count += inside.count;
+    depth = Math.max(depth, inside.depth + 1);
+  }
+  return { count, depth };
 }
 
 export function find(doc: Doc, id: string): DocObject | undefined {

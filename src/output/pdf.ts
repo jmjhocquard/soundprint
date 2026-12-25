@@ -21,6 +21,7 @@ import {
   type Bounds,
   boundsOf,
   clipOf,
+  dashOf,
   decimalsFor,
   isEmpty,
   isPlain,
@@ -316,7 +317,7 @@ class Content {
       await this.#paint(stroke.fill, matrix, 'stroke', bounds);
       const cap = { butt: 0, round: 1, square: 2 }[stroke.cap];
       this.out.push(`${plain(stroke.width, 4)} w ${cap} J 0 j ${MITRE} M`);
-      const dash = stroke.dash.map((part) => plain(part, 4)).join(' ');
+      const dash = dashOf(stroke.dash);
       if (dash) this.out.push(`[${dash}] 0 d`);
       this.#outline(outline, place);
       this.out.push('S', 'Q');

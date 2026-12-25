@@ -938,6 +938,31 @@
 
 /* ------------------------------------------------------- The font browser */
 
+.fault {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 16px;
+  max-width: 34rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 24px;
+}
+.fault h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+.fault p {
+  margin: 0;
+  line-height: 1.5;
+}
+.fault-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .shade {
   position: fixed;
   z-index: 8;

@@ -15,7 +15,7 @@ import {
 import { Button } from '../studio/controls.tsx';
 import { slugOf } from '../studio/messages.ts';
 import { NameField } from './fields.tsx';
-import { DOC_ENDING } from './files.ts';
+import { DOC_ENDING, TooLargeError } from './files.ts';
 import type { Keeper } from './keeper.ts';
 import type { Session } from './session.ts';
 
@@ -23,6 +23,8 @@ import type { Session } from './session.ts';
 export const TROUBLES: Readonly<Record<StoreTrouble, string>> = {
   conflict: 'Another window has changed this document.',
   full: 'This browser has no room left. Delete documents that you no longer need, or save this one as a file.',
+  large:
+    'It holds more than 8 million characters, which is more than can be opened again. Take out some of its largest drawn paths or longest texts.',
   newer:
     'A newer Soundprint has been opened in this browser. Save this document as a file, then reload the page.',
   unavailable: 'This browser keeps nothing for this page. Save your document as a file.',
@@ -108,7 +110,8 @@ function Shelf(props: ShelfProps) {
     setTrouble('');
     try {
       await work();
-    } catch {
+    } catch (error) {
+      if (error instanceof TooLargeError) return setTrouble(error.message);
       setTrouble('That could not be done. Reload the page and try again.');
     }
     await refresh();

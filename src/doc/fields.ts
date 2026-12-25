@@ -44,14 +44,18 @@ export function fieldsOf(
   return fields;
 }
 
+/** Only what was filled in, not what every object has, such as `constructor`. */
+const filled = (fields: Fields, id: string): string | undefined =>
+  Object.hasOwn(fields, id) ? fields[id] : undefined;
+
 const FIELD = /\{([a-z]+)\}/g;
 
 /** A text with its fields filled in. When all of its fields are empty, so is the text. */
 export function fillIn(text: string, fields: Fields): string {
-  const used = [...text.matchAll(FIELD)].map(([, id]) => fields[id as string]);
+  const used = [...text.matchAll(FIELD)].map(([, id]) => filled(fields, id as string));
   const known = used.filter((value) => value !== undefined);
   if (known.length > 0 && known.every((value) => value === '')) return '';
-  return text.replace(FIELD, (whole, id: string) => fields[id] ?? whole);
+  return text.replace(FIELD, (whole, id: string) => filled(fields, id) ?? whole);
 }
 
 /** The field a text is made of, when it holds nothing else. */

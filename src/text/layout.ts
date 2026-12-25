@@ -1,4 +1,5 @@
 import type { Curve, Sizing, TextStyle } from '../doc/types.ts';
+import { fill, furthest, narrowest, narrowestOfMany } from './breaks.ts';
 import type { Cut } from './engine.ts';
 import { pointsOf } from './path.ts';
 import {
@@ -59,6 +60,9 @@ export interface TextBlock {
 const CLEARANCE = 0.035;
 /** Longer words may be broken when fitting, or one long file name would shrink the whole title. */
 const LONG_WORD = 13;
+/** Up to here every way to break a text is tried with its real widths. */
+const FEW = { words: 32, letters: 600 };
+const FEW_TO_EVEN = { words: 60, letters: 1200 };
 
 export function applyCase(text: string, mode: TextStyle['case']): string {
   if (mode === 'upper') return text.toLocaleUpperCase('en');
@@ -77,6 +81,7 @@ class Setter {
   readonly #loose: RegExp | undefined;
   readonly #cap: number;
   readonly #lines = new Map<string, Shaped>();
+  readonly #widths = new Map<string, number>();
 
   constructor(style: TextStyle, faces: Typefaces) {
     this.style = style;
@@ -90,14 +95,27 @@ class Setter {
     return this.#cap;
   }
 
+  /** A line that will be shown. All of it is remembered, so lines on trial use `width`. */
   line(text: string): Shaped {
     let line = this.#lines.get(text);
     if (!line) {
-      const { tracking, features } = this.style;
-      line = shapeLine(text, this.cuts, { tracking, features, loose: this.#loose });
+      line = this.#shape(text);
       this.#lines.set(text, line);
     }
     return line;
+  }
+
+  readonly width = (text: string): number => {
+    const known = this.#lines.get(text)?.width ?? this.#widths.get(text);
+    if (known !== undefined) return known;
+    const { width } = this.#shape(text);
+    if (text.length < 100) this.#widths.set(text, width);
+    return width;
+  };
+
+  #shape(text: string): Shaped {
+    const { tracking, features } = this.style;
+    return shapeLine(text, this.cuts, { tracking, features, loose: this.#loose });
   }
 }
 
@@ -150,7 +168,6 @@ function fitted(
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean);
-  const measure = (line: string) => setter.line(line).width;
   let best = { size: 0, lines: [] as string[], baselines: [] as number[], depth: 0 };
   const consider = (lines: string[], edge: number) => {
     const inks = lines.map((line) => inkOf(setter.line(line).glyphs));
@@ -167,7 +184,7 @@ function fitted(
     });
     const depth = inks.at(-1)?.descent ?? 0;
     const size = Math.min(
-      box.width / Math.max(...lines.map(measure), 1e-6),
+      box.width / Math.max(...lines.map((line) => setter.line(line).width), 1e-6),
       box.height / ((baselines.at(-1) as number) + depth),
     );
     if (size > best.size * edge) best = { size, lines, baselines, depth };
@@ -176,13 +193,21 @@ function fitted(
   else {
     const whole = (typed[0] ?? '').split(/\s+/).filter(Boolean);
     const broken = whole.flatMap(breakWord);
-    for (const [attempt, words] of [whole, broken].entries()) {
-      if (attempt === 1 && words.length === whole.length) break;
-      const last = Math.min(Math.max(1, most), words.length);
-      for (let count = exact ? last : 1; count <= last; count++) {
-        // Another line has to be worth it, and a broken word even more so.
-        consider(balance(words, count, measure), attempt === 1 ? 1.35 : 1.04);
+    const attempts = broken.length === whole.length ? [whole] : [whole, broken];
+    // Another line has to be worth it, and a broken word even more so.
+    const edges = [1.04, 1.35];
+    if (broken.length <= FEW.words && text.length <= FEW.letters) {
+      for (const [attempt, words] of attempts.entries()) {
+        const last = Math.min(Math.max(1, most), words.length);
+        const width = (from: number, to: number) => setter.width(words.slice(from, to).join(' '));
+        let count = 0;
+        for (const starts of narrowest(words.length, last, width)) {
+          count++;
+          if (!exact || count === last) consider(linesFrom(words, starts), edges[attempt] ?? 1);
+        }
       }
+    } else {
+      consider(breakMany(setter, attempts, edges, box, most, exact === true), 1);
     }
   }
   const { size, lines, baselines, depth } = best;
@@ -231,29 +256,47 @@ function breakWord(word: string): string[] {
   return [/[-_./]$/.test(first) ? first : `${first}-`, rest];
 }
 
-/** Splits words into `count` lines so the widest line is as narrow as possible. */
-function balance(
-  words: readonly string[],
-  count: number,
-  measure: (text: string) => number,
+const linesFrom = (words: readonly string[], starts: readonly number[]) =>
+  starts.map((from, i) => words.slice(from, starts[i + 1] ?? words.length).join(' '));
+
+/** Breaks a long text for its box. Judges by the sizes of its words and sets no line to try it. */
+function breakMany(
+  setter: Setter,
+  attempts: readonly (readonly string[])[],
+  edges: readonly number[],
+  box: { width: number; height: number },
+  most: number,
+  exact: boolean,
 ): string[] {
-  // best[k][i]: narrowest way to set the words from i on in k lines. Earliest cut wins a tie.
-  const n = words.length;
-  const widthOf = (from: number, to: number) => measure(words.slice(from, to).join(' '));
-  let row = Array.from({ length: n }, (_, i) => ({ width: widthOf(i, n), cuts: [i] }));
-  for (let k = 2; k <= count; k++) {
-    row = row.map((_, i) => {
-      let best = { width: Number.POSITIVE_INFINITY, cuts: [i] };
-      for (let cut = i + 1; cut <= n - k + 1; cut++) {
-        const rest = row[cut] as { width: number; cuts: number[] };
-        const width = Math.max(widthOf(i, cut), rest.width);
-        if (width < best.width) best = { width, cuts: [i, ...rest.cuts] };
+  const { cap, style } = setter;
+  const gap = setter.width('n n') - 2 * setter.width('n');
+  let best = { size: 0, lines: [] as string[] };
+  for (const [attempt, words] of attempts.entries()) {
+    let [ascent, descent] = [cap, 0];
+    for (const word of new Set(words)) {
+      const ink = inkOf(setter.line(word).glyphs);
+      ascent = Math.max(ascent, ink.ascent);
+      descent = Math.max(descent, ink.descent);
+    }
+    const step = Math.max(style.leading, ascent + descent + CLEARANCE);
+    const last = Math.min(Math.max(1, most), words.length);
+    let chosen: number[] | null = null;
+    let count = 0;
+    for (const { starts, width } of narrowestOfMany(words.map(setter.width), gap, last)) {
+      count++;
+      if (exact && count < last) continue;
+      const size = Math.min(
+        box.width / Math.max(width, 1e-6),
+        box.height / (ascent + (count - 1) * step + descent),
+      );
+      if (size > best.size * (edges[attempt] ?? 1)) {
+        chosen = starts;
+        best = { ...best, size };
       }
-      return best;
-    });
+    }
+    if (chosen) best = { ...best, lines: linesFrom(words, chosen) };
   }
-  const { cuts } = row[0] as { cuts: number[] };
-  return cuts.map((from, i) => words.slice(from, cuts[i + 1] ?? n).join(' '));
+  return best.lines;
 }
 
 interface Broken {
@@ -307,7 +350,7 @@ function flowed(
   if (wraps) {
     lines = lines.map((line, i) => {
       const cutShort = overflows && i === lines.length - 1;
-      if (!cutShort && setter.line(line.text.replace(/\t/g, ' ')).width <= room + 1e-9) return line;
+      if (!cutShort && setter.width(line.text.replace(/\t/g, ' ')) <= room + 1e-9) return line;
       overflows = true;
       // Only a single word that is wider than the box gets here uncut.
       if (sizing.mode === 'box' && sizing.overflow === 'show') return line;
@@ -320,9 +363,7 @@ function flowed(
     tops.push(i === 0 ? setter.cap : (tops[i - 1] as number) + stepAt(line, i));
   });
   const height = (tops.at(-1) as number) * size;
-  const natural = Math.max(
-    ...lines.map((line) => setter.line(line.text.replace(/\t/g, ' ')).width),
-  );
+  const natural = Math.max(...lines.map((line) => setter.width(line.text.replace(/\t/g, ' '))));
   const width = sizing.mode === 'natural' && !curve ? natural * size : box.width;
   let shift = 0;
   if (sizing.mode === 'box') {
@@ -397,77 +438,59 @@ function wrap(
 ): string[] {
   // Parts held apart by tabs belong on one line.
   if (paragraph.includes('\t')) return [paragraph];
-  const measure = (text: string) => setter.line(text).width;
-  if (measure(paragraph) <= room) return [paragraph];
-  const parts = pieces(paragraph).flatMap((piece) => splitWide(piece, room, measure, even));
-  const lines: Piece[][] = [];
-  let line: Piece[] = [];
-  for (const piece of parts) {
-    if (line.length && measure(joined([...line, piece])) > room) {
-      lines.push(line);
-      line = [];
-    }
-    line.push(piece);
+  const { tracking } = setter.style;
+  if (setter.width(paragraph) <= room) return [paragraph];
+  const parts = pieces(paragraph).flatMap((piece) => splitWide(setter, piece, room, even));
+  const run = (from: number, to: number) => joined(parts.slice(from, to));
+  const width = (from: number, to: number) => setter.width(run(from, to));
+  const own = parts.map(({ text, glue }) => setter.width(text + glue) + tracking);
+  let starts = fill(parts.length, width, (i) => own[i] as number, room);
+  if (even && parts.length <= FEW_TO_EVEN.words && paragraph.length <= FEW_TO_EVEN.letters) {
+    const count = most > 0 ? Math.min(most, starts.length) : starts.length;
+    for (const found of narrowest(parts.length, count, width, room)) starts = found;
   }
-  if (line.length) lines.push(line);
-  if (!even || parts.length > 60) return lines.map(joined);
-  const count = most > 0 ? Math.min(most, lines.length) : lines.length;
-  return evenly(parts, count, room, measure);
+  return starts.map((from, i) => run(from, starts[i + 1] ?? parts.length));
 }
 
 /** A word wider than the line is broken anywhere, or it would run out of the box. */
-function splitWide(
-  piece: Piece,
-  room: number,
-  measure: (text: string) => number,
-  even: boolean,
-): Piece[] {
-  if (even || measure(piece.text) <= room) return [piece];
-  const out: Piece[] = [];
-  let part = '';
-  for (const char of splitGraphemes(piece.text)) {
-    if (part && measure(part + char) > room) {
-      out.push({ text: part, glue: '', hyphen: '' });
-      part = '';
-    }
-    part += char;
-  }
-  return [...out, { ...piece, text: part }];
-}
-
-/** The most even break into `count` lines, among those where every line but the last fits. */
-function evenly(
-  parts: readonly Piece[],
-  count: number,
-  room: number,
-  measure: (text: string) => number,
-): string[] {
-  const n = parts.length;
-  const setLine = (from: number, to: number) => joined(parts.slice(from, to));
-  let row = Array.from({ length: n }, (_, i) => ({ width: measure(setLine(i, n)), cuts: [i] }));
-  for (let k = 2; k <= Math.min(count, n); k++) {
-    row = row.map((_, i) => {
-      let best = { width: Number.POSITIVE_INFINITY, cuts: [i] };
-      for (let cut = i + 1; cut <= n - k + 1; cut++) {
-        const first = measure(setLine(i, cut));
-        const rest = row[cut] as { width: number; cuts: number[] };
-        const width = Math.max(first, rest.width);
-        if (first <= room && width < best.width) best = { width, cuts: [i, ...rest.cuts] };
-      }
-      return best;
-    });
-  }
-  const { cuts } = row[0] as { cuts: number[] };
-  return cuts.map((from, i) => setLine(from, cuts[i + 1] ?? n));
+function splitWide(setter: Setter, piece: Piece, room: number, even: boolean): Piece[] {
+  if (even || setter.width(piece.text) <= room) return [piece];
+  const chars = splitGraphemes(piece.text);
+  const run = (from: number, to: number) => chars.slice(from, to).join('');
+  const { tracking } = setter.style;
+  const starts = fill(
+    chars.length,
+    (from, to) => setter.width(run(from, to)),
+    (i) => setter.width(chars[i] as string) + tracking,
+    room,
+  );
+  return starts.map((from, i) => {
+    const end = starts[i + 1];
+    if (end === undefined) return { ...piece, text: run(from, chars.length) };
+    return { text: run(from, end), glue: '', hyphen: '' };
+  });
 }
 
 /** Cuts a line to its width with an ellipsis. */
 function shorten(setter: Setter, text: string, room: number, always: boolean): string {
-  if (!always && setter.line(text).width <= room) return text;
+  const whole = setter.line(text);
+  if (!always && whole.width <= room) return text;
   const parts = splitGraphemes(text);
-  for (let keep = always ? parts.length : parts.length - 1; keep > 3; keep--) {
-    const shown = `${parts.slice(0, keep).join('').trimEnd()}\u2026`;
-    if (setter.line(shown).width <= room) return shown;
+  const cut = (keep: number) => `${parts.slice(0, keep).join('').trimEnd()}\u2026`;
+  const most = always ? parts.length : parts.length - 1;
+  if (most <= 3) return `${parts.slice(0, 3).join('')}\u2026`;
+  // How far each letter reaches in the whole line says nearly where to cut it.
+  const advances = new Float64Array(text.length + 1);
+  for (const { cluster, advance } of whole.glyphs) {
+    advances[cluster] = (advances[cluster] as number) + advance + setter.style.tracking;
   }
-  return `${parts.slice(0, 3).join('')}\u2026`;
+  let guess = 3;
+  let used = setter.width('\u2026');
+  let at = 0;
+  for (const [i, part] of parts.entries()) {
+    for (const end = at + part.length; at < end; at++) used += advances[at] as number;
+    if (used <= room) guess = i + 1;
+  }
+  const keep = furthest(guess, 3, most, (n) => setter.width(cut(n)) <= room);
+  return keep > 3 ? cut(keep) : `${parts.slice(0, 3).join('')}\u2026`;
 }

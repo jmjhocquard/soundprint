@@ -20,6 +20,7 @@ import {
   type Bounds,
   boundsOf,
   clipOf,
+  dashOf,
   decimalsFor,
   isEmpty,
   isPlain,
@@ -205,11 +206,8 @@ class Writer {
         `stroke-miterlimit="${MITRE}"`,
       );
       if (stroke.cap !== 'butt') attributes.push(`stroke-linecap="${stroke.cap}"`);
-      if (stroke.dash.length) {
-        attributes.push(
-          `stroke-dasharray="${stroke.dash.map((part) => plain(part, 4)).join(' ')}"`,
-        );
-      }
+      const dash = dashOf(stroke.dash);
+      if (dash) attributes.push(`stroke-dasharray="${dash}"`);
     }
     return `<path${this.#label(node.name)}${transform(matrix)}${mixing(node)} ${attributes.join(' ')} d="${this.outline(outline, matrix)}"/>`;
   }

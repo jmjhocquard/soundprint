@@ -48,6 +48,13 @@ export class ArtStore {
     this.#drawing.addSound(id, map);
   }
 
+  /** What was drawn from the earlier one is drawn again. */
+  replaceSound(id: string, map: SoundMap): void {
+    this.#kept.clear();
+    this.#failed.clear();
+    this.#drawing.addSound(id, map);
+  }
+
   forgetSound(id: string): void {
     this.#drawing.forget(id);
   }

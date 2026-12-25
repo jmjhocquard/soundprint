@@ -2,10 +2,10 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Keeper, type KeeperParts, type Notes } from '../src/desk/keeper.ts';
 import type { Session, Sound } from '../src/desk/session.ts';
-import { openingDoc } from '../src/desk/start.ts';
+import { Opening, openingDoc } from '../src/desk/start.ts';
 import type { Doc, ImageObject } from '../src/doc/types.ts';
 import { Editor } from '../src/editor/editor.ts';
-import { newImage } from '../src/editor/make.ts';
+import { newImage, newShape } from '../src/editor/make.ts';
 import { type KeptFile, newId, Store, StoreError } from '../src/storage/store.ts';
 import { demoMap } from './support/sounds.ts';
 
@@ -26,12 +26,15 @@ function notesOf(): Notes {
 
 let base: string;
 let clock: number;
+/** What happens while the pictures of a document are read. */
+let meanwhile: () => void | Promise<void>;
 let notes: Notes;
 const stores: Store[] = [];
 const now = () => clock;
 beforeEach(() => {
   base = newId();
   clock = 1_800_000_000_000;
+  meanwhile = () => {};
   notes = notesOf();
 });
 afterEach(() => {
@@ -55,7 +58,10 @@ async function visit(first = doc(), more: Partial<KeeperParts> = {}) {
     sound: (id: string) => sounds.get(id) ?? null,
     pictures: {
       file: (key: string) => files.get(key),
-      restore: async (key: string, file: Blob) => void files.set(key, file),
+      restore: async (all: Iterable<readonly [string, Blob]>) => {
+        for (const [key, file] of all) files.set(key, file);
+        await meanwhile();
+      },
     },
   } as unknown as Session;
   const keeper = new Keeper({
@@ -115,6 +121,55 @@ describe('keeping the open document', () => {
     expect(editor.view.steps.undo).toBeNull();
     expect(await keeper.open('gone')).toEqual({ ok: false, why: 'missing' });
     expect(editor.doc.name).toBe('First, changed');
+  });
+
+  it('loses nothing that is changed while another one opens', async () => {
+    const { keeper, editor, store, rename } = await visit();
+    rename('Second');
+    await keeper.flush();
+    const second = keeper.id;
+    await keeper.start(doc('First'));
+    rename('First, changed');
+    const first = keeper.id;
+    meanwhile = () => {
+      meanwhile = () => {};
+      rename('Typed while opening');
+    };
+    expect(await keeper.open(second)).toEqual({ ok: true, notes: 0 });
+    expect(editor.doc.name).toBe('Second');
+    const kept = await store.read(first);
+    expect(kept?.read.ok && kept.read.doc.name).toBe('Typed while opening');
+  });
+
+  it('goes on beside a document of which something had to be left out', async () => {
+    const { keeper, store, rename } = await visit();
+    const id = newId();
+    const odd = { ...doc('From elsewhere'), surprise: 1 } as Doc;
+    await store.write(id, { doc: odd, after: null, assets: [] });
+    const text = await store.text(id);
+    expect(await keeper.open(id)).toEqual({ ok: true, notes: 1 });
+    expect(keeper.keeping).toEqual({ state: 'untouched' });
+    rename('Changed here');
+    await keeper.flush();
+    expect(keeper.id).not.toBe(id);
+    expect(await store.text(id)).toBe(text);
+    expect(await namesIn(store)).toEqual(['Changed here', 'From elsewhere']);
+  });
+
+  it('does not say that a document is kept which could not be opened again', async () => {
+    const { keeper, editor, store } = await visit();
+    const path = `M0 0${'L10 10'.repeat(30_000)}`;
+    const shape = (i: number) => ({
+      ...newShape(editor.doc, 'path', { x: 0, y: 0, width: 10, height: 10 }),
+      ...{ id: `s${i}`, path },
+    });
+    editor.edit('Paste', (now) => ({
+      ...now,
+      objects: Array.from({ length: 50 }, (_, i) => shape(i)),
+    }));
+    expect(await keeper.flush()).toBe(false);
+    expect(keeper.keeping).toEqual({ state: 'failed', why: 'large' });
+    expect(await store.heads()).toEqual([]);
   });
 
   it('writes a document from a file at once', async () => {
@@ -273,6 +328,18 @@ describe('a page that goes away before everything is written', () => {
     expect(await namesIn(two.store)).toEqual(['Busy']);
   });
 
+  it('keeps a note of a newer version until something can read it', async () => {
+    const text = JSON.stringify({ ...doc('Later'), version: 99 });
+    notes.setItem(
+      'soundprint-rescue:x',
+      JSON.stringify({ ...{ id: 'x', at: 1, revision: null }, text }),
+    );
+    const { keeper, store } = await visit();
+    expect(await keeper.resume('x')).toBe('none');
+    expect(await store.heads()).toEqual([]);
+    expect(notes.length).toBe(1);
+  });
+
   it('survives a note that is damaged', async () => {
     notes.setItem('soundprint-rescue:x', '{"id":"x","at":1,"revision":null,"text":"{"}');
     notes.setItem('soundprint-rescue:y', 'nonsense');
@@ -280,6 +347,37 @@ describe('a page that goes away before everything is written', () => {
     expect(await keeper.resume('x')).toBe('none');
     expect(await store.heads()).toEqual([]);
     expect(notes.length).toBe(0);
+  });
+});
+
+describe('a document that stops the page', () => {
+  it('is left closed after two tries, and only that one', () => {
+    expect(new Opening(notes, 'a').failed).toBe(false);
+    expect(new Opening(notes, 'a').failed).toBe(false);
+    expect(new Opening(notes, 'a').failed).toBe(true);
+    // It stays closed until it was opened without trouble.
+    expect(new Opening(notes, 'a').failed).toBe(true);
+    expect(new Opening(notes, null).failed).toBe(false);
+    expect(new Opening(notes, 'a').failed).toBe(true);
+    expect(new Opening(notes, 'b').failed).toBe(false);
+    expect(new Opening(notes, 'a').failed).toBe(false);
+  });
+
+  it('is not suspected once it was drawn, or when the page went on for a while', () => {
+    vi.useFakeTimers();
+    try {
+      for (const drawn of [() => true, () => false]) {
+        for (let visits = 0; visits < 5; visits++) {
+          const opening = new Opening(notes, 'a');
+          expect(opening.failed).toBe(false);
+          opening.watch(drawn);
+          vi.advanceTimersByTime(30_000);
+        }
+      }
+      expect(notes.length).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

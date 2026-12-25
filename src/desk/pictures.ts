@@ -1,4 +1,5 @@
 import { isPlainJpeg } from '../output/jpeg.ts';
+import { pixelsIn } from '../output/pixels.ts';
 import type { Raster } from '../output/rasters.ts';
 
 /** Said to a person as it stands. */
@@ -9,6 +10,10 @@ export class PictureError extends Error {
 /** Pixels of the longer side that are kept. That is 300 dpi on a sheet of 34 cm. */
 const LONGEST = 4000;
 const MOST_BYTES = 60_000_000;
+/** Of one picture before it is made smaller. The largest cameras stay below. Four bytes each. */
+const MOST_PIXELS = 160_000_000;
+/** Of all pictures together, as they are kept. About 800 MB, or twelve of the largest. */
+const MOST_KEPT = 200_000_000;
 
 interface Kept {
   raster: Raster;
@@ -27,6 +32,12 @@ export const isPicture = ({ type }: { type: string }): boolean =>
 /** The pictures of the open document, by name. They never leave this computer. */
 export class PictureStore {
   readonly #kept = new Map<string, Kept>();
+  /** Those that have to stay. Others make room when there is none left. */
+  readonly #needed: () => Iterable<string>;
+
+  constructor(needed: () => Iterable<string> = () => []) {
+    this.#needed = needed;
+  }
 
   readonly get = (asset: string): Raster | undefined => this.#kept.get(asset)?.raster;
   file(asset: string): Blob | undefined {
@@ -41,23 +52,68 @@ export class PictureStore {
     if (file.size > MOST_BYTES) {
       throw new PictureError('That picture is too large. Use a file under 60 MB.');
     }
-    const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
-    const asset = `p-${[...new Uint8Array(digest).subarray(0, 16)]
-      .map((byte) => byte.toString(16).padStart(2, '0'))
-      .join('')}`;
-    if (!this.#kept.has(asset)) this.#kept.set(asset, await decode(file, false));
+    const asset = await pictureName(file);
+    if (!this.#kept.has(asset)) this.#keep(asset, await decode(file, false), new Set());
     const { width, height } = (this.#kept.get(asset) as Kept).raster;
     return { asset, natural: { width, height } };
   }
 
-  /** Puts a picture that came with a document back under its name. */
-  async restore(asset: string, file: Blob): Promise<void> {
-    if (!this.#kept.has(asset)) this.#kept.set(asset, await decode(file, true));
+  /**
+   * Puts the pictures of a document back under their names, one after another
+   * because each takes a lot of room while it is unpacked. One that is damaged
+   * leaves a gap that can be filled again.
+   */
+  async restore(files: Iterable<readonly [asset: string, file: Blob]>): Promise<void> {
+    const mine = new Set<string>();
+    for (const [asset, file] of files) {
+      mine.add(asset);
+      if (this.#kept.has(asset)) continue;
+      try {
+        this.#keep(asset, await decode(file, true), mine);
+      } catch {
+        // The panel of the picture says that it is missing.
+      }
+    }
+  }
+
+  #keep(asset: string, kept: Kept, mine: ReadonlySet<string>): void {
+    const sizeOf = ({ raster }: Kept) => raster.width * raster.height;
+    let used = sizeOf(kept);
+    for (const one of this.#kept.values()) used += sizeOf(one);
+    if (used > MOST_KEPT) {
+      const needed = new Set([...this.#needed(), ...mine]);
+      for (const [name, one] of [...this.#kept]) {
+        if (used <= MOST_KEPT) break;
+        if (needed.has(name)) continue;
+        this.#kept.delete(name);
+        used -= sizeOf(one);
+      }
+    }
+    if (used > MOST_KEPT) {
+      throw new PictureError('This document holds too many large pictures. Take one out first.');
+    }
+    this.#kept.set(asset, kept);
   }
 }
 
+/** A name made from what is in the file, so that nothing else can go by it. */
+export async function pictureName(file: Blob): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  const letters = [...new Uint8Array(digest).subarray(0, 16)].map((byte) =>
+    byte.toString(16).padStart(2, '0'),
+  );
+  return `p-${letters.join('')}`;
+}
+
+/** Where a file says how large its picture is. A photograph can have a preview and a profile before it. */
+const HEAD = 1_000_000;
+
 /** The pixels of a picture, made smaller if it is larger than this. */
 async function pixelsOf(file: Blob, longest: number) {
+  const size = pixelsIn(new Uint8Array(await file.slice(0, HEAD).arrayBuffer()));
+  if (size && size.width * size.height > MOST_PIXELS) {
+    throw new PictureError('That picture has too many pixels. Make it smaller first.');
+  }
   let bitmap: ImageBitmap;
   try {
     // Turned the way the camera was held.

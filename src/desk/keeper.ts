@@ -82,6 +82,8 @@ export class Keeper {
   #writeTimer: ReturnType<typeof setTimeout> | undefined;
   #lookTimer: ReturnType<typeof setTimeout> | undefined;
   #writing: Promise<void> | null = null;
+  /** Sounds whose measurements have been written since this window opened. */
+  readonly #corrected = new Set<string>();
   /** The document that the last small picture shows. */
   #looked: Doc | null = null;
 
@@ -131,9 +133,7 @@ export class Keeper {
 
   /** Opens a kept document. The one that is open is written first; `force` gives it up. */
   async open(id: string, force = false): Promise<Opened> {
-    if (!force && !(await this.flush())) return { ok: false, why: 'unsaved' };
-    await this.#writing;
-    await this.portray();
+    if (!(await this.#leaveSafely(force))) return { ok: false, why: 'unsaved' };
     const { store } = this;
     if (!store) return { ok: false, why: 'missing' };
     try {
@@ -142,7 +142,11 @@ export class Keeper {
       const { head, read } = kept;
       if (!read.ok) return { ok: false, why: 'unreadable', reason: read.reason };
       await this.#restorePictures(read.doc);
-      this.#take(id, head.revision, read.doc, read.doc);
+      // Somebody can go on working while the pictures are read.
+      if (!(await this.#leaveSafely(force))) return { ok: false, why: 'unsaved' };
+      // Where something had to be left out, the original stays as it was written.
+      if (read.notes.length > 0) this.#take(newId(), null, read.doc, read.doc);
+      else this.#take(id, head.revision, read.doc, read.doc);
       return { ok: true, notes: read.notes.length };
     } catch {
       return { ok: false, why: 'failed' };
@@ -155,9 +159,7 @@ export class Keeper {
    * False when the open one could not be written and `force` is not set.
    */
   async start(doc: Doc, { keep = false, force = false } = {}): Promise<boolean> {
-    if (!force && !(await this.flush())) return false;
-    await this.#writing;
-    await this.portray();
+    if (!(await this.#leaveSafely(force))) return false;
     // Another object, so that it counts as something that is not written yet.
     this.#take(newId(), null, doc, keep ? { ...doc } : doc);
     if (keep) await this.flush();
@@ -168,13 +170,14 @@ export class Keeper {
    * What was open in this window, or was open last. Whatever the last visit
    * could not write any more is brought back first.
    */
-  async resume(id: string | null): Promise<'opened' | 'rescued' | 'none'> {
+  async resume(id: string | null): Promise<'opened' | 'in-part' | 'rescued' | 'none'> {
     const { store } = this;
     if (!store) return 'none';
     const saved = await this.#rescue(id);
     if (id === null) return 'none';
     const opened = await this.open(saved.get(id) ?? id);
     if (!opened.ok) return 'none';
+    if (opened.notes > 0) return 'in-part';
     return saved.has(id) ? 'rescued' : 'opened';
   }
 
@@ -240,6 +243,20 @@ export class Keeper {
     }
   }
 
+  /**
+   * Writes the open document and draws its picture, until nothing is left to
+   * do. False when it could not be written; `force` gives up what is not.
+   */
+  async #leaveSafely(force: boolean): Promise<boolean> {
+    for (let round = 0; round < 5; round++) {
+      if (!force && !(await this.flush())) return false;
+      await this.#writing;
+      await this.portray();
+      if (force || !this.unsafe) return true;
+    }
+    return !this.unsafe;
+  }
+
   #take(id: string, revision: number | null, doc: Doc, safe: Doc): void {
     clearTimeout(this.#writeTimer);
     clearTimeout(this.#lookTimer);
@@ -302,18 +319,25 @@ export class Keeper {
       this.#say({ state: 'failed', why: this.#parts.why ?? 'unavailable' });
       return;
     }
+    let id = this.#id;
     try {
       const work = { doc, assets: this.#assets(doc) };
       let head: Awaited<ReturnType<Store['write']>>;
       try {
-        head = await store.write(this.#id, { ...work, after: this.#revision });
+        head = await store.write(id, { ...work, after: this.#revision });
       } catch (error) {
         if (!(error instanceof StoreError) || error.why !== 'conflict') throw error;
         // Both windows keep their own. Neither is asked to give anything up.
-        this.#id = newId();
-        this.#revision = null;
-        head = await store.write(this.#id, { ...work, after: null });
+        const other = newId();
+        if (this.#id === id) [this.#id, this.#revision] = [other, null];
+        id = other;
+        head = await store.write(id, { ...work, after: null });
         for (const listener of [...this.#splits]) listener();
+      }
+      // Another document has taken its place meanwhile, and has a name and a revision of its own.
+      if (this.#id !== id) return;
+      for (const { key } of work.assets.filter((asset) => 'again' in asset)) {
+        this.#corrected.add(key);
       }
       this.#revision = head.revision;
       this.#safe = doc;
@@ -322,6 +346,7 @@ export class Keeper {
       else if (this.#keeping.state === 'failed') this.#say({ state: 'waiting' });
       this.#changed();
     } catch (error) {
+      if (this.#id !== id) return;
       const why = error instanceof StoreError ? error.why : 'unavailable';
       this.#say({ state: 'failed', why });
     }
@@ -345,6 +370,7 @@ export class Keeper {
         const file = sound?.file && sound.file.size <= MOST_AUDIO ? sound.file : undefined;
         return {
           ...{ kind: 'sound', key, size: sound ? MAP_BYTES + (file?.size ?? 0) : 0 },
+          ...(sound?.corrected && !this.#corrected.has(key) && { again: true }),
           load: async () => {
             if (!sound) return null;
             const { name, map } = sound;
@@ -356,14 +382,12 @@ export class Keeper {
   }
 
   async #restorePictures(doc: Doc): Promise<void> {
-    // A damaged picture leaves a gap that can be filled again. The rest still opens.
-    await Promise.allSettled(
-      assetsOf(doc.objects).map(async (key) => {
-        const kept = await this.store?.picture(key);
-        if (!kept) return;
-        await this.#session.pictures.restore(key, new Blob([kept.bytes], { type: kept.type }));
-      }),
-    );
+    const files: [string, Blob][] = [];
+    for (const key of assetsOf(doc.objects)) {
+      const kept = await this.store?.picture(key);
+      if (kept) files.push([key, new Blob([kept.bytes], { type: kept.type })]);
+    }
+    await this.#session.pictures.restore(files);
   }
 
   /** Draws the small picture of the open document, if it does not show it as it is. */
@@ -401,7 +425,7 @@ export class Keeper {
         if (now) saved.set(rescue.id, now);
         notes.removeItem(key);
       } catch {
-        // There is no room now. It stays for the next visit.
+        // There is no room now, or it cannot be read yet. It stays for the next visit.
       }
     }
     return saved;
@@ -410,6 +434,8 @@ export class Keeper {
   async #bringBack({ id, revision, text }: Rescue): Promise<string | null> {
     const store = this.store as Store;
     const read = readDocText(text);
+    // A newer Soundprint made it, and will know how to read it.
+    if (!read.ok && read.reason === 'newer') throw new StoreError('newer');
     if (!read.ok) return null;
     // It did arrive after all.
     if ((await store.text(id)) === text) return null;

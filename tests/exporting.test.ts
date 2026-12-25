@@ -67,13 +67,19 @@ describe('a JPEG passed on as it is', () => {
   });
 
   it('is not one that has been turned, has a colour profile or other inks', () => {
-    for (const marker of [0xe1, 0xe2, 0xee]) {
+    // The last two hold words: IPTC and a comment.
+    for (const marker of [0xe1, 0xe2, 0xee, 0xed, 0xfe]) {
       expect(isPlainJpeg(jpeg(300, 200, { extra: [marker] }), 300, 200)).toBe(false);
     }
     expect(isPlainJpeg(jpeg(300, 200, { components: 4 }), 300, 200)).toBe(false);
     expect(isPlainJpeg(jpeg(300, 200, { components: 1 }), 300, 200)).toBe(false);
     expect(isPlainJpeg(jpeg(300, 200, { start: 0xc3 }), 300, 200)).toBe(false);
     expect(isPlainJpeg(jpeg(300, 200), 200, 300)).toBe(false);
+  });
+
+  it('is not one with something behind its end', () => {
+    const more = Uint8Array.from([...jpeg(300, 200), 80, 75, 3, 4]);
+    expect(isPlainJpeg(more, 300, 200)).toBe(false);
   });
 
   it('is not one that is broken', () => {

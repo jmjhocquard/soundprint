@@ -288,7 +288,7 @@ export function readPalettes(text: string, name = 'Imported'): NamedPalette[] {
   }
   if (/^\s*GIMP Palette/i.test(text)) {
     const called = /^Name:\s*(.+)$/im.exec(text)?.[1]?.trim().slice(0, MOST_NAME);
-    const rows = [...text.matchAll(/^\s*(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})(?=\s|$)/gm)];
+    const rows = [...text.matchAll(/^[ \t]*(\d{1,3})[ \t]+(\d{1,3})[ \t]+(\d{1,3})(?=\s|$)/gm)];
     const hexes = rows.slice(0, MOST_READ).flatMap(([, ...parts]) => {
       const values = parts.slice(0, 3).map(Number);
       return values.some((value) => value > 255)

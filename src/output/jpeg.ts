@@ -34,6 +34,8 @@ function segmentsOf(bytes: Uint8Array): Segment[] | null {
   return null;
 }
 
+const PLAIN: ReadonlySet<number> = new Set([0xc0, 0xc1, 0xc2, 0xc4, 0xda, 0xdb, 0xdd, 0xe0]);
+
 /**
  * Whether a program that knows nothing but size and colour shows this file just
  * as a browser does. A turned photograph, a colour profile and the inks of a
@@ -42,10 +44,11 @@ function segmentsOf(bytes: Uint8Array): Segment[] | null {
 export function isPlainJpeg(bytes: Uint8Array, width: number, height: number): boolean {
   const segments = segmentsOf(bytes);
   if (!segments) return false;
-  // 0xe1 holds how the camera was held, 0xe2 a colour profile, 0xee how colours were mixed.
-  if (segments.some(({ marker }) => marker === 0xe1 || marker === 0xe2 || marker === 0xee)) {
-    return false;
-  }
+  // Only tables, the frame and the JFIF note. Others hold how the camera was held, a colour
+  // profile, how colours were mixed, or words that nobody wants to pass on without knowing.
+  if (!segments.every(({ marker }) => PLAIN.has(marker))) return false;
+  // The file has to end where the picture does.
+  if (word(bytes, bytes.length - 2) !== 0xffd9) return false;
   const frame = segments.find(({ marker }) => marker >= 0xc0 && marker <= 0xc2);
   if (!frame || frame.to - frame.from < 6) return false;
   const [depth, components] = [bytes[frame.from], bytes[frame.from + 5]];

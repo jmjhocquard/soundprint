@@ -48,6 +48,7 @@ import {
   readDocFile,
   soundsOf,
   stemOf,
+  TooLargeError,
   type Unpacked,
 } from './files.ts';
 import { areaOf, type Drawable, type Point, type Tool } from './hand.ts';
@@ -82,7 +83,11 @@ const SNAPS = [
   ['objects', 'Other objects'],
 ] as const;
 
-const LINK_TROUBLE = {
+const TROUBLE_AT_START = {
+  'in-part':
+    'Not all of this document could be read, so what is missing was left out. The original is unchanged under Documents, and what you do here is kept beside it.',
+  'left-closed':
+    'Your last document was left closed, because this page stopped twice while opening it. It is still under Documents.',
   'broken-link': 'That link is damaged and could not be opened.',
   'newer-link': 'That link was made with a newer Soundprint. Reload the page to get it.',
 };
@@ -166,7 +171,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
   }, [why, alert]);
   useEffect(() => {
     if (came === 'rescued') note('Your last changes are back.');
-    else if (came) alert(LINK_TROUBLE[came]);
+    else if (came) alert(TROUBLE_AT_START[came]);
   }, [came, note, alert]);
   useEffect(
     () =>
@@ -178,6 +183,16 @@ export function App({ session, keeper, shelf, came }: Studio) {
     [keeper, alert],
   );
 
+  useEffect(
+    () =>
+      editor.onRefusal(() =>
+        alert(
+          `A sheet holds up to ${LIMITS.objects.toLocaleString('en')} objects, in groups up to ${LIMITS.depth} deep. That would be more, so nothing was changed.`,
+        ),
+      ),
+    [editor, alert],
+  );
+
   const save = async () => {
     const { doc } = editor;
     const name = `${stemOf(doc)}${DOC_ENDING}`;
@@ -187,7 +202,11 @@ export function App({ session, keeper, shelf, came }: Studio) {
       doc,
       (asset) => session.pictures.file(asset),
       (id) => session.sound(id),
-    );
+    ).catch((error: unknown) => {
+      alert(error instanceof TooLargeError ? error.message : 'The file could not be made.');
+      return null;
+    });
+    if (!file) return;
     download(file, name);
     note(`Saved ${name}.`);
   };
@@ -210,6 +229,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
       const opened = await keeper.open(id, force);
       if (opened.ok) {
         arrived();
+        if (opened.notes > 0) alert(TROUBLE_AT_START['in-part']);
         return true;
       }
       if (opened.why === 'unsaved') return false;
@@ -224,7 +244,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
   const follow = useEffectEvent(async () => {
     const link = await readLink(window.location.hash);
     if (link === null) return;
-    if (typeof link === 'string') return alert(LINK_TROUBLE[`${link}-link`]);
+    if (typeof link === 'string') return alert(TROUBLE_AT_START[`${link}-link`]);
     await replace(async (force) => {
       if (!force && !(await keeper.flush())) return false;
       window.location.reload();
@@ -273,10 +293,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
     force: boolean,
   ): Promise<boolean> => {
     if (!force && !(await keeper.flush())) return false;
-    // A damaged picture leaves a gap that can be filled again. The rest still opens.
-    await Promise.allSettled(
-      [...pictures].map(([asset, picture]) => session.pictures.restore(asset, picture)),
-    );
+    await session.pictures.restore(pictures);
     for (const [id, sound] of sounds) session.addSound(id, sound);
     if (!(await keeper.start(read.doc, { keep: true, force }))) return false;
     arrived();

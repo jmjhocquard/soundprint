@@ -33,6 +33,9 @@ export function eachPoint(outline: Outline, visit: (x: number, y: number) => voi
   }
 }
 
+/** A thousand times the box of a path. Files for print cannot write numbers of any size. */
+const FARTHEST = 1e6;
+
 /** Reads absolute M, L, Q, C and Z. Null when it is anything else. */
 export function readPath(d: string): Outline | null {
   if (!/^\s*M/.test(d) || /[^MLQCZ\d\s,.eE+-]/.test(d)) return null;
@@ -44,7 +47,7 @@ export function readPath(d: string): Outline | null {
       .filter(Boolean)
       .map(Number);
     const size = pointsOf(command) * 2;
-    if (!numbers.every(Number.isFinite)) return null;
+    if (!numbers.every((value) => Math.abs(value) <= FARTHEST)) return null;
     if (size === 0 ? numbers.length > 0 : numbers.length === 0 || numbers.length % size) {
       return null;
     }
@@ -161,7 +164,9 @@ export function textOutline(block: TextBlock, unity: Unity = 'none'): Outline {
   let outline = known.get(unity);
   if (!outline) {
     const out: number[] = [];
-    for (const line of block.lines) traceLine(out, line, block, unity);
+    // The same for every line, and long to work out for a drawn one.
+    const track = block.curve && trackOf(block, block.curve);
+    for (const line of block.lines) traceLine(out, line, block, unity, track);
     outline = unity === 'words' ? unite(out, block.size * FINE) : out;
     known.set(unity, outline);
   }
@@ -200,7 +205,13 @@ function traceGlyph(
   }
 }
 
-function traceLine(out: number[], line: BlockLine, block: TextBlock, unity: Unity): void {
+function traceLine(
+  out: number[],
+  line: BlockLine,
+  block: TextBlock,
+  unity: Unity,
+  track: Track | undefined,
+): void {
   const { size, curve } = block;
   const trace = (glyph: BlockLine['glyphs'][number], place: Parameters<typeof traceGlyph>[3]) => {
     const { cut, id } = glyph;
@@ -208,13 +219,12 @@ function traceLine(out: number[], line: BlockLine, block: TextBlock, unity: Unit
     const outline = unity === 'letters' ? letterOf(glyph) : cut.outline(id);
     traceGlyph(out, outline, size / cut.upem, place);
   };
-  if (!curve) {
+  if (!curve || !track) {
     for (const glyph of line.glyphs) {
       trace(glyph, [line.x + glyph.x * size, line.y + glyph.y * size, 1, 0]);
     }
     return;
   }
-  const track = trackOf(block, curve);
   const lift = curve.kind === 'arc' ? 0 : (curve.lift ?? 0);
   // Later lines run beside the first one, on the side a reader expects them.
   const down = line.y - (block.lines[0]?.y ?? 0);
@@ -242,11 +252,20 @@ function trackOf(block: TextBlock, curve: Curve): Track {
 
 /** Steps each curve of a line is measured in. A quarter of a circle turns by half a degree in one. */
 const STEPS = 180;
+/** Of all curves of a line together. One of many short curves needs fewer for each. */
+const MOST_STEPS = 60_000;
 
 /** The points of the first contour of an outline, close enough together to walk along. */
 function walk(outline: Outline): { points: [number, number][]; closed: boolean } {
   const points: [number, number][] = [];
   let closed = false;
+  let curves = 0;
+  for (let i = 0; i < outline.length; ) {
+    const n = pointsOf(outline[i++] as number);
+    if (n > 1) curves++;
+    i += n * 2;
+  }
+  const steps = Math.max(4, Math.min(STEPS, Math.floor(MOST_STEPS / Math.max(1, curves))));
   const add = (x: number, y: number) => {
     const last = points.at(-1);
     if (!last || last[0] !== x || last[1] !== y) points.push([x, y]);
@@ -265,7 +284,7 @@ function walk(outline: Outline): { points: [number, number][]; closed: boolean }
     else {
       const [x, y] = points.at(-1) ?? [0, 0];
       const all = [x, y, ...own];
-      for (let step = 1; step <= STEPS; step++) add(...onCurve(all, step / STEPS));
+      for (let step = 1; step <= steps; step++) add(...onCurve(all, step / steps));
     }
   }
   return { points, closed };

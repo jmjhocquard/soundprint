@@ -206,6 +206,12 @@ export function plain(value: number, decimals: number): string {
   return short === '-0' ? '0' : short;
 }
 
+/** Dashes and gaps as a file writes them. Empty when they are so small that nothing of them is left. */
+export function dashOf(dash: readonly number[]): string {
+  const parts = dash.map((part) => plain(part, 4));
+  return parts.some((part) => part !== '0') ? parts.join(' ') : '';
+}
+
 /** The part of the page that is put out, in millimetres. */
 export const sheetBounds = ({ width, height, bleed }: Scene, withBleed: boolean): Bounds =>
   withBleed ? [-bleed, -bleed, width + bleed, height + bleed] : [0, 0, width, height];

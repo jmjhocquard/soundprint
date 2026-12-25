@@ -1,4 +1,5 @@
 import type { Layer } from '../art/geometry.ts';
+import { alike } from '../audio/soundmap.ts';
 import type { Doc, TextStyle } from '../doc/types.ts';
 import { Editor } from '../editor/editor.ts';
 import { stillAt } from '../editor/motion.ts';
@@ -9,6 +10,7 @@ import { type Evaluated, evaluate, type Resources } from '../scene/evaluate.ts';
 import type { SceneNode } from '../scene/types.ts';
 import type { Source } from '../studio/sources.ts';
 import { ArtStore } from './artwork.ts';
+import { assetsOf } from './files.ts';
 import { PictureStore } from './pictures.ts';
 
 /** Said to a person as it stands. */
@@ -21,6 +23,8 @@ export type Sound = Pick<Source, 'name' | 'map'> & {
   url?: string;
   /** The audio itself, for keeping it. */
   file?: Blob;
+  /** What a document had said about it was wrong. */
+  corrected?: boolean;
 };
 
 export type SoundState = 'ready' | 'loading' | 'failed' | 'absent';
@@ -54,7 +58,9 @@ export class Session {
   readonly library: FontLibrary;
   readonly art: ArtStore;
   readonly editor: Editor;
-  readonly pictures = new PictureStore();
+  readonly pictures = new PictureStore(() =>
+    this.editor.states.flatMap(({ objects }) => assetsOf(objects)),
+  );
   /** Fonts that a person brought along, by name. Another list whenever one was added. */
   ownFonts: readonly CatalogueFamily[] = [];
   readonly #files = new Map<CatalogueFace, ArrayBuffer>();
@@ -133,7 +139,12 @@ export class Session {
       this.art.addSound(id, sound.map);
     } else if (!here.url && sound.url) {
       // What was measured was kept without its audio, which has now come back.
-      this.#sounds.set(id, { ...sound, map: here.map });
+      if (alike(here.map, sound.map)) this.#sounds.set(id, { ...sound, map: here.map });
+      else {
+        // A document can say anything about a sound. The audio itself is right.
+        this.#sounds.set(id, { ...sound, corrected: true });
+        this.art.replaceSound(id, sound.map);
+      }
     }
     this.#refresh();
   }

@@ -23,10 +23,12 @@ export async function unpackFont(bytes: ArrayBuffer): Promise<ArrayBuffer> {
   }
   if (tag === 'wOFF') return unpackWoff(view);
   if (tag === 'wOF2') {
+    if (bytes.byteLength < 48) throw new FontError('This file is too short to be a font.');
     if (view.getUint32(16) > MOST_BYTES) throw new FontError('This font is too large.');
     const { default: decompress } = await import('woff2-encoder/decompress');
     try {
       const out = await decompress(bytes);
+      if (out.byteLength > MOST_BYTES) throw new Error('Larger than it says.');
       return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer;
     } catch {
       throw new FontError('This WOFF2 file is damaged.');

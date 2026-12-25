@@ -1,6 +1,6 @@
 import { type DBSchema, type IDBPDatabase, type IDBPTransaction, openDB } from 'idb';
 import type { SoundMap } from '../audio/soundmap.ts';
-import { type ReadResult, readDocText } from '../doc/read.ts';
+import { LIMITS, type ReadResult, readDocText } from '../doc/read.ts';
 import { DOC_VERSION, type Doc } from '../doc/types.ts';
 import { readSoundMap } from './sounds.ts';
 
@@ -15,6 +15,8 @@ export type StoreTrouble =
   | 'conflict'
   /** The browser gives no more room. */
   | 'full'
+  /** The document has more in it than can be read back. */
+  | 'large'
   /** A newer Soundprint has been here, and has changed how things are kept. */
   | 'newer'
   /** Storage is switched off, or broken. */
@@ -89,7 +91,8 @@ export interface Head {
  */
 export type Asset = { key: string; size: number } & (
   | { kind: 'picture'; load(): Promise<KeptFile | null> }
-  | { kind: 'sound'; load(): Promise<KeptSound | null> }
+  /** With `again`, what is kept under its name was wrong. */
+  | { kind: 'sound'; again?: boolean; load(): Promise<KeptSound | null> }
 );
 
 export interface Writing {
@@ -203,6 +206,8 @@ export class Store {
   /** Writes a document with everything it uses. Throws `conflict` when `after` is not the last one. */
   async write(id: string, { doc, after, assets, look }: Writing): Promise<Head> {
     const text = JSON.stringify(doc);
+    if (text.length > LIMITS.json) throw new StoreError('large');
+    const again = (asset: Asset) => asset.kind === 'sound' && asset.again === true;
     const loaded = new Map<string, KeptFile | KeptSound | null>();
     // What is there already is not read again. Another window may remove it meanwhile.
     for (let round = 0; ; round++) {
@@ -213,7 +218,8 @@ export class Store {
         const kept = await Promise.all(
           assets.map(({ kind, key }) => tx.objectStore(`${kind}s`).getKey(key)),
         );
-        if (assets.some(({ key }, i) => kept[i] === undefined && !loaded.has(key))) return null;
+        const wanting = (asset: Asset, i: number) => kept[i] === undefined || again(asset);
+        if (assets.some((asset, i) => wanting(asset, i) && !loaded.has(asset.key))) return null;
         const now = this.#now();
         const next: Head = {
           ...{ id, name: nameOf(doc), made: known?.made ?? now, changed: now },
@@ -226,7 +232,7 @@ export class Store {
         if (picture) next.look = picture;
         const puts = assets.flatMap((asset, i): Promise<unknown>[] => {
           const value = loaded.get(asset.key);
-          if (kept[i] !== undefined || !value) return [];
+          if (!wanting(asset, i) || !value) return [];
           return asset.kind === 'picture'
             ? [tx.objectStore('pictures').put(value as KeptFile, asset.key)]
             : [tx.objectStore('sounds').put(value as KeptSound, asset.key)];
@@ -240,7 +246,7 @@ export class Store {
         Promise.all(assets.map(({ kind, key }) => this.#db.getKey(`${kind}s`, key))),
       );
       for (const [i, asset] of assets.entries()) {
-        if (here[i] === undefined && !loaded.has(asset.key)) {
+        if ((here[i] === undefined || again(asset)) && !loaded.has(asset.key)) {
           loaded.set(asset.key, await asset.load());
         }
       }

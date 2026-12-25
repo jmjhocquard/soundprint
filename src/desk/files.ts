@@ -2,6 +2,7 @@ import { DEMOS } from '../audio/demos.ts';
 import type { SoundMap } from '../audio/soundmap.ts';
 import { LIMITS, type ReadResult, readDoc, readDocText } from '../doc/read.ts';
 import type { Doc, DocObject } from '../doc/types.ts';
+import { rebuild } from '../editor/tree.ts';
 import { drawScene } from '../output/canvas.ts';
 import type { Waiting } from '../output/pause.ts';
 import { toPdf } from '../output/pdf.ts';
@@ -13,6 +14,7 @@ import type { Scene } from '../scene/types.ts';
 import { packSoundMap, unpackSoundMap } from '../storage/sounds.ts';
 import type { KeptFile } from '../storage/store.ts';
 import { slugOf } from '../studio/messages.ts';
+import { pictureName } from './pictures.ts';
 
 export type FileKind = 'pdf' | 'svg' | 'png' | 'jpeg' | 'webp';
 
@@ -168,22 +170,33 @@ export async function docFile(
   pictureOf: (asset: string) => Blob | undefined,
   soundOf: (id: string) => Measured | null = () => null,
 ): Promise<Blob> {
-  const pictures: Record<string, string> = {};
+  if (JSON.stringify(doc).length > LIMITS.json) throw new TooLargeError();
+  const pictures = new Map<string, string>();
   for (const asset of assetsOf(doc.objects)) {
     const file = pictureOf(asset);
-    if (file) pictures[asset] = `data:${file.type};base64,${await toBase64(file)}`;
+    if (file) pictures.set(asset, `data:${file.type};base64,${await toBase64(file)}`);
   }
-  const sounds: Record<string, unknown> = {};
+  const sounds = new Map<string, unknown>();
   for (const id of soundsOf(doc)) {
     const sound = soundOf(id);
-    if (sound) sounds[id] = { name: sound.name, map: packSoundMap(sound.map) };
+    if (sound) sounds.set(id, { name: sound.name, map: packSoundMap(sound.map) });
   }
   const packed = {
-    ...(Object.keys(pictures).length > 0 && { pictures }),
-    ...(Object.keys(sounds).length > 0 && { sounds }),
+    ...(pictures.size > 0 && { pictures: Object.fromEntries(pictures) }),
+    ...(sounds.size > 0 && { sounds: Object.fromEntries(sounds) }),
   };
   const whole = Object.keys(packed).length > 0 ? { document: doc, ...packed } : doc;
-  return new Blob([JSON.stringify(whole)], { type: 'application/json' });
+  const file = new Blob([JSON.stringify(whole)], { type: 'application/json' });
+  // Better no file than one that cannot be opened.
+  if (file.size > MOST_BYTES) throw new TooLargeError();
+  return file;
+}
+
+/** Said to a person as it stands. */
+export class TooLargeError extends Error {
+  override name = 'TooLargeError';
+  override message =
+    'This document is too large for a file that can be opened again. Take out some pictures, or some of the largest drawn paths.';
 }
 
 async function toBase64(file: Blob): Promise<string> {
@@ -232,14 +245,24 @@ export async function readDocFile(file: Blob): Promise<Unpacked> {
   }
   const given = entriesOf(packed.pictures);
   const pictures = new Map<string, Blob>();
+  const names = new Map<string, string>();
   for (const asset of assetsOf(read.doc.objects)) {
     const value: unknown = given.get(asset);
     const [, type, letters] = (typeof value === 'string' && PICTURE.exec(value)) || [];
     if (!type || !letters || letters.length % 4) continue;
     const bytes = Uint8Array.from(atob(letters), (letter) => letter.charCodeAt(0));
-    pictures.set(asset, new Blob([bytes], { type }));
+    const picture = new Blob([bytes], { type });
+    // A name that is not made from what is in the file could belong to another picture here.
+    const name = await pictureName(picture);
+    names.set(asset, name);
+    pictures.set(name, picture);
   }
-  return { read, pictures, sounds };
+  const doc = rebuild(read.doc, (object) =>
+    object.kind === 'image'
+      ? { ...object, asset: names.get(object.asset) ?? object.asset }
+      : object,
+  );
+  return { read: { ...read, doc }, pictures, sounds };
 }
 
 const entriesOf = (raw: unknown): ReadonlyMap<string, unknown> =>

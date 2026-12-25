@@ -1,7 +1,7 @@
 import type { Doc } from '../doc/types.ts';
 import { type Evaluated, evaluate, type Resources } from '../scene/evaluate.ts';
 import { abandon, begin, commit, type History, redo, settle, steps, undo } from './history.ts';
-import { find, groupsAround, outermost } from './tree.ts';
+import { find, groupsAround, hasRoom, outermost } from './tree.ts';
 
 /** Everything the panels and the sheet show. Another object whenever something has changed. */
 export interface View {
@@ -27,6 +27,7 @@ export interface Gesture {
 export class Editor {
   readonly #resources: Resources;
   readonly #listeners = new Set<() => void>();
+  readonly #refusals = new Set<() => void>();
   #history: History<Doc>;
   #selection: readonly string[] = [];
   #inside: string | null = null;
@@ -62,6 +63,18 @@ export class Editor {
     return () => this.#listeners.delete(listener);
   };
 
+  /** Told when an edit was not made because the sheet would hold more than can be kept. */
+  onRefusal(listener: () => void): () => void {
+    this.#refusals.add(listener);
+    return () => this.#refusals.delete(listener);
+  }
+
+  /** The document with every state of it that can still be brought back. */
+  get states(): readonly Doc[] {
+    const { past, now, future } = this.#history;
+    return [...past, now, ...future].map(({ value }) => value);
+  }
+
   /** A font, a sound or an artwork has arrived. */
   refresh(): void {
     this.#shown = null;
@@ -86,8 +99,7 @@ export class Editor {
 
   /** An edit that also says what is selected after it. */
   put(label: string, { doc, ids }: { doc: Doc; ids: readonly string[] }): void {
-    this.#commit(doc, label, null);
-    this.select(ids);
+    if (this.#commit(doc, label, null)) this.select(ids);
   }
 
   /** Starts an edit that follows the pointer. Nothing is written before the first change. */
@@ -141,8 +153,13 @@ export class Editor {
     this.#changed();
   }
 
-  #commit(doc: Doc, label: string, gesture: string | null): void {
+  #commit(doc: Doc, label: string, gesture: string | null): boolean {
+    if (!hasRoom(doc, this.doc)) {
+      for (const listener of [...this.#refusals]) listener();
+      return false;
+    }
     this.#step(commit(this.#history, doc, label, gesture));
+    return true;
   }
 
   #step(history: History<Doc>): void {

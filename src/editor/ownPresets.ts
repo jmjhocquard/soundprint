@@ -1,4 +1,4 @@
-import { type ReadResult, readDoc } from '../doc/read.ts';
+import { LIMITS, type ReadResult, readDoc } from '../doc/read.ts';
 import type { ArtObject, Doc, DocObject } from '../doc/types.ts';
 import { finishOf, isFinish, setFinish } from './finish.ts';
 import type { Preset } from './presets.ts';
@@ -114,6 +114,8 @@ export function readPresets(text: string): Pick<OwnPreset, 'name' | 'group' | 'd
   return list.flatMap((one: { name?: unknown; group?: unknown; document?: unknown } | null) => {
     const read: ReadResult = readDoc(one?.document);
     if (!read.ok) return [];
+    // The browser would not read it back.
+    if (JSON.stringify(read.doc).length > LIMITS.json) return [];
     const name = asText(one?.name, asText(read.doc.name, 'Preset'));
     return [{ name, group: asText(one?.group), doc: presetFrom(read.doc, name) }];
   });

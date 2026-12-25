@@ -64,15 +64,66 @@ function soundFrom(store: Store | null, id: string): Promise<Sound | null> | nul
 
 /** The open sheet as a small picture, or null while something on it is still on its way. */
 async function lookOf(session: Session): Promise<KeptFile | null> {
-  const { shown } = session.editor;
-  const { scene, missing, notices } = shown;
-  if (missing.length > 0) return null;
-  if (
-    notices.some(({ kind, detail }) => kind === 'sound' && session.soundState(detail) === 'loading')
-  )
-    return null;
-  if (notices.some(({ kind }) => kind === 'font')) return null;
-  return pictureOf(scene, session.pictures.get);
+  return isDrawn(session) ? pictureOf(session.editor.shown.scene, session.pictures.get) : null;
+}
+
+/** Whether nothing on the open sheet is still on its way. */
+function isDrawn(session: Session): boolean {
+  const { missing, notices } = session.editor.shown;
+  return (
+    missing.length === 0 &&
+    !notices.some(
+      ({ kind, detail }) =>
+        kind === 'font' || (kind === 'sound' && session.soundState(detail) === 'loading'),
+    )
+  );
+}
+
+const OPENING = 'soundprint-opening';
+
+/**
+ * Counts how often opening a document has ended the page. A sheet that hangs
+ * or breaks the browser would otherwise come back on every visit, and with it
+ * nobody could reach the other documents any more.
+ */
+export class Opening {
+  /** It was tried twice and never came to an end. */
+  readonly failed: boolean;
+  readonly #notes: Notes | null;
+
+  constructor(notes: Notes | null, id: string | null) {
+    this.#notes = notes;
+    const [last, times] = (read(notes, OPENING) ?? '').split(' ');
+    const tries = id && last === id ? Number(times) || 0 : 0;
+    this.failed = tries >= 2;
+    if (id && !this.failed) write(notes, OPENING, `${id} ${tries + 1}`);
+  }
+
+  /** Ends the count once the sheet is drawn, or has left the page alive for a while. */
+  watch(drawn: () => boolean, every = 1000): void {
+    let left = 20;
+    const timer = setInterval(() => {
+      if (!drawn() && left-- > 0) return;
+      clearInterval(timer);
+      this.done();
+    }, every);
+    // Closing the page in between says nothing against the document. A page that hangs cannot do this.
+    globalThis.addEventListener?.('pagehide', () => this.done(), { once: true });
+  }
+
+  done(): void {
+    try {
+      this.#notes?.removeItem(OPENING);
+    } catch {
+      // Nothing was kept there either.
+    }
+  }
+}
+
+/** Lets the next visit begin with the first sheet. The documents stay where they are. */
+export function forgetLast(): void {
+  write(storageOf('sessionStorage'), HERE, '');
+  write(storageOf('localStorage'), LAST, '');
 }
 
 export interface Studio {
@@ -80,7 +131,7 @@ export interface Studio {
   keeper: Keeper;
   shelf: PresetShelf;
   /** What there is to say about how it opened. */
-  came: 'rescued' | 'broken-link' | 'newer-link' | null;
+  came: 'rescued' | 'in-part' | 'left-closed' | 'broken-link' | 'newer-link' | null;
 }
 
 /** Opens the sheet of a link, what was open last, or the first sheet. */
@@ -101,7 +152,8 @@ export async function openStudio(): Promise<Studio> {
   const wanted = read(mine, HERE) ?? read(notes, LAST);
   const link = await readLink(window.location.hash);
   const linked = typeof link === 'string' ? null : link;
-  const how = await keeper.resume(linked ? null : wanted || null);
+  const opening = new Opening(notes, linked ? null : wanted);
+  const how = await keeper.resume(linked || opening.failed ? null : wanted || null);
   if (linked) await keeper.start(linked.doc, { force: true });
   else if (how === 'none') await keeper.start(first, { force: true });
   const arrived = linked ? keeper.id : null;
@@ -126,10 +178,26 @@ export async function openStudio(): Promise<Studio> {
   window.addEventListener('beforeunload', (event) => {
     if (keeper.unsafe && keeper.keeping.state === 'failed') event.preventDefault();
   });
+  if (how !== 'none') opening.watch(() => isDrawn(session));
+  else if (!opening.failed) opening.done();
+  else {
+    // Opened from the list after all, and perhaps without trouble this time.
+    const stop = keeper.subscribe(() => {
+      if (keeper.id !== wanted) return;
+      stop();
+      opening.watch(() => isDrawn(session));
+    });
+  }
   void ownFonts(session, store);
   void store?.tidy().catch(() => {});
   const came =
-    typeof link === 'string' ? (`${link}-link` as const) : how === 'rescued' ? how : null;
+    typeof link === 'string'
+      ? (`${link}-link` as const)
+      : how === 'rescued' || how === 'in-part'
+        ? how
+        : opening.failed && !linked
+          ? 'left-closed'
+          : null;
   return { session, keeper, shelf: new PresetShelf(store), came };
 }
 

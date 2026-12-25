@@ -3,6 +3,7 @@ import { ALL_FAMILIES, type FamilyId, familyOf } from '../src/art/families.ts';
 import { generate } from '../src/art/generate.ts';
 import { newMapping } from '../src/art/mapping.ts';
 import { docFile, readDocFile } from '../src/desk/files.ts';
+import { pictureName } from '../src/desk/pictures.ts';
 import { fromClassic } from '../src/doc/classic.ts';
 import { readDoc } from '../src/doc/read.ts';
 import type { ArtObject, Doc, Leaf, Paint, ShapeObject, TextObject } from '../src/doc/types.ts';
@@ -19,7 +20,7 @@ import {
 } from '../src/editor/make.ts';
 import * as paints from '../src/editor/paint.ts';
 import * as shapes from '../src/editor/shape.ts';
-import { find } from '../src/editor/tree.ts';
+import { find, rebuild } from '../src/editor/tree.ts';
 import * as type from '../src/editor/type.ts';
 import { setShows, showsOf, wordsOf } from '../src/editor/words.ts';
 import { CATALOGUE } from '../src/fonts/catalogue.ts';
@@ -389,9 +390,14 @@ describe('a document with pictures', () => {
 
   it('brings each back once, bit for bit', async () => {
     const { read, pictures } = await readDocFile(await packed());
-    expect(read).toEqual({ ok: true, doc: full, notes: [] });
-    expect([...pictures.keys()]).toEqual(['p-0123']);
-    const back = pictures.get('p-0123') as Blob;
+    // Under a name made from its contents, whatever the file calls it.
+    const name = await pictureName(picture);
+    const renamed = rebuild(full, (object) =>
+      object.kind === 'image' && object.asset === 'p-0123' ? { ...object, asset: name } : object,
+    );
+    expect(read).toEqual({ ok: true, doc: renamed, notes: [] });
+    expect([...pictures.keys()]).toEqual([name]);
+    const back = pictures.get(name) as Blob;
     expect(back.type).toBe('image/png');
     expect(new Uint8Array(await back.arrayBuffer())).toEqual(bytes);
   });
@@ -437,7 +443,7 @@ describe('a document with pictures', () => {
       return [...found.keys()];
     };
     const data = good.pictures['p-0123'];
-    expect(await from({ 'p-0123': data, other: data })).toEqual(['p-0123']);
+    expect(await from({ 'p-0123': data, other: data })).toEqual([await pictureName(picture)]);
     for (const bad of [
       'https://example.com/a.png',
       'data:image/svg+xml;base64,PHN2Zz4=',
