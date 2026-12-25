@@ -72,7 +72,8 @@ export const COLLECTIONS: readonly PresetCollection[] = [
     recipes: [
       {
         ...{ id: 'tonhalle', name: 'Tonhalle', art: 'chord/nest', by: 'one' },
-        ...{ palette: 'red-square', layout: 'modules', font: 'inter', cut: { wght: 700 } },
+        ...{ params: { frame: 80 }, palette: 'red-square', layout: 'modules' },
+        ...{ font: 'inter', cut: { wght: 700 } },
         ...{ tracking: -0.045, leading: 0.95, text: 'inter', uses: HALL },
       },
       {
@@ -132,7 +133,8 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'seal', name: 'Seal', art: 'polar/burst', by: 'one' },
-        ...{ palette: 'vermilion', layout: 'mat', font: 'yuji-boku', text: 'kaisei-decol' },
+        ...{ params: { rings: 14, size: 54, hole: 6, x: 0, y: 0, fill: 90 }, palette: 'vermilion' },
+        ...{ layout: 'mat', font: 'yuji-boku', text: 'kaisei-decol' },
         ...{ uses: WALL },
       },
       {
@@ -142,7 +144,8 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'moss-garden', name: 'Moss garden', art: 'mosaic/stones', by: 'level' },
-        ...{ palette: 'plum-and-moss', layout: 'open', font: 'kaisei-decol' },
+        ...{ params: { pieces: 110, variety: 95, gap: 6, round: 70 }, palette: 'plum-and-moss' },
+        ...{ layout: 'open', font: 'kaisei-decol' },
         ...{ text: 'klee-one', figures: 2, uses: WALL },
       },
     ],
@@ -214,7 +217,7 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ finish: 'copy', uses: FLYER },
       },
       {
-        ...{ id: 'phosphor-room', name: 'Phosphor room', art: 'raster/halftone', by: 'one' },
+        ...{ id: 'phosphor-room', name: 'Phosphor room', art: 'phase/figure', by: 'level' },
         ...{ palette: 'phosphor', layout: 'index', font: 'departure-mono' },
         ...{ letters: 'upper', text: 'departure-mono', uses: FLYER },
       },
