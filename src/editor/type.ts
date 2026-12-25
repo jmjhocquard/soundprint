@@ -1,7 +1,9 @@
-import type { Align, Curve, Page, Sizing, TextObject, TextStyle } from '../doc/types.ts';
+import type { Align, Curve, Doc, Leaf, Page, Sizing, TextObject, TextStyle } from '../doc/types.ts';
 import type { CatalogueFace, CatalogueFamily, FontAxis } from '../fonts/catalogue.ts';
 import { nearestFace } from '../fonts/library.ts';
+import type { Evaluated } from '../scene/evaluate.ts';
 import type { TextBlock } from '../text/layout.ts';
+import { adjust } from './adjust.ts';
 
 /** What a person does to the type of a text. Each takes the object as it is seen. */
 
@@ -105,6 +107,33 @@ export function setFont(object: TextObject, family: CatalogueFamily): TextObject
     Object.entries(style.features).filter(([tag]) => known.has(tag)),
   );
   return setStyle(object, { font: family.id, italic, axes, features });
+}
+
+/**
+ * Two families for the whole sheet: one for what is its title, the other for
+ * all other words. Without a title, the largest words are taken for it.
+ */
+export function setPair(
+  doc: Doc,
+  shown: Evaluated,
+  title: CatalogueFamily,
+  text: CatalogueFamily,
+): Doc {
+  const texts = [...shown.objects.values()].filter((leaf) => leaf.kind === 'text' && !leaf.locked);
+  const sizeOf = ({ id }: Leaf) => shown.blocks.get(id)?.size ?? 0;
+  const titled = texts.filter(({ role }) => role === 'title');
+  const largest = texts.reduce<Leaf | null>(
+    (best, leaf) => (!leaf.hidden && (!best || sizeOf(leaf) > sizeOf(best)) ? leaf : best),
+    null,
+  );
+  const heads = new Set((titled.length ? titled : largest ? [largest] : []).map(({ id }) => id));
+  return adjust(
+    doc,
+    shown,
+    texts.map(({ id }) => id),
+    (leaf: Leaf) =>
+      leaf.kind === 'text' ? setFont(leaf, heads.has(leaf.id) ? title : text) : leaf,
+  );
 }
 
 export const setCut = (object: TextObject, { italic, axes }: NamedCut): TextObject =>

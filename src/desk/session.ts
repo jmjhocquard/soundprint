@@ -1,8 +1,9 @@
 import type { Layer } from '../art/geometry.ts';
 import type { Doc, TextStyle } from '../doc/types.ts';
 import { Editor } from '../editor/editor.ts';
-import { FAMILIES } from '../fonts/catalogue.ts';
+import { type CatalogueFace, type CatalogueFamily, FAMILIES } from '../fonts/catalogue.ts';
 import { FontLibrary, fetchFile } from '../fonts/library.ts';
+import { joined, readLocalFont } from '../fonts/local.ts';
 import { type Evaluated, evaluate, type Resources } from '../scene/evaluate.ts';
 import type { SceneNode } from '../scene/types.ts';
 import type { Source } from '../studio/sources.ts';
@@ -18,6 +19,10 @@ export class NotReadyError extends Error {
 export type Sound = Pick<Source, 'name' | 'map'> & { url?: string };
 
 export type SoundState = 'ready' | 'loading' | 'failed' | 'absent';
+
+const KNOWN: ReadonlyMap<string, CatalogueFamily> = new Map(
+  FAMILIES.map((family) => [family.id, family]),
+);
 
 /** What a session needs from outside. Tests put their own in. */
 export interface SessionParts {
@@ -41,6 +46,9 @@ export class Session {
   readonly art: ArtStore;
   readonly editor: Editor;
   readonly pictures = new PictureStore();
+  /** Fonts that a person brought along, by name. Another list whenever one was added. */
+  ownFonts: readonly CatalogueFamily[] = [];
+  readonly #files = new Map<CatalogueFace, ArrayBuffer>();
   readonly #fetch: SessionParts['fetch'];
   readonly #resources: Resources;
   readonly #sounds = new Map<string, Sound>();
@@ -66,6 +74,28 @@ export class Session {
     library.subscribe(() => this.#refresh());
     this.editor.subscribe(() => this.#want());
     this.#want();
+  }
+
+  /** A family of the library, or one that a person brought along. */
+  family(id: string | null): CatalogueFamily | null {
+    return KNOWN.get(id ?? '') ?? this.ownFonts.find((own) => own.id === id) ?? null;
+  }
+
+  /** The file of a face that is not part of the library. */
+  fontFile(face: CatalogueFace): ArrayBuffer | undefined {
+    return this.#files.get(face);
+  }
+
+  /** Opens a font file. It stays in this page. Throws a `FontError` when it is none. */
+  async addFont(file: File): Promise<CatalogueFamily> {
+    const { family: read, face, font, bytes } = await readLocalFont(file);
+    const family = joined(this.family(read.id) ?? undefined, read);
+    this.#files.set(face, bytes);
+    this.ownFonts = [...this.ownFonts.filter(({ id }) => id !== family.id), family].sort((a, b) =>
+      a.name.localeCompare(b.name, 'en'),
+    );
+    this.library.add(family, face, font);
+    return family;
   }
 
   sound(id: string | undefined): Sound | null {
@@ -159,7 +189,7 @@ export class Session {
       const styles = shownStyles(shown);
       const failed = styles.find((style) => library.state(style) === 'failed');
       if (failed) {
-        const { name } = FAMILIES.find(({ id }) => id === failed.font) ?? { name: failed.font };
+        const name = this.family(failed.font)?.name ?? failed.font;
         throw new NotReadyError(
           `The typeface ${name} could not be loaded. Check the connection and try again.`,
         );

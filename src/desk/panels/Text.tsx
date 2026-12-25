@@ -1,8 +1,9 @@
+import { TextAaIcon } from '@phosphor-icons/react/dist/csr/TextAa';
 import { TextAlignCenterIcon } from '@phosphor-icons/react/dist/csr/TextAlignCenter';
 import { TextAlignJustifyIcon } from '@phosphor-icons/react/dist/csr/TextAlignJustify';
 import { TextAlignLeftIcon } from '@phosphor-icons/react/dist/csr/TextAlignLeft';
 import { TextAlignRightIcon } from '@phosphor-icons/react/dist/csr/TextAlignRight';
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { FIGURES } from '../../doc/fields.ts';
 import { LIMITS } from '../../doc/read.ts';
 import {
@@ -17,14 +18,16 @@ import {
 import { adjust } from '../../editor/adjust.ts';
 import * as type from '../../editor/type.ts';
 import { type Shows, setShows, showsOf, wordsOf, write } from '../../editor/words.ts';
-import { CATALOGUE } from '../../fonts/catalogue.ts';
-import { Choice, Fader, Toggle } from '../../studio/controls.tsx';
+import { isLocal } from '../../fonts/local.ts';
+import { Button, Choice, Fader, Toggle } from '../../studio/controls.tsx';
 import type { TextBlock } from '../../text/layout.ts';
+import { FontBrowser } from '../FontBrowser.tsx';
 import { FontPicker } from '../FontPicker.tsx';
 import { Length, Num, Pick, Section } from '../fields.tsx';
 import { PaintField } from '../PaintField.tsx';
 import type { Session } from '../session.ts';
 import { shared } from '../shared.ts';
+import { noteUsed } from '../useTaste.ts';
 import type { PanelProps } from './Position.tsx';
 
 interface TextProps extends PanelProps {
@@ -134,12 +137,12 @@ const CASES: readonly { id: TextCase; name: string; face: ReactNode; hint: strin
   { id: 'title', name: 'Title case', face: 'Aa', hint: 'A capital for each word.' },
 ];
 
-function Type({ session, view, objects, edit }: Part) {
+function Type({ session, editor, view, objects, edit }: Part) {
   const [first] = objects as readonly [TextObject, ...TextObject[]];
   const { style } = first;
   const { unit } = view.doc.page;
   const font = shared(objects, (object) => object.style.font);
-  const family = CATALOGUE.find(({ id }) => id === font) ?? null;
+  const family = session.family(font);
   const size = shared(objects, ({ id, sizing, style: own }) =>
     sizing.mode === 'fit' ? (view.shown.blocks.get(id)?.size ?? own.size) : own.size,
   );
@@ -147,6 +150,7 @@ function Type({ session, view, objects, edit }: Part) {
   const state = objects
     .map((object) => session.library.state(object.style))
     .find((each) => each === 'failed' || each === 'unknown');
+  const [browsing, setBrowsing] = useState(false);
   const cuts = family ? type.cutsOf(family) : [];
   const cut = type.cutOf(cuts, style);
   const align = shared(objects, (object) => object.style.align);
@@ -155,8 +159,34 @@ function Type({ session, view, objects, edit }: Part) {
     <Section title="Type">
       <FontPicker
         value={family}
-        other={font === null ? 'Mixed' : font}
-        onChange={(next) => edit('Change font', (object) => type.setFont(object, next))}
+        other={font === null ? 'Mixed' : font.replace(/^local:/, '')}
+        own={session.ownFonts}
+        onChange={(next) => {
+          noteUsed(next.id);
+          edit('Change font', (object) => type.setFont(object, next));
+        }}
+      />
+      <Button
+        className="hold"
+        label="Browse all fonts"
+        icon={<TextAaIcon size={16} />}
+        onClick={() => setBrowsing(true)}
+      />
+      <FontBrowser
+        {...{ session }}
+        open={browsing}
+        onOpen={setBrowsing}
+        like={first}
+        onUse={(next, cut) => {
+          noteUsed(next.id);
+          edit('Change font', (object) => type.setStyle(type.setFont(object, next), cut));
+        }}
+        onPair={(pairing) => {
+          const [title, text] = [session.family(pairing.title), session.family(pairing.text)];
+          if (!title || !text) return;
+          for (const { id } of [text, title]) noteUsed(id);
+          editor.edit('Pair fonts', (now, seen) => type.setPair(now, seen, title, text));
+        }}
       />
       {state === 'failed' && (
         <p className="caution">
@@ -167,7 +197,11 @@ function Type({ session, view, objects, edit }: Part) {
         </p>
       )}
       {state === 'unknown' && (
-        <p className="caution">This font is not in the library, so another stands in for it.</p>
+        <p className="caution">
+          {font && isLocal(font)
+            ? 'This font came from a file. Add the file again under “Browse all fonts”. Until then another font stands in for it.'
+            : 'This font is not in the library, so another stands in for it.'}
+        </p>
       )}
       {cuts.length > 1 && (
         <Pick
@@ -458,10 +492,10 @@ function Frame({ view, objects, edit }: Part) {
   );
 }
 
-function Features({ objects, edit }: Part) {
+function Features({ session, objects, edit }: Part) {
   const [first] = objects as readonly [TextObject, ...TextObject[]];
   const font = shared(objects, (object) => object.style.font);
-  const family = CATALOGUE.find(({ id }) => id === font);
+  const family = session.family(font);
   if (!family) return null;
   return (
     <Section title="Font features" open={false}>

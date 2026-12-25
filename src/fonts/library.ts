@@ -48,7 +48,7 @@ export function nearestFace(family: FontFamily, { italic, axes }: Wanted): FontF
  * stood in for by the first family, and `state` says so.
  */
 export class FontLibrary {
-  readonly #families: ReadonlyMap<string, FontFamily>;
+  readonly #families: Map<string, FontFamily>;
   readonly #standIn: FontFamily;
   readonly #fetch: (url: string) => Promise<ArrayBuffer>;
   readonly #entries = new Map<FontFace, Entry>();
@@ -79,6 +79,13 @@ export class FontLibrary {
     const family = this.#families.get(style.font);
     if (!family) return 'unknown';
     return this.#entries.get(nearestFace(family, style))?.state ?? 'idle';
+  }
+
+  /** Takes in a family, or another face of one, whose font is open already. */
+  add(family: FontFamily, face: FontFace, font: OpenFont): void {
+    this.#families.set(family.id, family);
+    this.#entries.set(face, { state: 'ready', fonts: [font] });
+    this.#changed();
   }
 
   /** Waits until these styles, or what stands in for them, can be set. */

@@ -67,6 +67,13 @@ export class OpenFont {
     ]);
   }
 
+  /** One of the names in the file, by its number in the OpenType specification. */
+  name(id: number): string {
+    const all = this.#face.listNames().filter(({ nameId }) => nameId === id);
+    const own = all.find(({ language }) => /^en/i.test(language)) ?? all[0];
+    return own ? this.#face.getName(id, own.language).trim() : '';
+  }
+
   covers(codePoint: number): boolean {
     return this.#covers.has(codePoint);
   }
