@@ -26,6 +26,12 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
   const [naming, setNaming] = useState<string | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
   const list = useRef<HTMLUListElement>(null);
+  /** The rows on the screen, in the order of `rows`, however deep they lie. */
+  const lines = () => [...(list.current?.querySelectorAll<HTMLElement>('.layer') ?? [])];
+  const rowOf = (target: EventTarget): Row | undefined => {
+    const id = target instanceof Element && target.closest('.layer')?.getAttribute('data-layer');
+    return rows.find(({ object }) => object.id === id);
+  };
   const held = useRef<{ x: number; y: number; ids: readonly string[]; moving: boolean } | null>(
     null,
   );
@@ -65,7 +71,7 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
   };
 
   const find = ({ clientY }: PointerEvent): Drop | null => {
-    const items = [...(list.current?.children ?? [])];
+    const items = lines();
     for (const [at, item] of items.entries()) {
       const { top, bottom, height } = item.getBoundingClientRect();
       if (clientY < top && at > 0) continue;
@@ -126,8 +132,7 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
       const next = rows[at + step];
       if (next) {
         choose(next, { shift: event.shiftKey, more: false });
-        const items = list.current?.children;
-        items?.[at + step]?.querySelector<HTMLElement>('.layer-name')?.focus();
+        lines()[at + step]?.querySelector<HTMLElement>('.layer-name')?.focus();
       }
     } else if (event.key === 'F2') setNaming(row.object.id);
     else if (group && event.key === 'ArrowRight' && shut.has(group)) toggle(group, false);
@@ -139,9 +144,10 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
   };
   /** From the lock to the eye, and back to the name. */
   const aside = (event: KeyboardEvent) => {
-    const { target, key, currentTarget } = event;
+    const { target, key } = event;
     if (!(target instanceof Element) || !target.matches('.layer-switch')) return;
-    const stops = [...currentTarget.querySelectorAll<HTMLElement>('.layer-name, .layer-switch')];
+    const line = target.closest('.layer');
+    const stops = [...(line?.querySelectorAll<HTMLElement>('.layer-name, .layer-switch') ?? [])];
     const way = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
     if (!way) return;
     stops[stops.indexOf(target as HTMLElement) + way]?.focus();
@@ -169,21 +175,11 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
   if (rows.length === 0) {
     return <p className="layers-empty">Nothing on the sheet yet. Draw something with a tool.</p>;
   }
-  return (
-    <ul
-      ref={list}
-      className="layers"
-      aria-label="Layers, front to back"
-      data-moving={drop !== null || undefined}
-      onPointerMove={move}
-      onPointerUp={release}
-      onPointerCancel={() => {
-        clearTimeout(rest.current);
-        held.current = null;
-        setDrop(null);
-      }}
-    >
-      {rows.map((row, at) => {
+  /** What lies in a group, or on the sheet itself. A group has a list of its own inside its item. */
+  const branch = (parent: string | null): React.ReactNode =>
+    [...rows.entries()]
+      .filter(([, row]) => row.parent === parent)
+      .map(([at, row]) => {
         const { object, depth } = row;
         const { id } = object;
         const name = nameOf(doc, shown, object);
@@ -193,104 +189,128 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
         const open = !shut.has(id);
         const facts = factsOf(row, !!absent);
         return (
-          <li
-            key={id}
-            className="layer"
-            style={{ '--depth': depth } as React.CSSProperties}
-            data-chosen={chosen || undefined}
-            data-faint={row.hidden || object.hidden || absent || undefined}
-            data-drop={drop?.at === at ? drop.side : undefined}
-            data-layer={id}
-            onPointerDown={(event) => press(event, row)}
-            onKeyDown={aside}
-            // The menu is about what is selected, so that has to be this row.
-            onContextMenu={() => !chosen && choose(row, { shift: false, more: false })}
-          >
-            {object.kind === 'group' ? (
-              <button
-                type="button"
-                className="layer-fold"
-                tabIndex={-1}
-                aria-label={`${open ? 'Close' : 'Open'} ${name}`}
-                aria-expanded={open}
-                onClick={() => toggle(id, open)}
-              >
-                <CaretRightIcon size={11} weight="bold" />
-              </button>
-            ) : (
-              <span className="layer-fold" />
-            )}
-            <KindIcon object={object} />
-            {naming === id ? (
-              <NameField
-                name={object.name ?? ''}
-                like={name}
-                onDone={(next, byKey) => {
-                  setNaming(null);
-                  // Not when somebody has already gone on to something else.
-                  if (byKey) named.current = id;
-                  if (next !== null) editor.edit('Rename', (now) => act.rename(now, id, next));
-                }}
-              />
-            ) : (
-              <button
-                type="button"
-                className="layer-name"
-                data-keys
-                tabIndex={row === stop ? 0 : -1}
-                aria-describedby={facts ? `${about}-${at}` : undefined}
-                aria-pressed={chosen}
-                title={absent ? `${name}. The layout has no place for it.` : name}
-                onClick={(event) =>
-                  choose(row, {
-                    shift: event.shiftKey,
-                    more: several || event.ctrlKey || event.metaKey,
-                  })
+          <li key={id}>
+            <div
+              className="layer"
+              style={{ '--depth': depth } as React.CSSProperties}
+              data-chosen={chosen || undefined}
+              data-faint={row.hidden || object.hidden || absent || undefined}
+              data-drop={drop?.at === at ? drop.side : undefined}
+              data-layer={id}
+            >
+              {object.kind === 'group' ? (
+                <button
+                  type="button"
+                  className="layer-fold"
+                  tabIndex={-1}
+                  aria-label={`${open ? 'Close' : 'Open'} ${name}`}
+                  aria-expanded={open}
+                  onClick={() => toggle(id, open)}
+                >
+                  <CaretRightIcon size={11} weight="bold" />
+                </button>
+              ) : (
+                <span className="layer-fold" />
+              )}
+              <KindIcon object={object} />
+              {naming === id ? (
+                <NameField
+                  name={object.name ?? ''}
+                  like={name}
+                  onDone={(next, byKey) => {
+                    setNaming(null);
+                    // Not when somebody has already gone on to something else.
+                    if (byKey) named.current = id;
+                    if (next !== null) editor.edit('Rename', (now) => act.rename(now, id, next));
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  className="layer-name"
+                  data-keys
+                  tabIndex={row === stop ? 0 : -1}
+                  aria-describedby={facts ? `${about}-${at}` : undefined}
+                  aria-pressed={chosen}
+                  title={absent ? `${name}. The layout has no place for it.` : name}
+                  onClick={(event) =>
+                    choose(row, {
+                      shift: event.shiftKey,
+                      more: several || event.ctrlKey || event.metaKey,
+                    })
+                  }
+                  onDoubleClick={() => (object.kind === 'text' ? onEnter(id) : setNaming(id))}
+                  onKeyDown={(event) => walk(event, at)}
+                >
+                  {name}
+                </button>
+              )}
+              {facts && (
+                <span id={`${about}-${at}`} className="unseen">
+                  {facts}
+                </span>
+              )}
+              <LayerSwitch
+                on={!!object.locked}
+                inherited={row.locked}
+                label={`Lock ${name}`}
+                icon={
+                  object.locked || row.locked ? (
+                    <LockSimpleIcon size={14} />
+                  ) : (
+                    <LockSimpleOpenIcon size={14} />
+                  )
                 }
-                onDoubleClick={() => (object.kind === 'text' ? onEnter(id) : setNaming(id))}
-                onKeyDown={(event) => walk(event, at)}
-              >
-                {name}
-              </button>
-            )}
-            {facts && (
-              <span id={`${about}-${at}`} className="unseen">
-                {facts}
-              </span>
-            )}
-            <LayerSwitch
-              on={!!object.locked}
-              inherited={row.locked}
-              label={`Lock ${name}`}
-              icon={
-                object.locked || row.locked ? (
-                  <LockSimpleIcon size={14} />
-                ) : (
-                  <LockSimpleOpenIcon size={14} />
-                )
-              }
-              onClick={() =>
-                editor.edit(object.locked ? 'Unlock' : 'Lock', (now) =>
-                  act.lock(now, [id], !object.locked),
-                )
-              }
-            />
-            <LayerSwitch
-              on={!!object.hidden}
-              inherited={row.hidden}
-              label={`Hide ${name}`}
-              icon={
-                object.hidden || row.hidden ? <EyeSlashIcon size={15} /> : <EyeIcon size={15} />
-              }
-              onClick={() =>
-                editor.edit(object.hidden ? 'Show' : 'Hide', (now) =>
-                  act.show(now, [id], !!object.hidden),
-                )
-              }
-            />
+                onClick={() =>
+                  editor.edit(object.locked ? 'Unlock' : 'Lock', (now) =>
+                    act.lock(now, [id], !object.locked),
+                  )
+                }
+              />
+              <LayerSwitch
+                on={!!object.hidden}
+                inherited={row.hidden}
+                label={`Hide ${name}`}
+                icon={
+                  object.hidden || row.hidden ? <EyeSlashIcon size={15} /> : <EyeIcon size={15} />
+                }
+                onClick={() =>
+                  editor.edit(object.hidden ? 'Show' : 'Hide', (now) =>
+                    act.show(now, [id], !!object.hidden),
+                  )
+                }
+              />
+            </div>
+            {object.kind === 'group' && open && object.children.length > 0 && <ul>{branch(id)}</ul>}
           </li>
         );
-      })}
+      });
+  return (
+    <ul
+      ref={list}
+      className="layers"
+      aria-label="Layers, front to back"
+      data-moving={drop !== null || undefined}
+      onPointerDown={(event) => {
+        const row = rowOf(event.target);
+        if (row) press(event, row);
+      }}
+      onKeyDown={aside}
+      // The menu is about what is selected, so that has to be the row under it.
+      onContextMenu={({ target }) => {
+        const row = rowOf(target);
+        if (!row || selection.includes(row.object.id)) return;
+        choose(row, { shift: false, more: false });
+      }}
+      onPointerMove={move}
+      onPointerUp={release}
+      onPointerCancel={() => {
+        clearTimeout(rest.current);
+        held.current = null;
+        setDrop(null);
+      }}
+    >
+      {branch(null)}
     </ul>
   );
 }

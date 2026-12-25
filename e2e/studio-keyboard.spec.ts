@@ -94,6 +94,31 @@ test('has a place to go on from when what had the focus is gone', async ({ studi
   await expect(names(studio).filter({ hasText: 'Renamed' })).toBeFocused();
 });
 
+test('has what is in a group in a list of its own', async ({ studio }) => {
+  const inner = layers(studio).getByRole('listitem').getByRole('list');
+  await expect(inner).toHaveCount(0);
+  const count = await names(studio).count();
+  await names(studio).first().focus();
+  await studio.keyboard.press('Enter');
+  await studio.keyboard.press('Shift+ArrowDown');
+  await studio.keyboard.press('ControlOrMeta+g');
+  await expect(inner).toHaveCount(1);
+  await expect(inner.getByRole('listitem')).toHaveCount(2);
+  await expect(names(studio)).toHaveCount(count + 1);
+
+  // The arrows go through all of it, as if it were one list.
+  const group = names(studio).first();
+  await group.focus();
+  await studio.keyboard.press('ArrowDown');
+  await expect(inner.locator('.layer-name').first()).toBeFocused();
+  await studio.keyboard.press('ArrowUp');
+  await expect(group).toBeFocused();
+  await studio.keyboard.press('ArrowLeft');
+  await expect(inner).toHaveCount(0);
+  await studio.keyboard.press('ArrowRight');
+  await expect(inner.getByRole('listitem')).toHaveCount(2);
+});
+
 test('is one stop for Tab in the list, and F6 goes from part to part', async ({ studio }) => {
   await expect(layers(studio).locator('button[tabindex="0"]')).toHaveCount(1);
   await stage(studio).focus();

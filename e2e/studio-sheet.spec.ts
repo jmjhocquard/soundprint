@@ -203,3 +203,29 @@ test('pulls a guide out of a ruler, lines a title up with it, and shows a previe
   await settled(studio);
   await expect(studio.locator('.rulers')).toBeVisible();
 });
+
+test('drags a layer out of its group and back in, in the list', async ({ studio, isMobile }) => {
+  test.skip(isMobile, 'A finger that rests on a layer opens its menu instead.');
+  const list = studio.getByRole('list', { name: 'Layers, front to back' });
+  const inner = list.getByRole('listitem').getByRole('list');
+  const names = list.locator('.layer-name');
+  await names.nth(0).click();
+  await names.nth(1).click({ modifiers: ['Shift'] });
+  await studio.keyboard.press('ControlOrMeta+g');
+  await expect(inner.getByRole('listitem')).toHaveCount(2);
+  const name = await names.nth(1).innerText();
+
+  /** From the middle of one row to somewhere in another: 0 is its upper edge, 1 the lower one. */
+  const take = async (from: number, to: number, share: number) => {
+    const [a, b] = (await Promise.all(
+      [from, to].map((at) => list.locator('.layer').nth(at).boundingBox()),
+    )) as [Rect, Rect];
+    await drag(studio, middle(a), [b.x + b.width / 2, b.y + b.height * share]);
+  };
+  await take(1, 0, 0.1);
+  await expect(inner.getByRole('listitem')).toHaveCount(1);
+  await expect(names.nth(0)).toHaveText(name);
+  await take(0, 1, 0.5);
+  await expect(inner.getByRole('listitem')).toHaveCount(2);
+  await expect(names.nth(1)).toHaveText(name);
+});

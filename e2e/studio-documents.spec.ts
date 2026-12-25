@@ -3,7 +3,15 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import type { Doc } from '../src/doc/types.ts';
 import { toneFile } from './sound.ts';
-import { expect, openDocument, saveDocument, settled, stage, test } from './studio.ts';
+import {
+  expect,
+  kept as handedOver,
+  openDocument,
+  saveDocument,
+  settled,
+  stage,
+  test,
+} from './studio.ts';
 
 const FONTS = fileURLToPath(new URL('../public/fonts/', import.meta.url));
 const list = (page: Page) => page.getByRole('dialog', { name: 'Documents' });
@@ -123,7 +131,19 @@ test('keeps a font of your own', async ({ studio, hasTouch }) => {
   expect(await documentOf(studio)).toEqual(before);
   await expect(studio.getByText('is not here')).toHaveCount(0);
   await openList(studio);
-  await expect(list(studio).getByText('Mine.woff2')).toBeVisible();
+  const mine = list(studio).getByRole('listitem').filter({ hasText: 'Mine.woff2' });
+  await expect(mine).toBeVisible();
+
+  // Other documents may use it, so it only goes after a question.
+  const ask = studio.getByRole('alertdialog', { name: 'Remove Mine.woff2?' });
+  await mine.getByRole('button', { name: 'Remove' }).click();
+  await expect(ask).toContainText('Documents that use this font will lack it');
+  await ask.getByRole('button', { name: 'Keep' }).click();
+  await expect(ask).toBeHidden();
+  await expect(mine).toBeVisible();
+  await mine.getByRole('button', { name: 'Remove' }).click();
+  await ask.getByRole('button', { name: 'Remove the font' }).click();
+  await expect(list(studio).getByRole('heading', { name: 'Your own fonts' })).toHaveCount(0);
 });
 
 test('lists, renames, copies, deletes and brings back documents', async ({ studio }) => {
@@ -158,8 +178,15 @@ test('lists, renames, copies, deletes and brings back documents', async ({ studi
   // The one that is open can be deleted as well. The studio goes on with a new sheet.
   await choose(studio, 'Night poster copy', 'Delete');
   await expect(menu(studio)).toContainText('Ballast');
+  const ask = studio.getByRole('alertdialog', { name: 'Remove one document for good?' });
+  const bin = list(studio).getByRole('heading', { name: 'Deleted' });
   await list(studio).getByRole('button', { name: 'Remove all now' }).click();
-  await expect(list(studio).getByRole('heading', { name: 'Deleted' })).toHaveCount(0);
+  await studio.keyboard.press('Escape');
+  await expect(ask).toBeHidden();
+  await expect(bin).toBeVisible();
+  await list(studio).getByRole('button', { name: 'Remove all now' }).click();
+  await ask.getByRole('button', { name: 'Remove for good' }).click();
+  await expect(bin).toHaveCount(0);
   await list(studio).getByRole('button', { name: 'Open Night poster', exact: true }).click();
   await settled(studio);
   await expect(menu(studio)).toContainText('Night poster');
@@ -180,13 +207,18 @@ test('keeps the work of two windows apart', async ({ studio }) => {
   await other.close();
 });
 
-test('asks before it gives up what cannot be kept', async ({ studio }) => {
-  await studio.addInitScript(() => {
+/** From here on this browser keeps nothing. */
+async function keepNothing(page: Page): Promise<void> {
+  await page.addInitScript(() => {
     IDBFactory.prototype.open = () => {
       throw new DOMException('Not here', 'SecurityError');
     };
   });
-  await reload(studio);
+  await reload(page);
+}
+
+test('asks before it gives up what cannot be kept', async ({ studio }) => {
+  await keepNothing(studio);
   await expect(studio.getByRole('button', { name: 'Not kept' })).toHaveCount(0);
   await change(studio);
   await expect(studio.getByRole('alert')).toContainText('This browser keeps nothing');
@@ -202,6 +234,42 @@ test('asks before it gives up what cannot be kept', async ({ studio }) => {
   expect((await documentOf(studio)).objects).toHaveLength(count);
   await startNew();
   await ask.getByRole('button', { name: 'Go on without it' }).click();
+  await expect(ask).toBeHidden();
+  await settled(studio);
+  expect((await documentOf(studio)).objects).toHaveLength(count - 1);
+});
+
+test('gives up nothing for a file that could not be made', async ({ studio }) => {
+  await keepNothing(studio);
+  await change(studio);
+  const count = (await documentOf(studio)).objects.length;
+  const ask = studio.getByRole('alertdialog', { name: 'This document is not kept' });
+  const saveFirst = async () => {
+    await menu(studio).click();
+    await studio.getByRole('menuitem', { name: 'New document' }).click();
+    await ask.getByRole('button', { name: 'Save it as a file first' }).click();
+  };
+  // The next file of a document fails, and only that one.
+  await studio.evaluate(() => {
+    const Real = window.Blob;
+    window.Blob = class extends Real {
+      constructor(parts?: BlobPart[], options?: BlobPropertyBag) {
+        super(parts, options);
+        if (options?.type !== 'application/json') return;
+        window.Blob = Real;
+        throw new RangeError('No room');
+      }
+    };
+  });
+  await saveFirst();
+  await expect(
+    studio.getByRole('alert').filter({ hasText: 'The file could not be made.' }),
+  ).toBeVisible();
+  await expect(ask).toBeHidden();
+  expect((await documentOf(studio)).objects).toHaveLength(count);
+
+  const file = await handedOver(studio, saveFirst);
+  expect(JSON.parse(file.bytes.toString()).objects).toHaveLength(count);
   await expect(ask).toBeHidden();
   await settled(studio);
   expect((await documentOf(studio)).objects).toHaveLength(count - 1);

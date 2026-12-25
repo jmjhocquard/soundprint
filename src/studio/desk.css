@@ -2219,7 +2219,8 @@ input[aria-invalid="true"] {
 
 /* ----------------------------------------------------------------- Layers */
 
-.layers {
+.layers,
+.layers ul {
   display: grid;
   margin: 0;
   padding: 0;
