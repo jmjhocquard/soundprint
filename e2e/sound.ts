@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import type { Doc } from '../src/doc/types.ts';
 import { encodeWav, sine } from '../tests/support/wav.ts';
-import { documentIn, expect, saveDocument, settled } from './studio.ts';
+import { documentIn, expect, openPanel, saveDocument, settled } from './studio.ts';
 
 export interface Upload {
   name: string;
@@ -31,8 +31,9 @@ export const clock = async (page: Page) => {
   return minutes * 60 + seconds;
 };
 
-/** Through the menu, as a person does it. */
+/** Through the menu, as a person does it. A phone shows the sound in a panel of its own, which stays open. */
 export async function openAudio(page: Page, file: Upload | string): Promise<void> {
+  await openPanel(page, 'Sound');
   await bar(page)
     .getByRole('button', { name: /^Sound: / })
     .click();
