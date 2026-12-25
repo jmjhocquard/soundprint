@@ -57,6 +57,26 @@ describe('the layouts', () => {
     expect([...new Set(found)]).toEqual([]);
   });
 
+  it('keep a long title a title, with its lines at one distance', () => {
+    const long = 'Von Bremerhaven nach Göteborg, zweiter Teil';
+    // On a mat, a label or a ring the title is meant to be small.
+    const quiet = ['mat', 'caption', 'round', 'spine', 'obi', 'label', 'open', 'bare'];
+    for (const { id: layout } of LAYOUTS) {
+      for (const wide of [false, true]) {
+        let doc = laid({ ...titled(long), layout: null }, layout);
+        expect(doc.layout?.rules).toBe(2);
+        if (wide) doc = pages.turnPage(doc, see(doc), 'reflow');
+        const block = see(doc).blocks.get('title');
+        if (!block?.lines.length) continue;
+        const gaps = block.lines.slice(1).map(({ y }, i) => y - (block.lines[i]?.y ?? 0));
+        for (const gap of gaps) expect(gap, layout).toBeCloseTo(gaps[0] as number, 6);
+        if (quiet.includes(layout)) continue;
+        const small = 0.0165 * Math.min(doc.page.width, doc.page.height);
+        expect(block.size / small, `${layout} ${wide ? 'wide' : 'tall'}`).toBeGreaterThan(3.4);
+      }
+    }
+  });
+
   it('bring the solid area they need, and hide it where it has no part', () => {
     const doc = laid(titled('Ballast'), 'band');
     const kinds = doc.objects.map(({ role }) => role);

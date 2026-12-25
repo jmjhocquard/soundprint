@@ -107,16 +107,13 @@ export const MODERN: readonly LayoutSpec[] = [
   {
     id: 'split',
     name: 'Split',
-    hint: 'Half art, half solid ink with the words in it.',
+    hint: 'Art beside or above a field of solid ink with the words in it.',
     needs: ['panel'],
     arrange(desk) {
       const { width, height, margin, wide, cap } = desk;
       const x = wide ? width / 2 : 0;
-      const y = wide ? 0 : height / 2;
       const room = width - x - margin * 2;
-      const tall = height - y - margin * 2;
-      desk.art({ x: 0, y: 0, width: wide ? x : width, height: wide ? height : y });
-      desk.solid({ x, y, width: width - x, height: height - y });
+      const tall = (wide ? height : height / 2) - margin * 2;
       const items = desk.within(desk.captions, room, tall * 0.42);
       const words = desk.stackHeight(items, room);
       const title = desk.fit({
@@ -124,6 +121,11 @@ export const MODERN: readonly LayoutSpec[] = [
         height: Math.min(tall * 0.62, tall - words - (words ? cap * 3 : 0)),
         lines: 4,
       });
+      // Upright, few words take less than half, so that no hole opens between them.
+      const filled = (title ? title.height + title.depth + cap * 6 : 0) + words + margin * 2;
+      const y = wide ? 0 : height - Math.min(height / 2, Math.max(height * 0.3, filled));
+      desk.art({ x: 0, y: 0, width: wide ? x : width, height: wide ? height : y });
+      desk.solid({ x, y, width: width - x, height: height - y });
       if (title) desk.title(title, x + margin, y + margin, { fill: 'paper' });
       desk.stack(items, x + margin, height - margin, room, { fill: 'paper', from: 'bottom' });
     },
@@ -133,7 +135,7 @@ export const MODERN: readonly LayoutSpec[] = [
     name: 'Modules',
     hint: 'Set on a grid of modules: small lines down one column, art over the others.',
     arrange(desk) {
-      const { width, height, margin, wide, cap } = desk;
+      const { width, height, margin, wide, cap, step } = desk;
       const [columns, rows] = wide ? [6, 4] : [4, 6];
       const gutter = margin * 0.5;
       const cellWidth = (width - margin * 2 - gutter * (columns - 1)) / columns;
@@ -153,14 +155,19 @@ export const MODERN: readonly LayoutSpec[] = [
         desk.beside(held, [across(0), across(1)], down(2), cellWidth);
         return;
       }
-      desk.art({ x: across(1), y: down(1), width: wideOf(3), height: highOf(4) });
+      // Figures stand on the foot of the sheet, and the art comes down to them.
+      const figures = desk.facts.slice(0, 4).map((item) => desk.wrap(item, cellWidth));
+      const lines = Math.max(0, ...figures.map(({ block }) => block.lines.length));
+      const foot = height - margin - Math.max(0, lines - 1) * step;
+      const bottom = lines ? foot - cap - gutter : height - margin;
+      desk.art({ x: across(1), y: down(1), width: wideOf(3), height: bottom - down(1) });
       const title = desk.fit({ width: wideOf(4), height: highOf(1), lines: 2 });
       if (title) desk.title(title, across(0), down(0));
-      // Names at the head of the column, figures at the foot of the sheet.
+      // Names at the head of the column.
       const names = desk.within(desk.credits, cellWidth, highOf(4));
       desk.stack(names, across(0), down(1) + cap, cellWidth);
-      desk.facts.slice(0, 4).forEach((item, i) => {
-        desk.put(desk.wrap(item, cellWidth), across(i), down(5) + cap);
+      figures.forEach((figure, i) => {
+        desk.put(figure, across(i), foot);
       });
     },
   },
@@ -178,7 +185,12 @@ export const MODERN: readonly LayoutSpec[] = [
         width: artWidth,
         height: artHeight,
       });
-      const title = desk.fit({ width: width * 0.46, height: height * 0.085, lines: 2 });
+      // On its side a sheet is low, and a share of its height would be no title.
+      const title = desk.fit({
+        width: width * 0.46,
+        height: height * (wide ? 0.17 : 0.1),
+        lines: wide ? 3 : 2,
+      });
       if (title) desk.title(title, margin, margin);
       const room = width - artWidth - margin * 3;
       const items = desk.within(desk.captions, room, artHeight - cap);
@@ -276,8 +288,8 @@ export const MODERN: readonly LayoutSpec[] = [
     hint: 'The art as one long strip from edge to edge, words above and below.',
     arrange(desk) {
       const { width, height, margin, wide, short, cap } = desk;
-      const top = height * (wide ? 0.42 : 0.4);
-      const tall = height * (wide ? 0.3 : 0.24);
+      const top = height * (wide ? 0.42 : 0.37);
+      const tall = height * (wide ? 0.3 : 0.33);
       const between = short * 0.045;
       desk.art({ x: 0, y: top, width, height: tall });
       const title = desk.fit({

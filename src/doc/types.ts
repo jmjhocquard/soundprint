@@ -204,8 +204,17 @@ export type Sizing =
   | { mode: 'width'; even?: boolean | undefined; lines?: number | undefined }
   /** Wraps in the box and stays inside it. */
   | { mode: 'box'; down: 'start' | 'centre' | 'end'; overflow: 'show' | 'cut' }
-  /** As large as fits, on at most so many lines, or on just as many. */
-  | { mode: 'fit'; lines: number; exact?: boolean | undefined };
+  /**
+   * As large as fits, on at most so many lines, or on just as many. `even` puts all
+   * lines at the same distance, where each otherwise stands as close as its letters
+   * allow, and takes another line only when it is well worth it.
+   */
+  | {
+      mode: 'fit';
+      lines: number;
+      exact?: boolean | undefined;
+      even?: boolean | undefined;
+    };
 
 export type Curve =
   /** Around the ellipse of the box. `at` is where the middle of the text is, in degrees from the top. */
@@ -305,6 +314,11 @@ export interface LayoutChoice {
   caption: number;
   /** Size of the artist, in sizes of the small lines. Sheets of 1.x have none: there it is one of them. */
   artist?: number | undefined;
+  /**
+   * 2 for the proportions of this version, which keep a long title large and its lines
+   * at one distance. Sheets of 1.x have none and stay as they were printed.
+   */
+  rules?: number | undefined;
 }
 
 /** What may differ from one sheet of a series to the next. Everything else is held in common. */

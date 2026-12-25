@@ -432,8 +432,9 @@ class DocReader {
     const title = fields.number('title', 0.02, 4, 1);
     const caption = fields.number('caption', 0.001, 0.2, 0.0165);
     const artist = fields.maybe('artist', () => fields.number('artist', 1, 4, 1));
+    const rules = fields.maybe('rules', () => fields.number('rules', 2, 2, 2));
     fields.done();
-    if (layoutOf(id)) return { id, title, caption, ...present({ artist }) };
+    if (layoutOf(id)) return { id, title, caption, ...present({ artist, rules }) };
     fields.note('id', 'Unknown layout. Objects stay where they were last.');
     return null;
   }
@@ -855,7 +856,10 @@ class DocReader {
       return {
         mode,
         lines: lines(),
-        ...present({ exact: fields.maybe('exact', () => fields.boolean('exact')) }),
+        ...present({
+          exact: fields.maybe('exact', () => fields.boolean('exact')),
+          even: fields.maybe('even', () => fields.boolean('even')),
+        }),
       };
     };
     const sizing = read();

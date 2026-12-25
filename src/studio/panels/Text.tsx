@@ -422,15 +422,29 @@ function Frame({ view, objects, edit }: Part) {
         </>
       )}
       {!curve && mode === 'fit' && sizing.mode === 'fit' && (
-        <div className="nums">
-          <Num
-            label="Most lines"
-            hint="The words are spread over as many lines as make them largest, up to this."
-            {...{ digits: 0, min: 1, max: 20 }}
-            value={sizing.lines}
-            onCommit={(lines) => resize({ mode: 'fit', lines: Math.round(lines) })}
+        <>
+          <div className="nums">
+            <Num
+              label="Most lines"
+              hint="The words are spread over as many lines as make them largest, up to this."
+              {...{ digits: 0, min: 1, max: 20 }}
+              value={sizing.lines}
+              onCommit={(lines) => {
+                const { exact: _, ...rest } = sizing;
+                resize({ ...rest, lines: Math.round(lines) });
+              }}
+            />
+          </div>
+          <Toggle
+            label="Equal line spacing"
+            hint="Otherwise each line stands as close to the last as its letters allow."
+            checked={sizing.even ?? false}
+            onChange={(even) => {
+              const { even: _, ...rest } = sizing;
+              resize(even ? { ...rest, even } : rest);
+            }}
           />
-        </div>
+        </>
       )}
       {!curve && overflows && (
         <p className="caution">

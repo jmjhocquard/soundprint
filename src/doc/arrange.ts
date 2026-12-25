@@ -104,6 +104,8 @@ export class Desk {
   readonly facts: readonly Caption[];
   readonly bleed: number;
   readonly patches = new Map<string, Patch>();
+  /** Whether the sheet follows the proportions of this version, and not those of 1.x. */
+  readonly modern: boolean;
   readonly #set: SetText;
   readonly #share: number;
   readonly #title: TextObject | null;
@@ -127,6 +129,7 @@ export class Desk {
     this.size = (doc.layout?.caption ?? 0.0165) * this.short;
     this.#share = Math.max(0.05, Math.min(1, doc.layout?.title ?? 1));
     this.#set = set;
+    this.modern = (doc.layout?.rules ?? 1) >= 2;
     const texts = objects.filter(
       (object): object is TextObject =>
         object.kind === 'text' && !object.hidden && filled(object.text).trim() !== '',
@@ -188,20 +191,39 @@ export class Desk {
   fit({ width, height, lines }: FitBox, style: Partial<TextStyle> = {}): FittedTitle | null {
     const object = this.#title;
     if (!object || !(width > 0) || !(height > 0)) return null;
-    const change = { style, sizing: { mode: 'fit', lines } as const };
+    const sizing = this.#fitted(lines);
+    const change = { style, sizing };
     const full = this.#set(object, { ...change, width, height });
     if (full.lines.length === 0) return null;
     const share = this.#share;
-    const exact = { mode: 'fit', lines: full.lines.length, exact: true } as const;
     // Its own box holds it exactly, which is what is left when it is taken out of the layout.
     const reach = Math.max(...full.lines.map((line) => line.width));
     const block = this.#set(object, {
       style,
-      sizing: exact,
+      sizing: { ...this.#fitted(full.lines.length), exact: true },
       width: reach * share,
       height: (full.height + full.depth) * share,
     });
     return { block, width: block.width, height: block.height, depth: block.depth };
+  }
+
+  #fitted(lines: number): Extract<Sizing, { mode: 'fit' }> {
+    return { mode: 'fit', lines, ...(this.modern && { even: true }) };
+  }
+
+  /**
+   * The largest of some drawings that leaves the title room to be one. Each is tried
+   * with its title, the largest drawing first.
+   */
+  roomy<T extends { title: FittedTitle | null }>(tries: readonly (() => T)[]): T {
+    let best = (tries[0] as () => T)();
+    if (!this.modern) return best;
+    for (const next of tries.slice(1)) {
+      if (!best.title || best.title.block.size >= this.size * LEAST_TITLE) break;
+      const other = next();
+      if ((other.title?.block.size ?? 0) > best.title.block.size) best = other;
+    }
+    return best;
   }
 
   title(
@@ -214,7 +236,7 @@ export class Desk {
     const { width, height } = block.box;
     this.patches.set(object.id, {
       place: change.up ? readingUp(x, y, width, height) : boxAt({ x, y, width, height }),
-      sizing: { mode: 'fit', lines: block.lines.length, exact: true },
+      sizing: { ...this.#fitted(block.lines.length), exact: true },
       curve: undefined,
       style: { ...change.style, size: block.size },
       ...(change.fill && { fill: change.fill }),
@@ -585,6 +607,8 @@ export class Desk {
 
 const ROUND: readonly string[] = ['orbit/groove', 'orbit/halo', 'orbit/needles', 'field/rings'];
 const TABLE_STEP = 1.15;
+/** A title is one from this size on, in sizes of the small lines. */
+const LEAST_TITLE = 4;
 /** Between captions of a cluster, in type sizes. */
 const CLUSTER_GAP = 2.4;
 /** Lines counted once, however many parts tabs cut them into. */

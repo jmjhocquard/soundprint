@@ -20,10 +20,15 @@ const CLASSIC: readonly LayoutSpec[] = [
     arrange(desk) {
       const { width, height, margin, wide, short, size, cap } = desk;
       if (wide) {
-        const artWidth = width * 0.62;
-        const x = margin * 2 + artWidth;
-        const room = width - x - margin;
-        const title = desk.fit({ width: room, height: height * 0.42, lines: 4 });
+        const { artWidth, x, room, title } = desk.roomy(
+          [0.62, 0.55, 0.48].map((share) => () => {
+            const artWidth = width * share;
+            const x = margin * 2 + artWidth;
+            const room = width - x - margin;
+            const title = desk.fit({ width: room, height: height * 0.42, lines: 4 });
+            return { artWidth, x, room, title };
+          }),
+        );
         desk.art({ x: margin, y: margin, width: artWidth, height: height - margin * 2 });
         desk.stack(desk.captions, x, margin + cap, room);
         if (title) desk.title(title, x, height - margin - title.height);
@@ -96,15 +101,21 @@ const CLASSIC: readonly LayoutSpec[] = [
     hint: 'A square figure in open space.',
     arrange(desk) {
       const { width, height, margin, wide, tall, short, size, cap } = desk;
-      const side = wide ? height - margin * 2 : short * (tall ? 0.78 : 0.66);
-      const x = width - margin - side;
-      const y = wide ? margin : Math.max(margin, (height - side) * (tall ? 0.3 : 0.26));
-      const room = wide ? x - margin * 2 : width - margin * 2;
-      const title = desk.fit({
-        width: wide ? room : Math.min(room, width * 0.8),
-        height: wide ? height * 0.4 : Math.min(height * 0.18, height - y - side - margin * 1.8),
-        lines: wide ? 4 : 2,
-      });
+      const shares = wide ? [1, 0.88, 0.76] : [1];
+      const { side, x, y, room, title } = desk.roomy(
+        shares.map((share) => () => {
+          const side = wide ? (height - margin * 2) * share : short * (tall ? 0.78 : 0.66);
+          const x = width - margin - side;
+          const y = wide ? margin : Math.max(margin, (height - side) * (tall ? 0.3 : 0.26));
+          const room = wide ? x - margin * 2 : width - margin * 2;
+          const title = desk.fit({
+            width: wide ? room : Math.min(room, width * 0.8),
+            height: wide ? height * 0.4 : Math.min(height * 0.18, height - y - side - margin * 1.8),
+            lines: wide ? 4 : 2,
+          });
+          return { side, x, y, room, title };
+        }),
+      );
       const beside = wide ? room : x - margin * 1.5;
       desk.art({ x, y, width: side, height: side });
       const across = width - margin * 2;

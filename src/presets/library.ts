@@ -104,7 +104,7 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ figures: 2, uses: POSTER },
       },
       {
-        ...{ id: 'murmur', name: 'Murmur', art: 'field/veil', by: 'one' },
+        ...{ id: 'murmur', name: 'Murmur', art: 'field/eddies', by: 'one' },
         ...{ palette: 'lilac-issue', layout: 'column', font: 'le-murmure', text: 'spectral' },
         ...{ leading: 0.86, uses: POSTER },
       },

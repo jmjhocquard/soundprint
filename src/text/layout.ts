@@ -156,38 +156,46 @@ export function inkOf(glyphs: readonly PlacedGlyph[]) {
   return { left, right, ascent: Math.max(0, top), descent: Math.max(0, -bottom) };
 }
 
+/** How short the last line of a title is, beside its longest, to look forgotten. */
+const ALONE = 0.35;
+
 /** Finds the line count and breaks that let the text print largest in its box. */
 function fitted(
   setter: Setter,
   text: string,
   box: { width: number; height: number },
-  { lines: most, exact }: { lines: number; exact?: boolean | undefined },
+  { lines: most, exact, even = false }: Extract<Sizing, { mode: 'fit' }>,
 ): TextBlock {
   const { cap, style } = setter;
   const typed = text
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean);
-  let best = { size: 0, lines: [] as string[], baselines: [] as number[], depth: 0 };
+  let best = { size: 0, worth: 0, lines: [] as string[], baselines: [] as number[], depth: 0 };
   const consider = (lines: string[], edge: number) => {
     const inks = lines.map((line) => inkOf(setter.line(line).glyphs));
-    const baselines: number[] = [];
-    inks.forEach((ink, i) => {
+    const ascents = inks.map(({ ascent }) => Math.max(cap, ascent));
+    // From the line above to this one.
+    let steps = inks.map((_, i) => {
       const above = inks[i - 1];
-      const ascent = Math.max(cap, ink.ascent);
-      baselines.push(
-        above
-          ? (baselines[i - 1] as number) +
-              Math.max(style.leading, above.descent + ascent + CLEARANCE)
-          : ascent,
-      );
+      return above
+        ? Math.max(style.leading, above.descent + (ascents[i] as number) + CLEARANCE)
+        : (ascents[0] as number);
     });
+    if (even) {
+      const widest = Math.max(...steps.slice(1), 0);
+      steps = steps.map((step, i) => (i === 0 ? step : widest));
+    }
+    const baselines: number[] = [];
+    for (const step of steps) baselines.push((baselines.at(-1) ?? 0) + step);
     const depth = inks.at(-1)?.descent ?? 0;
-    const size = Math.min(
-      box.width / Math.max(...lines.map((line) => setter.line(line).width), 1e-6),
-      box.height / ((baselines.at(-1) as number) + depth),
-    );
-    if (size > best.size * edge) best = { size, lines, baselines, depth };
+    const widths = lines.map((line) => setter.line(line).width);
+    const longest = Math.max(...widths, 1e-6);
+    const size = Math.min(box.width / longest, box.height / ((baselines.at(-1) as number) + depth));
+    // A short word left alone on the last line looks forgotten.
+    const alone = even && lines.length > 1 && (widths.at(-1) as number) < longest * ALONE;
+    const worth = alone ? size * 0.9 : size;
+    if (worth > best.worth * edge) best = { size, worth, lines, baselines, depth };
   };
   if (typed.length > 1) consider(typed, 1);
   else {
@@ -195,7 +203,7 @@ function fitted(
     const broken = whole.flatMap(breakWord);
     const attempts = broken.length === whole.length ? [whole] : [whole, broken];
     // Another line has to be worth it, and a broken word even more so.
-    const edges = [1.04, 1.35];
+    const edges = [even ? 1.12 : 1.04, 1.35];
     if (broken.length <= FEW.words && text.length <= FEW.letters) {
       for (const [attempt, words] of attempts.entries()) {
         const last = Math.min(Math.max(1, most), words.length);

@@ -73,7 +73,10 @@ export function setLayout(doc: Doc, shown: Evaluated, id: string | null): Doc {
     return { ...detach(doc, all, shown), layout: null };
   }
   if (!layoutOf(id)) return doc;
-  const choice: LayoutChoice = { title: 1, caption: 0.0165, ...doc.layout, id };
+  const choice: LayoutChoice = {
+    ...(doc.layout ?? { title: 1, caption: 0.0165, rules: 2 }),
+    id,
+  };
   const next = { ...withParts(doc, id), layout: choice };
   // Without a layout every object was placed by hand, so the new one gets them all.
   return doc.layout ? next : layAll(next);
