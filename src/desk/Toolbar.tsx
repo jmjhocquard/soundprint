@@ -2,6 +2,7 @@ import { Menu } from '@base-ui/react/menu';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { CursorIcon } from '@phosphor-icons/react/dist/csr/Cursor';
 import { HandIcon } from '@phosphor-icons/react/dist/csr/Hand';
+import { ImageIcon } from '@phosphor-icons/react/dist/csr/Image';
 import { ShapesIcon } from '@phosphor-icons/react/dist/csr/Shapes';
 import { TextTIcon } from '@phosphor-icons/react/dist/csr/TextT';
 import { WaveformIcon } from '@phosphor-icons/react/dist/csr/Waveform';
@@ -34,10 +35,12 @@ const label = (id: Tool, name: string) => {
 interface ToolbarProps {
   tool: Tool;
   onTool(tool: Tool): void;
+  onPicture(): void;
+  onTexture(): void;
 }
 
 /** What the pointer does on the sheet. */
-export function Toolbar({ tool, onTool }: ToolbarProps) {
+export function Toolbar({ tool, onTool, onPicture, onTexture }: ToolbarProps) {
   const shape = SHAPES.find(({ id }) => id === tool);
   return (
     <div className="tools" role="toolbar" aria-label="Tools">
@@ -51,10 +54,11 @@ export function Toolbar({ tool, onTool }: ToolbarProps) {
           onClick={() => onTool(id)}
         />
       ))}
+      <Button bare label="Picture" icon={<ImageIcon size={18} />} onClick={onPicture} />
       <Menu.Root>
         <Menu.Trigger
           className="button tools-shape"
-          aria-label={shape ? `Shapes: ${shape.name}` : 'Shapes'}
+          aria-label={shape ? `Shapes: ${shape.name}` : 'Shapes and textures'}
           data-on={shape !== undefined || undefined}
         >
           <ShapesIcon size={18} />
@@ -73,6 +77,10 @@ export function Toolbar({ tool, onTool }: ToolbarProps) {
                   <span>{keyOf(id)?.toUpperCase()}</span>
                 </Menu.Item>
               ))}
+              <Menu.Separator className="menu-separator" />
+              <Menu.Item className="menu-item menu-item-plain" onClick={onTexture}>
+                Texture
+              </Menu.Item>
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>

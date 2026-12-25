@@ -6,6 +6,7 @@ import { nameOf } from '../editor/names.ts';
 import { find, leavesIn } from '../editor/tree.ts';
 import { InfoLine } from '../studio/InfoLine.tsx';
 import { Artwork } from './panels/Artwork.tsx';
+import { PicturePanel, TexturePanel } from './panels/Picture.tsx';
 import { Mixing, Position } from './panels/Position.tsx';
 import { ShapePanel } from './panels/Shape.tsx';
 import { SheetPanel } from './panels/Sheet.tsx';
@@ -14,11 +15,13 @@ import type { Session } from './session.ts';
 
 interface InspectorProps {
   session: Session;
+  /** Asks for a file to take the place of a picture. */
+  onPicture(instead: string): void;
   view: View;
 }
 
 /** The settings of whatever is selected, or of the sheet when nothing is. */
-export function Inspector({ session, view }: InspectorProps) {
+export function Inspector({ session, view, onPicture }: InspectorProps) {
   const { editor } = session;
   const { doc, shown, selection } = view;
   const objects = selection.flatMap((id) => find(doc, id) ?? []);
@@ -27,6 +30,8 @@ export function Inspector({ session, view }: InspectorProps) {
   const leaves = leavesIn(doc, selection).map((leaf) => shown.objects.get(leaf.id) ?? leaf);
   const art = leaves.filter((leaf) => leaf.kind === 'art');
   const texts = leaves.filter((leaf) => leaf.kind === 'text');
+  const images = leaves.filter((leaf) => leaf.kind === 'image');
+  const textures = leaves.filter((leaf) => leaf.kind === 'texture');
   const shapes = leaves.filter((leaf) => leaf.kind === 'shape');
   const all = (some: readonly Leaf[]) => some.length > 0 && some.length === leaves.length;
   const [strategy, setStrategy] = useState<Strategy>('reflow');
@@ -71,6 +76,10 @@ export function Inspector({ session, view }: InspectorProps) {
             <Position {...{ editor, view }} />
             {all(art) && <Artwork {...{ editor, view }} objects={art} />}
             {all(texts) && <TextPanel {...{ session, editor, view }} objects={texts} />}
+            {all(images) && (
+              <PicturePanel {...{ session, editor, view, onPicture }} objects={images} />
+            )}
+            {all(textures) && <TexturePanel {...{ editor, view }} objects={textures} />}
             {all(shapes) && <ShapePanel {...{ editor, view }} objects={shapes} />}
             <Mixing {...{ editor, view }} />
           </div>

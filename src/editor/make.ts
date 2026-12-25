@@ -2,7 +2,15 @@ import { type FamilyId, familyOf } from '../art/families.ts';
 import type { Reading } from '../art/passage.ts';
 import type { Params } from '../art/types.ts';
 import type { Placement } from '../doc/page.ts';
-import type { ArtObject, Doc, ShapeKind, ShapeObject, TextObject } from '../doc/types.ts';
+import type {
+  ArtObject,
+  Doc,
+  ImageObject,
+  ShapeKind,
+  ShapeObject,
+  TextObject,
+  TextureObject,
+} from '../doc/types.ts';
 import { PRESETS } from '../sheet/presets.ts';
 import { namer } from './tree.ts';
 
@@ -110,4 +118,32 @@ export function placeFor(
 export function middleOf(doc: Doc, across: number, down = across): Placement {
   const { width, height } = doc.page;
   return boxAt(width / 2, height / 2, shortOf(doc) * across, shortOf(doc) * down);
+}
+
+/** A picture as large as the sheet has room for, whole and in its own proportions. */
+export function newImage(
+  doc: Doc,
+  asset: string,
+  natural: ImageObject['natural'],
+  { x, y }: { x: number; y: number } = { x: doc.page.width / 2, y: doc.page.height / 2 },
+): ImageObject {
+  const { width, height } = doc.page;
+  const scale = Math.min((width * 0.6) / natural.width, (height * 0.6) / natural.height);
+  return {
+    ...LOOK,
+    ...{ kind: 'image', id: namer(doc)('picture'), asset, natural },
+    place: boxAt(x, y, natural.width * scale, natural.height * scale),
+    ...{ fit: 'cover', focus: { x: 0.5, y: 0.5 }, zoom: 1, treatment: 'none', colour: 'ink1' },
+  };
+}
+
+/** A surface over the whole sheet and its bleed. */
+export function newTexture(doc: Doc): TextureObject {
+  const { width, height, bleed } = doc.page;
+  return {
+    ...LOOK,
+    ...{ kind: 'texture', id: namer(doc)('texture'), texture: 'grain' },
+    place: boxAt(width / 2, height / 2, width + bleed * 2, height + bleed * 2),
+    ...{ grain: shortOf(doc) / 500, amount: 0.35, seed: 0, colour: 'ink1' },
+  };
 }

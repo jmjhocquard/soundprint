@@ -3,9 +3,14 @@ import * as act from '../editor/actions.ts';
 import type { Editor } from '../editor/editor.ts';
 import { isHeld, remove } from '../editor/tree.ts';
 import { focusOf } from './keys.ts';
+import { isPicture } from './pictures.ts';
 
 /** Copies objects as text, so that they can go from one document or window to another. */
-export function useClipboard(editor: Editor, onWords: (text: string) => void): void {
+export function useClipboard(
+  editor: Editor,
+  onWords: (text: string) => void,
+  onPicture: (file: File) => void,
+): void {
   /** How often the same copy was pasted, so that copies do not lie on each other. */
   const last = useRef({ text: '', times: 0 });
 
@@ -26,6 +31,11 @@ export function useClipboard(editor: Editor, onWords: (text: string) => void): v
   const paste = useEffectEvent((event: ClipboardEvent) => {
     if (focusOf(event.target) === 'typing') return;
     const text = event.clipboardData?.getData('text/plain') ?? '';
+    const picture = [...(event.clipboardData?.files ?? [])].find(isPicture);
+    if (picture && !text.trim()) {
+      event.preventDefault();
+      return onPicture(picture);
+    }
     if (!text.trim()) return;
     event.preventDefault();
     const { doc } = editor;

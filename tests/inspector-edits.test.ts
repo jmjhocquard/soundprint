@@ -2,12 +2,21 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { ALL_FAMILIES, type FamilyId, familyOf } from '../src/art/families.ts';
 import { generate } from '../src/art/generate.ts';
 import { newMapping } from '../src/art/mapping.ts';
+import { docFile, readDocFile } from '../src/desk/files.ts';
 import { fromClassic } from '../src/doc/classic.ts';
 import { readDoc } from '../src/doc/read.ts';
 import type { ArtObject, Doc, Leaf, Paint, ShapeObject, TextObject } from '../src/doc/types.ts';
 import { adjust } from '../src/editor/adjust.ts';
 import * as art from '../src/editor/artwork.ts';
-import { middleOf, newArt, newShape, newText, startOf } from '../src/editor/make.ts';
+import {
+  middleOf,
+  newArt,
+  newImage,
+  newShape,
+  newText,
+  newTexture,
+  startOf,
+} from '../src/editor/make.ts';
 import * as paints from '../src/editor/paint.ts';
 import * as shapes from '../src/editor/shape.ts';
 import { find } from '../src/editor/tree.ts';
@@ -355,5 +364,69 @@ describe('a shape', () => {
     }
     expect(shapes.dashOf({ ...line, dash: [1, 1, 5] })).toBeNull();
     expect(shapes.setDash(shapes.setDash(line, 'dashes'), 'solid')).toEqual(line);
+  });
+});
+
+describe('a document with pictures', () => {
+  const doc = sheet();
+  const wide = newImage(doc, 'p-0123', { width: 3000, height: 1000 });
+  const twice = { ...wide, id: 'again' };
+  const lost = newImage({ ...doc, objects: [wide] }, 'p-lost', { width: 10, height: 900 });
+  const full: Doc = { ...doc, objects: [...doc.objects, wide, twice, lost, newTexture(doc)] };
+  // Longer than one part, and no multiple of three.
+  const bytes = Uint8Array.from({ length: 50_000 }, (_, i) => (i * 31) % 256);
+  const picture = new Blob([bytes], { type: 'image/png' });
+  const packed = () => docFile(full, (asset) => (asset === 'p-0123' ? picture : undefined));
+
+  it('puts them on the sheet whole and in proportion', () => {
+    for (const { place, natural } of [wide, lost]) {
+      expect(place.width / place.height).toBeCloseTo(natural.width / natural.height, 9);
+      expect(place.width).toBeLessThan(doc.page.width);
+      expect(place.height).toBeLessThan(doc.page.height);
+    }
+    expectKept(full);
+  });
+
+  it('brings each back once, bit for bit', async () => {
+    const { read, pictures } = await readDocFile(await packed());
+    expect(read).toEqual({ ok: true, doc: full, notes: [] });
+    expect([...pictures.keys()]).toEqual(['p-0123']);
+    const back = pictures.get('p-0123') as Blob;
+    expect(back.type).toBe('image/png');
+    expect(new Uint8Array(await back.arrayBuffer())).toEqual(bytes);
+  });
+
+  it('stays a plain document without any', async () => {
+    const file = await docFile(doc, () => undefined);
+    expect(JSON.parse(await file.text())).toEqual(doc);
+    const { read, pictures } = await readDocFile(file);
+    expect(read).toEqual({ ok: true, doc, notes: [] });
+    expect(pictures.size).toBe(0);
+  });
+
+  it('takes nothing but pictures that the document shows', async () => {
+    const good = JSON.parse(await (await packed()).text());
+    const from = async (pictures: unknown) => {
+      const file = new Blob([JSON.stringify({ ...good, pictures })]);
+      const { read, pictures: found } = await readDocFile(file);
+      expect(read.ok).toBe(true);
+      return [...found.keys()];
+    };
+    const data = good.pictures['p-0123'];
+    expect(await from({ 'p-0123': data, other: data })).toEqual(['p-0123']);
+    for (const bad of [
+      'https://example.com/a.png',
+      'data:image/svg+xml;base64,PHN2Zz4=',
+      'data:text/html;base64,PGI+',
+      'data:image/png;base64,abc',
+      'data:image/png;base64,ab*=',
+      7,
+      null,
+    ]) {
+      expect(await from({ 'p-0123': bad }), String(bad)).toEqual([]);
+    }
+    for (const odd of [null, [], 'x', 3]) expect(await from(odd)).toEqual([]);
+    const { read } = await readDocFile(new Blob(['{"document":']));
+    expect(read).toEqual({ ok: false, reason: 'not-json' });
   });
 });

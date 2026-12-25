@@ -6,11 +6,12 @@ import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { writeLength } from '../doc/formats.ts';
 import { LIMITS } from '../doc/read.ts';
+import type { ImageObject } from '../doc/types.ts';
 import * as act from '../editor/actions.ts';
 import { boundsOfAll } from '../editor/geometry.ts';
-import { newArt, newShape, newText, placeFor } from '../editor/make.ts';
+import { newArt, newImage, newShape, newText, newTexture, placeFor } from '../editor/make.ts';
 import { selectable } from '../editor/pick.ts';
-import { find, insert, isHeld } from '../editor/tree.ts';
+import { find, insert, isHeld, update } from '../editor/tree.ts';
 import { download } from '../render/download.ts';
 import { Button } from '../studio/controls.tsx';
 import { Wordmark } from '../studio/icons.tsx';
@@ -22,6 +23,7 @@ import { areaOf, type Drawable, type Point, type Tool } from './hand.ts';
 import { Inspector } from './Inspector.tsx';
 import { ObjectMenu } from './ObjectMenu.tsx';
 import { Layers } from './panels/Layers.tsx';
+import { PictureError } from './pictures.ts';
 import { Stage, type StageHandle } from './Stage.tsx';
 import type { Session } from './session.ts';
 import { Toolbar } from './Toolbar.tsx';
@@ -36,6 +38,9 @@ export function App({ session }: { session: Session }) {
   const view = useSyncExternalStore(editor.subscribe, () => editor.view);
   const stage = useRef<StageHandle>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const gallery = useRef<HTMLInputElement>(null);
+  /** The picture that the next chosen file takes the place of. */
+  const replacing = useRef<string | null>(null);
   const [writing, setWriting] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [tool, setTool] = useState<Tool>('select');
@@ -45,15 +50,20 @@ export function App({ session }: { session: Session }) {
   const { unit } = view.doc.page;
   const length = useCallback((mm: number) => writeLength(mm, unit), [unit]);
 
-  const save = () => {
+  const save = async () => {
     const name = `${stemOf(editor.doc)}${DOC_ENDING}`;
-    download(docFile(editor.doc), name);
+    download(await docFile(editor.doc, (asset) => session.pictures.file(asset)), name);
     note(`Saved ${name}.`);
   };
   const open = async (file: File) => {
-    const read = await readDocFile(file).catch(() => null);
-    if (!read) return alert('That file could not be read.');
+    const unpacked = await readDocFile(file).catch(() => null);
+    if (!unpacked) return alert('That file could not be read.');
+    const { read, pictures } = unpacked;
     if (!read.ok) return alert(openFailure(read.reason));
+    // A damaged picture leaves a gap that can be filled again. The rest still opens.
+    await Promise.allSettled(
+      [...pictures].map(([asset, picture]) => session.pictures.restore(asset, picture)),
+    );
     setWriting(null);
     editor.open(read.doc);
     stage.current?.fit();
@@ -63,6 +73,35 @@ export function App({ session }: { session: Session }) {
       const what = count === 1 ? 'One setting was' : `${count} settings were`;
       alert(`Opened ${file.name}. ${what} not valid and had to be replaced.`);
     }
+  };
+
+  /** Puts a picture on the sheet, or in the place of one that is there. */
+  const show = async (file: File) => {
+    const instead = replacing.current;
+    replacing.current = null;
+    try {
+      const { asset, natural } = await session.pictures.add(file);
+      if (instead !== null && find(editor.doc, instead)?.kind === 'image') {
+        editor.edit('Replace picture', (now) =>
+          update(now, [instead], (object) => ({ ...(object as ImageObject), asset, natural })),
+        );
+        return;
+      }
+      const { doc } = editor;
+      const object = newImage(doc, asset, natural);
+      editor.put('Add picture', { doc: insert(doc, [object]), ids: [object.id] });
+    } catch (error) {
+      alert(error instanceof PictureError ? error.message : 'That picture could not be read.');
+    }
+  };
+  const choosePicture = (instead: string | null) => {
+    replacing.current = instead;
+    gallery.current?.click();
+  };
+  const addTexture = () => {
+    const { doc } = editor;
+    const object = newTexture(doc);
+    editor.put('Add texture', { doc: insert(doc, [object]), ids: [object.id] });
   };
 
   const enter = (id: string, leaf?: string) => {
@@ -113,7 +152,11 @@ export function App({ session }: { session: Session }) {
   };
 
   const over = useFileDrop((file) =>
-    isDocFile(file) ? open(file) : alert('That file is not a Soundprint document.'),
+    isDocFile(file)
+      ? open(file)
+      : file.type.startsWith('image/')
+        ? show(file)
+        : alert('That file is neither a Soundprint document nor a picture.'),
   );
   useKeys({
     editor,
@@ -134,15 +177,19 @@ export function App({ session }: { session: Session }) {
     open: () => picker.current?.click(),
     export: () => setExporting(true),
   });
-  useClipboard(editor, (text) => {
-    const { doc } = editor;
-    const { width, height, margin } = doc.page;
-    const object = newText(doc, margin, height / 2, {
-      text: text.trim().slice(0, LIMITS.text),
-      width: width - margin * 2,
-    });
-    editor.put('Paste', { doc: insert(doc, [object]), ids: [object.id] });
-  });
+  useClipboard(
+    editor,
+    (text) => {
+      const { doc } = editor;
+      const { width, height, margin } = doc.page;
+      const object = newText(doc, margin, height / 2, {
+        text: text.trim().slice(0, LIMITS.text),
+        width: width - margin * 2,
+      });
+      editor.put('Paste', { doc: insert(doc, [object]), ids: [object.id] });
+    },
+    show,
+  );
 
   const { undo, redo } = COMMANDS;
   const { steps, shown } = view;
@@ -194,7 +241,23 @@ export function App({ session }: { session: Session }) {
             if (file) open(file);
           }}
         />
-        <Toolbar tool={tool} onTool={setTool} />
+        <input
+          ref={gallery}
+          type="file"
+          hidden
+          accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+          aria-label="Picture file"
+          onChange={({ target }) => {
+            const [file] = target.files ?? [];
+            target.value = '';
+            if (file) show(file);
+          }}
+        />
+        <Toolbar
+          {...{ tool, onTool: setTool }}
+          onPicture={() => choosePicture(null)}
+          onTexture={addTexture}
+        />
         <div className="header-end">
           <div className="header-steps">
             <Button
@@ -251,7 +314,7 @@ export function App({ session }: { session: Session }) {
           <Stage
             ref={stage}
             {...{ editor, view, length, writing }}
-            pictures={session.pictures}
+            pictures={session.pictures.get}
             tool={tool}
             snapTo={SNAP}
             aids
@@ -272,8 +335,8 @@ export function App({ session }: { session: Session }) {
           </Stage>
         </div>
       </ObjectMenu>
-      <Inspector {...{ session, view }} />
-      {over && <div className="drop">Drop a document</div>}
+      <Inspector {...{ session, view }} onPicture={choosePicture} />
+      {over && <div className="drop">Drop a picture or a document</div>}
     </main>
   );
 }

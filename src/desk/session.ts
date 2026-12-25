@@ -2,10 +2,11 @@ import type { Doc, TextStyle } from '../doc/types.ts';
 import { Editor } from '../editor/editor.ts';
 import { FAMILIES } from '../fonts/catalogue.ts';
 import { FontLibrary, fetchFile } from '../fonts/library.ts';
-import type { Pictures } from '../output/rasters.ts';
 import type { Evaluated } from '../scene/evaluate.ts';
+import type { SceneNode } from '../scene/types.ts';
 import type { Source } from '../studio/sources.ts';
 import { ArtStore } from './artwork.ts';
+import { PictureStore } from './pictures.ts';
 
 /** Said to a person as it stands. */
 export class NotReadyError extends Error {
@@ -38,7 +39,7 @@ export class Session {
   readonly library: FontLibrary;
   readonly art: ArtStore;
   readonly editor: Editor;
-  readonly pictures: Pictures = () => undefined;
+  readonly pictures = new PictureStore();
   readonly #fetch: SessionParts['fetch'];
   readonly #sounds = new Map<string, Sound>();
   readonly #loading = new Set<string>();
@@ -159,6 +160,9 @@ export class Session {
       if (shown.missing.some(({ key }) => art.failed(key))) {
         throw new NotReadyError('An artwork could not be drawn. Change one of its settings.');
       }
+      if (assetsIn(shown.scene.nodes).some((asset) => !this.pictures.get(asset))) {
+        throw new NotReadyError('A picture is missing. Choose it again, or hide it.');
+      }
       if (shown.missing.length === 0 && silent.length === 0) return { doc, shown };
       this.#want();
       await this.#change(signal);
@@ -180,6 +184,13 @@ export class Session {
     });
   }
 }
+
+/** Names of the pictures that are printed. */
+const assetsIn = (nodes: readonly SceneNode[]): string[] =>
+  nodes.flatMap((node) => {
+    if (node.kind === 'picture') return [node.asset];
+    return node.kind === 'branch' ? assetsIn([...(node.mask ?? []), ...node.children]) : [];
+  });
 
 /** Styles of the texts that are printed, as the layout leaves them. */
 function shownStyles({ objects }: Evaluated): TextStyle[] {

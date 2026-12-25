@@ -64,7 +64,7 @@ export function Export({ session, view, open, onOpen }: ExportProps) {
         shown.scene,
         doc.page.unit,
         { kind: type, longest, bare, bleed: withBleed, marks: marks && page.bleed > 0 },
-        session.pictures,
+        session.pictures.get,
       );
       download(blob, name);
       setState({ tone: 'done', text: `Saved ${name}, ${formatBytes(blob.size)}.` });

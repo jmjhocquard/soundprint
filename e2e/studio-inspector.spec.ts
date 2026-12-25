@@ -1,10 +1,19 @@
 import type { Page } from '@playwright/test';
-import type { ArtObject, Doc, DocObject, ShapeObject, TextObject } from '../src/doc/types.ts';
+import type {
+  ArtObject,
+  Doc,
+  DocObject,
+  ImageObject,
+  ShapeObject,
+  TextObject,
+} from '../src/doc/types.ts';
 import {
+  apart,
   drag,
   expect,
   exportAs,
   middle,
+  openDocument,
   type Rect,
   saveDocument,
   settled,
@@ -115,6 +124,61 @@ test('changes a drawn shape', async ({ studio, isMobile }) => {
   expect(await kept<ShapeObject>(studio, 'shape')).toMatchObject({
     ...{ shape: 'star', points: 9, stroke: 'ink2', dash: [0, 2], cap: 'round' },
   });
+});
+
+/** A picture of four colours, made in the page: 300 by 200, red at the top left. */
+const makePicture = (page: Page) =>
+  page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 300;
+    canvas.height = 200;
+    const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+    ['#e02020', '#20a040', '#2040e0', '#f0f0f0'].forEach((colour, i) => {
+      context.fillStyle = colour;
+      context.fillRect((i % 2) * 150, Math.floor(i / 2) * 100, 150, 100);
+    });
+    return canvas.toDataURL('image/png').split(',')[1] as string;
+  });
+
+test('puts a picture on the sheet, and keeps it in the saved document', async ({ studio }) => {
+  test.slow();
+  const buffer = Buffer.from(await makePicture(studio), 'base64');
+  await studio
+    .getByLabel('Picture file')
+    .setInputFiles({ name: 'four.png', mimeType: 'image/png', buffer });
+  await expect(panel(studio).getByRole('button', { name: 'Choose another picture' })).toBeVisible();
+  await settled(studio);
+  const file = await saveDocument(studio);
+  const { document: doc, pictures } = JSON.parse(file.bytes.toString());
+  const image = (doc as Doc).objects.find(({ kind }) => kind === 'image') as ImageObject;
+  expect(image.natural).toEqual({ width: 300, height: 200 });
+  expect(Object.keys(pictures)).toEqual([image.asset]);
+
+  const png = await exportAs(studio, 'PNG');
+  await studio.keyboard.press('Escape');
+  const [near] = await apart(studio, [{ type: 'image/png', bytes: png.bytes }]);
+  expect(near).toBeLessThan(0.02);
+
+  // A page that has never seen the picture gets it from the document.
+  await studio.reload();
+  await settled(studio);
+  await openDocument(studio, file.name, file.bytes);
+  await expect(studio.getByText(`Opened ${file.name}.`)).toBeVisible();
+  await settled(studio);
+  const [again] = await apart(studio, [{ type: 'image/png', bytes: png.bytes }]);
+  expect(again).toBeLessThan(0.02);
+  const { x, y, width, height } = (await studio.locator('.desk-sheet').boundingBox()) as Rect;
+  await studio.mouse.click(x + width / 2, y + height / 2);
+  await pick(studio, 'Print', 'Halftone dots');
+  await exportAs(studio, 'SVG');
+});
+
+test('refuses what is no picture', async ({ studio }) => {
+  await studio
+    .getByLabel('Picture file')
+    .setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('nothing') });
+  await expect(studio.getByRole('alert')).toContainText('could not be read');
+  expect((await documentOf(studio)).objects.some(({ kind }) => kind === 'image')).toBe(false);
 });
 
 test.describe('without a connection to the fonts', () => {
