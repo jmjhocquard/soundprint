@@ -18,11 +18,12 @@ export function SheetSample({ session, doc, className }: SheetSampleProps) {
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
-    const stop = new AbortController();
-    const draw = async () => {
-      const shown = await session.sample(doc, stop.signal);
+    let stop = new AbortController();
+    const draw = async ({ signal }: AbortController) => {
+      const shown = await session.sample(doc, signal);
       const context = element.getContext('2d');
-      if (!shown || !context || stop.signal.aborted) return;
+      if (signal.aborted) return;
+      if (!shown || !context) return setState('failed');
       const room = element.getBoundingClientRect().width || 80;
       const scale = (room * Math.min(3, window.devicePixelRatio || 1)) / doc.page.width;
       element.width = Math.round(doc.page.width * scale);
@@ -32,12 +33,16 @@ export function SheetSample({ session, doc, className }: SheetSampleProps) {
         pictures: session.pictures.get,
       });
       setState('drawn');
+      watch.disconnect();
     };
     const watch = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
-        watch.disconnect();
-        draw().catch(() => !stop.signal.aborted && setState('failed'));
+      (entries) => {
+        // One that has left before its turn makes room for those in sight.
+        stop.abort();
+        if (!entries.at(-1)?.isIntersecting) return;
+        stop = new AbortController();
+        const { signal } = stop;
+        draw(stop).catch(() => !signal.aborted && setState('failed'));
       },
       { rootMargin: '120px' },
     );

@@ -3,7 +3,7 @@ import { fromClassic } from '../doc/classic.ts';
 import { NAMED_PALETTES } from '../doc/palettes.ts';
 import type { ArtObject, Doc, DocObject, TextObject } from '../doc/types.ts';
 import { CATALOGUE, type CatalogueFamily } from '../fonts/catalogue.ts';
-import { COLLECTIONS, type PresetCollection, type Recipe } from '../presets/library.ts';
+import { COLLECTIONS, type PresetCollection, type Recipe, type Use } from '../presets/library.ts';
 import { PRESETS as FIRST } from '../sheet/presets.ts';
 import { openingSettings } from '../studio/settings.ts';
 import { finishOf, setFinish } from './finish.ts';
@@ -116,7 +116,7 @@ export interface Preset {
   layout: string;
   palette: string;
   font: string;
-  uses: readonly string[];
+  uses: readonly Use[];
   apply(doc: Doc): Doc;
 }
 

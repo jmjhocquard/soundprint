@@ -126,21 +126,39 @@ export class Session {
   }
 
   /**
-   * How another document would look, for a small picture of it. Null when it
-   * was given up, or when something it needs is not there.
+   * How another document would look, for a small picture of it. It waits for
+   * the fonts first, because they decide the frame of the artwork. Null when it
+   * was given up, or when something it needs cannot be had.
    */
   async sample(doc: Doc, signal: AbortSignal): Promise<Evaluated | null> {
     const drawn = new Map<string, readonly Layer[]>();
-    const { faces, sound } = this.#resources;
+    const { library, art } = this;
+    const { sound } = this.#resources;
+    // The faces are asked for each time: there is another object once a font has arrived.
     const look = () =>
-      evaluate(doc, { faces, sound, art: (key) => drawn.get(key) ?? this.art.get(key) });
-    for (const wanted of look().missing) {
-      const layers = await this.art.sample(wanted, signal);
-      if (!layers) return null;
-      drawn.set(wanted.key, layers);
+      evaluate(doc, { faces: library.faces, sound, art: (key) => drawn.get(key) ?? art.get(key) });
+    const here = new Set(shownStyles(this.editor.shown).map(({ font }) => font));
+    // One font can lead to another, and to another frame, but not for ever.
+    for (let round = 0; round < 8; round++) {
+      const shown = look();
+      if (signal.aborted) return null;
+      const styles = shownStyles(shown);
+      if (styles.some((style) => ['idle', 'loading'].includes(library.state(style)))) {
+        await library.load(styles);
+        continue;
+      }
+      // The sheet itself shows the stand-in for a font of its own that is not there.
+      if (styles.some((style) => library.state(style) !== 'ready' && !here.has(style.font))) {
+        return null;
+      }
+      if (shown.missing.length === 0) return shown;
+      for (const wanted of shown.missing) {
+        const layers = await art.sample(wanted, signal);
+        if (!layers) return null;
+        drawn.set(wanted.key, layers);
+      }
     }
-    const shown = look();
-    return signal.aborted || shown.missing.length > 0 ? null : shown;
+    return null;
   }
 
   /** Several things often arrive together. One new picture is enough for all of them. */

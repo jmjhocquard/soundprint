@@ -646,6 +646,7 @@ describe('an export', () => {
     };
     const drawn = new Set<string>();
     const failed = new Set<string>();
+    const sampled: string[] = [];
     let wanted: ArtWanted[] = [];
     let changed = () => {};
     const art = {
@@ -656,6 +657,11 @@ describe('an export', () => {
         wanted = [...list];
       },
       addSound: vi.fn(),
+      sample: async ({ key }: ArtWanted) => {
+        sampled.push(key);
+        drawn.add(key);
+        return [];
+      },
     };
     const session = new Session(doc, {
       library: library as unknown as FontLibrary,
@@ -676,7 +682,7 @@ describe('an export', () => {
       changed();
       await new Promise((resolve) => setTimeout(resolve));
     };
-    return { session, settle, draw, library, wanted: () => wanted };
+    return { session, settle, draw, library, wanted: () => wanted, samples: () => sampled };
   }
   const map = (): SoundMap => demoMap('ballast');
   const ballast = async (): Promise<Sound> => ({ name: 'ballast', map: map() });
@@ -751,6 +757,42 @@ describe('an export', () => {
     await tick();
     await mute.settle('failed');
     expect(String(unset.error)).toContain('typeface');
+  });
+
+  it('makes a small picture only once its fonts are there', async () => {
+    const { session, settle, samples } = made(sheet(), ballast);
+    await tick();
+    const { signal } = new AbortController();
+    const seen = watch(session.sample(sheet(), signal));
+    await tick();
+    // Drawn before the fonts, the artwork would have the wrong frame.
+    expect(samples()).toHaveLength(0);
+    await settle('ready');
+    expect(seen.state).toBe('done');
+    const shown = await session.sample(sheet(), signal);
+    expect(shown?.notices.filter(({ kind }) => kind !== 'outside')).toHaveLength(0);
+    expect(shown?.missing).toHaveLength(0);
+    expect(samples()).toHaveLength(1);
+  });
+
+  it('makes no small picture without its font, or after it was given up', async () => {
+    const { session, settle } = made(sheet(), ballast);
+    const stop = new AbortController();
+    const given = session.sample(sheet(), stop.signal);
+    stop.abort();
+    await settle('failed');
+    expect(await given).toBeNull();
+    const other = write(sheet(), 'title', 'Other');
+    const strange = {
+      ...other,
+      objects: other.objects.map((object) =>
+        object.kind === 'text' ? { ...object, style: { ...object.style, font: 'inter' } } : object,
+      ),
+    };
+    const { signal } = new AbortController();
+    expect(await session.sample(strange, signal)).toBeNull();
+    // The sheet itself is shown with a stand-in, and so is a picture of it.
+    expect(await session.sample(sheet(), signal)).not.toBeNull();
   });
 
   it('fetches a font again that failed before', async () => {

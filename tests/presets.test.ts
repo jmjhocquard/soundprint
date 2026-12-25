@@ -11,6 +11,14 @@ import { PRESET_GROUPS, PRESETS } from '../src/editor/presets.ts';
 import { insert } from '../src/editor/tree.ts';
 import { CATALOGUE } from '../src/fonts/catalogue.ts';
 import { COLLECTIONS, USES } from '../src/presets/library.ts';
+import {
+  COLOURS,
+  factsOf,
+  LETTERING,
+  NO_PRESET_WISH,
+  type PresetWish,
+  presetsFor,
+} from '../src/presets/shelf.ts';
 import { evaluate, leavesOf } from '../src/scene/evaluate.ts';
 import type { Typefaces } from '../src/text/layout.ts';
 import { demoMap } from './support/sounds.ts';
@@ -131,5 +139,67 @@ describe('the presets', () => {
         if (layout === 'bare') expect([place.width, place.height]).toEqual([width, height]);
       }
     }
+  });
+});
+
+describe('looking for a preset', () => {
+  const ids = (wish: Partial<PresetWish>) =>
+    presetsFor({ ...NO_PRESET_WISH, ...wish }).flatMap(({ presets }) =>
+      presets.map(({ id }) => id),
+    );
+
+  it('shows all of them in their collections until something is asked for', () => {
+    expect(presetsFor(NO_PRESET_WISH)).toEqual(PRESET_GROUPS);
+    expect(ids({ collection: 'jazz' })).toEqual(
+      PRESET_GROUPS.find(({ id }) => id === 'jazz')?.presets.map(({ id }) => id),
+    );
+  });
+
+  it('finds words of every kind, whatever their case and accents', () => {
+    expect(ids({ query: '  tonHÁLLE ' })).toEqual(['tonhalle']);
+    expect(ids({ query: 'departure mono' })).toContain('phosphor-room');
+    expect(ids({ query: 'japanese' })).toContain('seal');
+    expect(ids({ query: 'gallery obi' })).toEqual([]);
+    expect(presetsFor({ ...NO_PRESET_WISH, query: 'nothing at all' })).toEqual([]);
+  });
+
+  it('tells colours from what the sheet really gets', () => {
+    expect(ids({ colour: 'one' })).toContain('basement');
+    expect(ids({ colour: 'one' })).not.toContain('night-spectrum');
+    expect(ids({ colour: 'ramp' })).toContain('night-spectrum');
+    expect(ids({ colour: 'over' })).toContain('second-drum');
+    expect(ids({ colour: 'dark' })).toContain('basement');
+    expect(ids({ colour: 'tinted' })).toContain('white-cross');
+    expect(ids({ colour: 'pale' })).toContain('tonhalle');
+    // Every sheet has one kind of paper.
+    const papers = (['pale', 'tinted', 'dark'] as const).flatMap((colour) => ids({ colour }));
+    expect([...papers].sort()).toEqual(PRESETS.map(({ id }) => id).sort());
+  });
+
+  it('has something behind every filter, and combines them', () => {
+    for (const lettering of LETTERING) expect(ids({ lettering }).length).toBeGreaterThan(0);
+    for (const { id } of COLOURS) expect(ids({ colour: id }).length, id).toBeGreaterThan(3);
+    for (const use of USES) expect(ids({ use }).length, use).toBeGreaterThan(3);
+    for (const { id } of ALL_FAMILIES) expect(ids({ drawing: id }).length, id).toBeGreaterThan(0);
+    const both = ids({ layouts: 'Quiet', use: 'Gallery print', colour: 'one' });
+    expect(both.length).toBeGreaterThan(0);
+    for (const id of both) {
+      const facts = factsOf(PRESETS.find((one) => one.id === id) as (typeof PRESETS)[number]);
+      expect(facts).toMatchObject({ layouts: 'Quiet' });
+      expect(facts.colours).toContain('one');
+    }
+  });
+});
+
+describe('the fonts of the presets', () => {
+  it('have the letters of Western Europe, but for one rare letter in two of them', () => {
+    const letters = 'ÀÁÂÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÖØÙÚÛÜàáâäåæçèéêëìíîïñòóôöøùúûüßŒœ0123456789&?!’';
+    const lacking = PRESETS.flatMap(({ id, font }) => {
+      const missing = CATALOGUE.find((one) => one.id === font)?.missingWestern ?? '';
+      const lost = [...letters].filter((letter) => missing.includes(letter));
+      return lost.length > 0 ? [`${id} ${font} ${lost.join('')}`] : [];
+    });
+    // These are taken from the stand-in.
+    expect(lacking).toEqual(['shutter facade Øø', 'ice-core italiana œ']);
   });
 });

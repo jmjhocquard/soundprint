@@ -37,6 +37,7 @@ import { areaOf, type Drawable, type Point, type Tool } from './hand.ts';
 import { Inspector } from './Inspector.tsx';
 import type { SIGHT_KEYS } from './keys.ts';
 import { ObjectMenu } from './ObjectMenu.tsx';
+import { PresetBrowser } from './PresetBrowser.tsx';
 import { Layers } from './panels/Layers.tsx';
 import { PictureError } from './pictures.ts';
 import { SoundBar } from './SoundBar.tsx';
@@ -67,6 +68,7 @@ export function App({ session }: { session: Session }) {
   const replacing = useRef<string | null>(null);
   const [writing, setWriting] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
   const [tool, setTool] = useState<Tool>('select');
   const [zoom, setZoom] = useState(1);
   const { said, note, alert, hush } = useSaid();
@@ -324,6 +326,19 @@ export function App({ session }: { session: Session }) {
             const [file] = target.files ?? [];
             target.value = '';
             if (file) show(file);
+          }}
+        />
+        <button type="button" className="button" onClick={() => setBrowsing(true)}>
+          Presets
+        </button>
+        <PresetBrowser
+          session={session}
+          open={browsing}
+          onOpen={setBrowsing}
+          onUse={({ name, apply }) => {
+            setWriting(null);
+            editor.edit('Use preset', apply);
+            note(`${name} is on the sheet. Undo brings the last one back.`);
           }}
         />
         <Toolbar

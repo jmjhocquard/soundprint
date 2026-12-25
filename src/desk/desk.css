@@ -1152,6 +1152,94 @@
   text-underline-offset: 3px;
 }
 
+.presets {
+  grid-template: "top top" auto "rail main" minmax(0, 1fr) / 196px minmax(0, 1fr);
+}
+.presets .browser-top {
+  grid-template-columns: 172px minmax(0, 420px) minmax(0, 1fr) auto;
+}
+.presets .browser-filters {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+.presets-list {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 18px 32px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.presets-list section + section {
+  margin-top: 30px;
+}
+.presets-list h3 {
+  font-size: 15px;
+}
+.presets-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 18px 14px;
+  margin-top: 10px;
+}
+.preset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  padding: 0;
+  border: 0;
+  text-align: left;
+  background: none;
+}
+/* Sheets of every shape take the same room. */
+.preset-frame {
+  position: relative;
+  display: grid;
+  height: 236px;
+  margin-bottom: 7px;
+  container-type: size;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--well);
+  transition: background-color 120ms var(--out);
+}
+.preset-sample {
+  display: block;
+  width: min(100cqw - 20px, (100cqh - 20px) * var(--ratio));
+  background: var(--well-deep);
+}
+.preset-failed {
+  display: none;
+  position: absolute;
+  padding: 0 12px;
+  text-align: center;
+}
+.preset-sample[data-state="failed"] + .preset-failed {
+  display: block;
+}
+.preset-name {
+  font-weight: 600;
+}
+.preset-says {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--soft);
+}
+.preset:focus-visible {
+  outline: 0;
+}
+.preset:focus-visible .preset-frame {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .preset:hover .preset-frame {
+    background: var(--well-deep);
+  }
+}
+
 @media (max-width: 1099px) {
   .browser {
     inset: 8px;
