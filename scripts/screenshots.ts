@@ -1,95 +1,202 @@
 /**
- * Takes the pictures in docs/ from a running copy of the app. The artwork is saved through the
- * app's own Export panel, so it is exactly what a person gets.
- * Usage: pnpm preview, then in another terminal: node scripts/screenshots.ts
+ * Takes the pictures of the README from a running copy of the studio, with nothing but what a
+ * person can press. The posters are saved through the Export panel, so they are what a person gets.
+ * Usage: pnpm preview, then in another terminal: node scripts/screenshots.ts [gallery] [screens]
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { chromium, type Page } from '@playwright/test';
 
 const url = process.env.SITE_URL ?? 'http://localhost:4332/soundprint/';
+const wanted = process.argv.slice(2);
+const wants = (part: string) => wanted.length === 0 || wanted.includes(part);
+const out = (name: string) => `docs/screenshots/${name}.png`;
 
-const SCREENS = [
-  { name: 'desktop', width: 1440, height: 900, scale: 1, touch: false },
-  { name: 'tablet', width: 768, height: 1024, scale: 1.5, touch: true },
-  { name: 'mobile', width: 390, height: 844, scale: 2, touch: true },
+interface Poster {
+  preset: string;
+  sound: 'Ballast' | 'Tidewater' | 'Glasswork';
+  title: string;
+  artist: string;
+  note: string;
+}
+const poster = (
+  preset: string,
+  sound: Poster['sound'],
+  title = '',
+  artist = '',
+  note = '',
+): Poster => ({ preset, sound, title, artist, note });
+
+/** Names nobody has: they are made up for these pictures. */
+const POSTERS: readonly Poster[] = [
+  poster('lakeside', 'Tidewater', 'First Ferry', 'Ines Halloran', 'Lake recordings, 5:40'),
+  poster('quartet', 'Glasswork', 'Low Lamps', 'The Orin Vale Quartet', 'Live at the Glass House'),
+  poster('cool-side', 'Ballast', 'Cool Side', 'Marguerite Oyelaran', 'Seven pieces for bass'),
+  poster('import-copy', 'Ballast', 'Overnight Freight', 'Dockyard Unit', 'White label no. 3'),
+  poster('main-stage', 'Ballast', 'Kettle Drum Parade', 'Brass & Bother', 'Saturday, main stage'),
+  poster('pink-pages', 'Glasswork', 'Letters Unsent', 'Teodora Finch', 'For prepared piano'),
+  poster('lilac-interview', 'Tidewater', 'Swarm', 'Aya Lindqvist', 'Issue twelve'),
+  poster('tied-off', 'Glasswork', 'Slipknot', 'Pell & Marrow', 'Studies in one ink'),
+  poster('playbill', 'Ballast', 'The Tin Theatre', 'Company of Nine', 'Overture and four scenes'),
+  poster('drum-tunnel', 'Ballast'),
 ];
 
-const ARTWORK = [
-  { family: 'Strata', preset: 'Headland', sound: 'Ballast' },
-  { family: 'Orbit', preset: 'Run-out', sound: 'Tidewater' },
-  { family: 'Raster', preset: 'Screenprint', sound: 'Ballast' },
-  { family: 'Field', preset: 'Undertow', sound: 'Tidewater' },
-  { family: 'Score', preset: 'Echoes', sound: 'Glasswork' },
-  { family: 'Phase', preset: 'Knot', sound: 'Glasswork' },
-];
+/** The sheet is finished, and so is every sample in sight. */
+async function settled(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const samples = [...document.querySelectorAll<HTMLElement>('canvas[data-state]')];
+    const seen = samples.filter((one) => {
+      const { top, bottom } = one.getBoundingClientRect();
+      return bottom > 0 && top < innerHeight;
+    });
+    return (
+      document.querySelector('main')?.getAttribute('aria-busy') === 'false' &&
+      document.querySelector<HTMLElement>('.desk-canvas')?.dataset.drawn === 'true' &&
+      seen.every(({ dataset }) => dataset.state === 'drawn') &&
+      document.getAnimations().every(({ playState }) => playState !== 'running') &&
+      document.fonts.status === 'loaded'
+    );
+  });
+  // Two frames, and the time a list takes to ask for what came into sight.
+  await page.waitForTimeout(500);
+}
+
+const settings = (page: Page) => page.getByRole('complementary', { name: 'Settings' });
+
+async function write(page: Page, { title, artist, note }: Omit<Poster, 'preset' | 'sound'>) {
+  for (const [name, words] of [
+    ['Title', title],
+    ['Artist', artist],
+    ['Note', note],
+  ] as const) {
+    const field = settings(page).getByRole('textbox', { name, exact: true });
+    await field.fill(words);
+    await field.press('Tab');
+  }
+}
+
+async function wear(page: Page, preset: string): Promise<void> {
+  await page.getByRole('button', { name: 'Presets', exact: true }).click();
+  const card = page.locator(`[data-preset="${preset}"]`);
+  await card.scrollIntoViewIfNeeded();
+  await card.click();
+  await page.getByRole('dialog', { name: 'Presets' }).waitFor({ state: 'hidden' });
+  await settled(page);
+}
+
+async function savePng(page: Page, height: number): Promise<Buffer> {
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Export' });
+  await panel.getByRole('radio', { name: 'PNG', exact: true }).click();
+  await panel.getByRole('combobox', { name: 'Size' }).click();
+  await page.getByRole('option', { name: 'A size of my own' }).click();
+  const field = panel.getByRole('textbox', { name: 'Height' });
+  await field.fill(String(height));
+  await field.press('Enter');
+  const saved = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'Save PNG' }).click();
+  const png = await readFile(await (await saved).path());
+  await page.keyboard.press('Escape');
+  await panel.waitFor({ state: 'hidden' });
+  return png;
+}
+
+/** The posters in two rows, each a little apart from the next. */
+async function together(page: Page, pictures: readonly Buffer[]): Promise<Buffer> {
+  const joined = await page.evaluate(
+    async (sources) => {
+      const [across, high, gap] = [5, 480, 24];
+      const images = await Promise.all(
+        sources.map(async (source) => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${source}`;
+          await image.decode();
+          return image;
+        }),
+      );
+      const wide = Math.max(...images.map(({ width, height }) => (width / height) * high));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(across * wide + (across + 1) * gap);
+      const rows = Math.ceil(images.length / across);
+      canvas.height = rows * high + (rows + 1) * gap;
+      const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+      context.fillStyle = '#c4c7c1';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.imageSmoothingQuality = 'high';
+      images.forEach((image, i) => {
+        const x = gap + (i % across) * (wide + gap);
+        const y = gap + Math.floor(i / across) * (high + gap);
+        context.drawImage(image, x, y, (image.width / image.height) * high, high);
+      });
+      return canvas.toDataURL('image/png').split(',')[1] as string;
+    },
+    pictures.map((png) => png.toString('base64')),
+  );
+  return Buffer.from(joined, 'base64');
+}
 
 const browser = await chromium.launch();
-
-for (const { name, width, height, scale, touch } of SCREENS) {
-  const page = await browser.newPage({
-    viewport: { width, height },
-    deviceScaleFactor: scale,
-    hasTouch: touch,
-    isMobile: touch,
-  });
+const open = async (width: number, height: number, scale = 1): Promise<Page> => {
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
   await page.goto(url);
-  await drawn(page);
-  await page.screenshot({ path: `docs/screenshots/${name}.png` });
+  await settled(page);
+  return page;
+};
+
+if (wants('gallery')) {
+  const pictures: Buffer[] = [];
+  const page = await open(1440, 900);
+  let playing = 'Ballast';
+  for (const { preset, sound, ...words } of POSTERS) {
+    if (sound !== playing) {
+      const bar = page.getByRole('region', { name: 'Playback and passage' });
+      await bar.getByRole('button', { name: new RegExp(playing) }).click();
+      await page.getByRole('menuitem', { name: new RegExp(`^${sound}`) }).click();
+      await settled(page);
+      playing = sound;
+    }
+    await write(page, words);
+    await wear(page, preset);
+    pictures.push(await savePng(page, 960));
+  }
+  await writeFile(out('gallery'), await together(page, pictures));
   await page.close();
 }
 
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-await page.goto(url);
-await drawn(page);
-for (const { family, preset, sound } of ARTWORK) {
-  await page.locator('.sound').click();
-  await page.getByRole('menuitem', { name: new RegExp(`^${sound}`) }).click();
-  await page.getByRole('img', { name: new RegExp(`from ${sound},`) }).waitFor();
-  await page.getByRole('radio', { name: family, exact: true }).click();
-  await page
-    .getByRole('radiogroup', { name: /presets$/ })
-    .getByRole('radio', { name: preset, exact: true })
+if (wants('screens')) {
+  const page = await open(1440, 900);
+  await write(page, { title: 'Overnight Freight', artist: 'Dockyard Unit', note: 'Side A' });
+  await wear(page, 'cool-side');
+  const layers = page.getByRole('complementary', { name: 'Layers' });
+  await layers
+    .getByRole('button', { name: /^Strata|^Wave/ })
+    .first()
     .click();
-  await drawn(page);
-  await page.getByRole('button', { name: 'Export' }).click();
-  await page.getByRole('radio', { name: /For a screen/ }).click();
-  const saved = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Save PNG' }).click();
-  const png = await readFile(await (await saved).path());
-  await writeFile(`docs/artwork/${family.toLowerCase()}.png`, await shrink(page, png));
+  await page.mouse.move(5, 500);
+  await settled(page);
+  await page.screenshot({ path: out('desktop') });
+
+  await page.getByRole('button', { name: 'Presets', exact: true }).click();
+  await settled(page);
+  await page.screenshot({ path: out('presets') });
   await page.keyboard.press('Escape');
+
+  await layers
+    .getByRole('button', { name: /^Overnight/i })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Browse all fonts' }).click();
+  await settled(page);
+  await page.screenshot({ path: out('fonts') });
+  await page.keyboard.press('Escape');
+
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await settled(page);
+  await page.screenshot({ path: out('tablet') });
+  await page.close();
+
+  const phone = await open(390, 844, 2);
+  await phone.screenshot({ path: out('mobile') });
+  await phone.close();
 }
+
 await browser.close();
-
-/** The sheet is finished, and so are the preset pictures, which fade in once drawn. */
-async function drawn(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () =>
-      document.querySelector('main')?.getAttribute('aria-busy') === 'false' &&
-      [...document.querySelectorAll<HTMLElement>('.thumb canvas')].every(
-        ({ dataset }) => dataset.ready === 'true',
-      ),
-  );
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForFunction(() =>
-    document.getAnimations().every(({ playState }) => playState !== 'running'),
-  );
-}
-
-/** Small enough for the README, which shows them side by side. */
-async function shrink(page: Page, png: Buffer): Promise<Buffer> {
-  const base64 = await page.evaluate(async (source) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${source}`;
-    await image.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = 640;
-    canvas.height = Math.round((640 * image.height) / image.width);
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('No canvas.');
-    context.imageSmoothingQuality = 'high';
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/png').split(',')[1] ?? '';
-  }, png.toString('base64'));
-  return Buffer.from(base64, 'base64');
-}
