@@ -112,6 +112,8 @@ test('changes the layout and the colours, and a held slider is one step', async 
     const box = (await slider.locator('..').boundingBox()) as Rect;
     const track = (await studio.locator('.fader-track').first().boundingBox()) as Rect;
     const y = box.y + box.height / 2;
+    // The slider takes the focus from another control, which once cut the drag in two.
+    await studio.getByRole('button', { name: /^Palette/ }).focus();
     await drag(studio, [track.x + track.width * 0.8, y], [track.x + track.width * 0.4, y]);
     const { layout } = await sheetOf(studio);
     expect(layout.title).toBeGreaterThan(0.3);
