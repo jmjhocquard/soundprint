@@ -36,6 +36,8 @@ export interface BlockLine {
   y: number;
   width: number;
   glyphs: readonly PlacedGlyph[];
+  /** Somebody typed a line break before it. Other lines begin where there was no more room. */
+  opens?: true;
 }
 
 export interface TextBlock {
@@ -55,6 +57,25 @@ export interface TextBlock {
   curve?: Curve | undefined;
   /** The box the lines were placed in. */
   box: { width: number; height: number };
+}
+
+/** Between two words, in ems, where no line has a space to measure. */
+const SPACE = 0.3;
+
+/**
+ * How wide the words are when only typed breaks are left, as on a curve. In
+ * units of their size.
+ */
+export function unbrokenWidth({ lines, size }: TextBlock): number {
+  const space = lines.flatMap(({ text, glyphs }) =>
+    glyphs.filter(({ cluster }) => text[cluster] === ' ').map(({ advance }) => advance),
+  )[0];
+  let [most, run] = [0, 0];
+  lines.forEach(({ width, opens }, i) => {
+    run = i === 0 || opens ? width / size : run + (space ?? SPACE) + width / size;
+    most = Math.max(most, run);
+  });
+  return most;
 }
 
 const CLEARANCE = 0.035;
@@ -229,7 +250,10 @@ function fitted(
         : style.align === 'centre'
           ? (box.width - (ink.left + ink.right) * size) / 2
           : -ink.left * size;
-    return { text: line, x, y: (baselines[i] as number) * size, width: width * size, glyphs };
+    return {
+      ...{ text: line, x, y: (baselines[i] as number) * size, width: width * size, glyphs },
+      ...(i > 0 && typed.length > 1 && { opens: true as const }),
+    };
   });
   return {
     size,
@@ -380,7 +404,9 @@ function flowed(
     if (height > box.height + 1e-6 || natural > room + 1e-9) overflows = true;
   }
   const placed = lines.flatMap((line, i) =>
-    placeLine(setter, line, width, (tops[i] as number) * size + shift),
+    placeLine(setter, line, width, (tops[i] as number) * size + shift).map((part, n) =>
+      line.opens && n === 0 ? { ...part, opens: true as const } : part,
+    ),
   );
   const depth = lines.length ? inkOf(setter.line((lines.at(-1) as Broken).text).glyphs).descent : 0;
   return {

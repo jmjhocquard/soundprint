@@ -1,7 +1,7 @@
 import type { Curve, Doc, Page, ShapeObject, TextObject } from '../doc/types.ts';
 import type { Evaluated } from '../scene/evaluate.ts';
 import { lineLength, mapOutline, readPath, shapeOutline, writePath } from '../scene/outline.ts';
-import type { TextBlock } from '../text/layout.ts';
+import { type TextBlock, unbrokenWidth } from '../text/layout.ts';
 import { adjust } from './adjust.ts';
 import { setStyle } from './type.ts';
 
@@ -63,7 +63,7 @@ export function setLine(
   const now = curve?.kind === 'path' ? curve : { at: 0.5, inside: false };
   const size = sizing.mode === 'fit' && block?.lines.length ? block.size : object.style.size;
   // Width of the words for each unit of their size.
-  const wide = (block?.width ?? 0) / (block?.size || size);
+  const wide = block ? unbrokenWidth(block) : 0;
   const outline = mapOutline(readPath(path) ?? [], (x, y) => [x / 1000, (y / 1000) * tall]);
   const long = lineLength(outline) || 1;
   // A little longer than the words, or the last letter would hang over the end.

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { FORMATS } from '../src/doc/formats.ts';
 import { LAYOUT_GROUPS, LAYOUTS, layoutOf } from '../src/doc/layouts.ts';
 import { readDoc } from '../src/doc/read.ts';
-import type { Doc, TextObject } from '../src/doc/types.ts';
+import type { Doc, LayoutChoice, TextObject } from '../src/doc/types.ts';
 import * as act from '../src/editor/actions.ts';
 import { edgesOf } from '../src/editor/geometry.ts';
 import * as pages from '../src/editor/page.ts';
@@ -122,8 +122,10 @@ describe('the artist in a size of its own', () => {
   };
 
   it('is one of the small lines until a sheet asks for more', () => {
+    // The sheet the studio opens with does ask for more.
+    const { artist: _, ...layout } = titled('Ballast').layout as LayoutChoice;
     for (const { id } of LAYOUTS) {
-      const doc = laid(titled('Ballast'), id);
+      const doc = laid({ ...titled('Ballast'), layout }, id);
       if (see(doc).objects.get('artist')?.hidden) continue;
       expect(sizeOf(doc, 'artist'), id).toBeCloseTo(1, 6);
       // Asked for the size it has anyway, nothing moves.

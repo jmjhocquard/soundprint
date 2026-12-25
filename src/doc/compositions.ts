@@ -11,10 +11,10 @@ export const MODERN: readonly LayoutSpec[] = [
     name: 'Centred',
     hint: 'Everything on one axis: art, title, small lines.',
     arrange(desk) {
-      const { width, height, margin, wide, short, size, cap, step } = desk;
+      const { width, height, margin, wide, short, size, cap } = desk;
       const room = width - margin * 2;
       const lines = desk.clusterLines(room);
-      const foot = height - margin - Math.max(0, lines - 1) * step;
+      const foot = height - margin - desk.clusterDrop(room);
       const title = desk.fit(
         { width: room * 0.86, height: height * (wide ? 0.2 : 0.15), lines: 2 },
         { align: 'centre' },
@@ -309,10 +309,11 @@ export const MODERN: readonly LayoutSpec[] = [
     name: 'Round',
     hint: 'The title on a ring around the art, as on the label of a record.',
     arrange(desk) {
-      const { width, height, margin, wide, short, step, cap } = desk;
+      const { width, height, margin, wide, short, cap } = desk;
       const across = width - margin * 2;
       const lines = wide ? 0 : desk.clusterLines(across);
-      const foot = lines ? cap + desk.clusterLift(across) + (lines - 1) * step + margin * 0.7 : 0;
+      const drop = lines ? desk.clusterDrop(across) : 0;
+      const foot = lines ? cap + desk.clusterLift(across) + drop + margin * 0.7 : 0;
       const side = Math.min(width, height - foot) - margin * 1.4;
       const x = wide ? width - margin * 0.7 - side / 2 : width / 2;
       const y = (height - foot) / 2;
@@ -324,7 +325,7 @@ export const MODERN: readonly LayoutSpec[] = [
         const room = width - side - margin * 3;
         const items = desk.within(desk.captions, room, height * 0.6);
         desk.stack(items, margin, height - margin, room, { from: 'bottom' });
-      } else desk.cluster(margin, height - margin - (lines - 1) * step, width - margin * 2);
+      } else desk.cluster(margin, height - margin - drop, across);
     },
   },
   {

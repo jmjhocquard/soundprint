@@ -287,9 +287,19 @@ export class Desk {
     return this.#natural(object, this.size * scale).width;
   }
 
-  /** A caption on one line, or two when that saves words from being cut. */
+  /** A caption on one line, or two when that saves words from being cut. A name can take three. */
   wrap(caption: Caption, width: number): SetCaption {
-    return this.#within(caption, width, { mode: 'width', even: true, lines: 2 });
+    return this.#whole(caption, (lines) =>
+      this.#within(caption, width, { mode: 'width', even: true, lines }),
+    );
+  }
+
+  #whole({ object }: Caption, set: (lines: number) => SetCaption): SetCaption {
+    const two = set(2);
+    if (!this.modern || object.role !== 'artist' || !two.block.overflows) return two;
+    const three = set(3);
+    // One word that is too wide gains nothing from another line.
+    return three.block.overflows ? two : three;
   }
 
   /** A caption on one line, cut where it does not fit. */
@@ -313,7 +323,7 @@ export class Desk {
       const oneLine = Math.min(this.size * scale, whole * 0.999);
       if (oneLine >= this.size * Math.min(scale, 1.4)) return at(oneLine);
       const least = Math.max(1, oneLine / this.size);
-      for (const share of sizing.mode === 'width' && sizing.lines === 1 ? [] : [1, 0.75, 0.5]) {
+      for (const share of sizing.mode === 'width' && sizing.lines === 1 ? [] : SHARES) {
         const size = this.size * (least + (scale - least) * share);
         const set = at(size);
         if (!set.block.overflows) return set;
@@ -418,13 +428,13 @@ export class Desk {
   /** Captions side by side in the middle of a width, on as many lines as they need. */
   cluster(x: number, baseline: number, width: number, change: { fill?: Paint } = {}): number {
     let at = baseline;
-    for (const { items, used } of this.#clusters(width)) {
+    for (const { items, used, step } of this.#clusters(width)) {
       let left = x + (width - used) / 2;
       for (const { item, wide } of items) {
         this.put(this.single(item, Math.min(wide * 1.001, width)), left, at, change);
         left += wide + this.size * CLUSTER_GAP;
       }
-      at += this.step;
+      at += step;
     }
     return at;
   }
@@ -432,6 +442,12 @@ export class Desk {
   /** How many lines a cluster takes. */
   clusterLines(width: number): number {
     return this.#clusters(width).length;
+  }
+
+  /** From the first baseline of a cluster to its last. */
+  clusterDrop(width: number): number {
+    const steps = this.#clusters(width).slice(0, -1);
+    return steps.reduce((sum, { step }) => sum + step, 0);
   }
 
   #clusters(width: number) {
@@ -450,7 +466,11 @@ export class Desk {
     const second = rows[1]?.items ?? [];
     const [only] = second;
     const alone = second.length === 1 && only && this.facts.includes(only.item);
-    return rows.slice(0, alone ? 1 : 2);
+    return rows.slice(0, alone ? 1 : 2).map((row) => {
+      const largest = Math.max(...row.items.map(({ item }) => item.scale));
+      // Room for what hangs below a large name, as in a stack.
+      return { ...row, step: this.step + (largest - 1) * this.size * 0.35 };
+    });
   }
 
   /** The same as `rowLift`, for the first line of a cluster. */
@@ -566,15 +586,17 @@ export class Desk {
   #rows(width: number): SetCaption[] {
     return this.captions.map((caption) => {
       const { object, row, scale } = caption;
-      const sizing: Sizing = { mode: 'width', even: true, lines: 2 };
-      if (scale > 1) {
-        const large = this.#within(caption, width, sizing, row);
-        if (large.size > this.size) return large;
-      }
-      const leading = object.style.leading * TABLE_STEP;
-      const style = { size: this.size, leading };
-      const block = this.#set(object, { text: row, style, sizing, width, height: 0 });
-      return { object, block, sizing, text: row, size: this.size, leading };
+      return this.#whole(caption, (lines) => {
+        const sizing: Sizing = { mode: 'width', even: true, lines };
+        if (scale > 1) {
+          const large = this.#within(caption, width, sizing, row);
+          if (large.size > this.size) return large;
+        }
+        const leading = object.style.leading * TABLE_STEP;
+        const style = { size: this.size, leading };
+        const block = this.#set(object, { text: row, style, sizing, width, height: 0 });
+        return { object, block, sizing, text: row, size: this.size, leading };
+      });
     });
   }
 
@@ -607,6 +629,8 @@ export class Desk {
 
 const ROUND: readonly string[] = ['orbit/groove', 'orbit/halo', 'orbit/needles', 'field/rings'];
 const TABLE_STEP = 1.15;
+/** How much of its extra size a name that does not fit tries to keep, step by step. */
+const SHARES = [1, 0.85, 0.7, 0.55, 0.4, 0.3, 0.2, 0.1];
 /** A title is one from this size on, in sizes of the small lines. */
 const LEAST_TITLE = 4;
 /** Between captions of a cluster, in type sizes. */

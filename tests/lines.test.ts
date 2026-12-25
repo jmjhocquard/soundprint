@@ -6,6 +6,7 @@ import { adjust } from '../src/editor/adjust.ts';
 import { LINES, lineOf, putOnShape, setLine } from '../src/editor/lines.ts';
 import { newShape } from '../src/editor/make.ts';
 import { find, insert } from '../src/editor/tree.ts';
+import { setCurve } from '../src/editor/type.ts';
 import { type Evaluated, evaluate } from '../src/scene/evaluate.ts';
 import {
   eachPoint,
@@ -16,7 +17,7 @@ import {
   writePath,
 } from '../src/scene/outline.ts';
 import type { PathNode } from '../src/scene/types.ts';
-import type { Typefaces } from '../src/text/layout.ts';
+import { type TextBlock, type Typefaces, unbrokenWidth } from '../src/text/layout.ts';
 import { PRESETS } from '../src/v1/presets.ts';
 import { openingSettings } from '../src/v1/settings.ts';
 import { demoMap } from './support/sounds.ts';
@@ -60,6 +61,25 @@ describe('lines for a text', () => {
       expect(readPath(writePath(readPath(path) ?? []))).toEqual(readPath(path));
       expect(lineOf(path)?.id).toBe(id);
     }
+  });
+
+  it('count the words of all lines, because on a curve they are one', () => {
+    const start = sheet('The long slow train that never quite arrives');
+    const block = see(start).blocks.get('title') as TextBlock;
+    expect(block.lines.length).toBeGreaterThan(1);
+    expect(unbrokenWidth(block) * block.size).toBeGreaterThan(block.width * 1.5);
+    const bent = (kind: 'circle' | 'arc') => {
+      const doc = change(start, (object, { blocks }) =>
+        setCurve(object, kind, blocks.get('title'), start.page),
+      );
+      return { width: see(doc).blocks.get('title')?.width ?? 0, place: titleOf(doc).place };
+    };
+    const round = bent('circle');
+    expect(round.width).toBeLessThan(round.place.width * Math.PI);
+    expect(bent('arc').width).toBeLessThan(start.page.width);
+    // A break that somebody typed stays one.
+    const typed = see(sheet('Two\nlines typed')).blocks.get('title') as TextBlock;
+    expect(unbrokenWidth(typed) * typed.size).toBeCloseTo(typed.width, 6);
   });
 
   it('hold all the words, on the sheet, and are kept in the file', () => {

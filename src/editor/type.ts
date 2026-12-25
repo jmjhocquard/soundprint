@@ -2,7 +2,7 @@ import type { Align, Curve, Doc, Leaf, Page, Sizing, TextObject, TextStyle } fro
 import type { CatalogueFace, CatalogueFamily, FontAxis } from '../fonts/catalogue.ts';
 import { nearestFace } from '../fonts/library.ts';
 import type { Evaluated } from '../scene/evaluate.ts';
-import type { TextBlock } from '../text/layout.ts';
+import { type TextBlock, unbrokenWidth } from '../text/layout.ts';
 import { adjust } from './adjust.ts';
 
 /** What a person does to the type of a text. Each takes the object as it is seen. */
@@ -252,10 +252,14 @@ export function setCurve(
     ...setStyle(rest, { size }),
     ...(object.sizing.mode === 'fit' && { sizing: { mode: 'natural' } as const }),
   };
-  if (kind === 'arc') return { ...free, curve: { kind, bend: 30 } };
+  const wide = block ? unbrokenWidth(block) : 0;
+  if (kind === 'arc') {
+    // A title of several lines becomes one, which has to stay on the sheet.
+    const most = wide > 0 ? (page.width * 0.9) / wide : size;
+    return { ...setStyle(free, { size: Math.min(size, most) }), curve: { kind, bend: 30 } };
+  }
   // Large enough for the words to go most of the way round, but never larger
   // than the sheet has room for. Then it is the words that give way.
-  const wide = (block?.width ?? 0) / (block?.size || size);
   const short = Math.min(page.width, page.height);
   const across = Math.min(Math.max(((wide * size) / Math.PI) * 1.2, size * 3), short * 0.6);
   const type = Math.min(size, across / 3, wide > 0 ? (across * Math.PI * 0.85) / wide : size);
