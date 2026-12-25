@@ -170,3 +170,81 @@ test('says that a sound is open', async ({ studio }) => {
   await studio.getByLabel('Audio file').setInputFiles(await toneFile());
   await expect(told(studio)).toContainText(' is open.');
 });
+
+test('opens the menu about what is selected, wherever the browser puts it', async ({ studio }) => {
+  await names(studio).last().focus();
+  await studio.keyboard.press('Enter');
+  const mark = studio.locator('.mark-selected');
+  await expect(mark).toHaveCount(1);
+  const id = await mark.getAttribute('data-id');
+  // What the menu key sends: an event with a point, often the middle, and no press before it.
+  await stage(studio).focus();
+  await stage(studio).evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const [clientX, clientY] = [x + width / 2, y + height / 2];
+    element.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY }),
+    );
+  });
+  await expect(studio.getByRole('menu')).toBeVisible();
+  await studio.keyboard.press('Escape');
+  await expect(studio.getByRole('menu')).toHaveCount(0);
+  await expect(mark).toHaveCount(1);
+  expect(await mark.getAttribute('data-id')).toBe(id);
+});
+
+test('gives the focus back to the menu that opened a window', async ({ studio }) => {
+  const menu = studio.locator('.header .sound');
+  for (const [item, title] of [
+    ['Documents', 'Documents'],
+    ['Series', 'Series'],
+    [/^Help and shortcuts/, 'Help and shortcuts'],
+  ] as const) {
+    await menu.focus();
+    await studio.keyboard.press('Enter');
+    await studio.getByRole('menuitem', { name: item }).focus();
+    await studio.keyboard.press('Enter');
+    const shown = studio.getByRole('dialog', { name: title });
+    await expect(shown).toBeVisible();
+    await expect(studio.getByRole('menu')).toHaveCount(0);
+    await studio.keyboard.press('Escape');
+    await expect(shown).toHaveCount(0);
+    await expect(menu).toBeFocused();
+  }
+});
+
+for (const [width, height] of [
+  [823, 514],
+  [320, 256],
+] as const) {
+  test(`hides nothing that has the focus in Series, at ${width} by ${height}`, async ({
+    studio,
+  }) => {
+    await studio.locator('.header .sound').click();
+    await studio.getByRole('menuitem', { name: 'Series', exact: true }).click();
+    const series = studio.getByRole('dialog', { name: 'Series' });
+    await expect(series).toBeVisible();
+    await studio.setViewportSize({ width, height });
+    /** What has the focus, and whether something else lies over the middle of it. */
+    const look = () =>
+      series.evaluate((dialog) => {
+        const element = document.activeElement;
+        if (!element || !dialog.contains(element)) return null;
+        const box = element.getBoundingClientRect();
+        const over = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        const seen = !!over && !!(element.parentElement ?? element).contains(over);
+        const name = element.getAttribute('aria-label') || element.textContent || element.id;
+        return { name: `${element.tagName} ${name}`, seen };
+      });
+    const stops = new Map<string, boolean>();
+    for (const key of ['Tab', 'Shift+Tab']) {
+      for (let i = 0; i < 40; i++) {
+        await studio.keyboard.press(key);
+        const stop = await look();
+        if (stop) stops.set(`${key}: ${stop.name}`, stop.seen);
+      }
+    }
+    expect(stops.size).toBeGreaterThan(10);
+    expect([...stops].filter(([, seen]) => !seen).map(([name]) => name)).toEqual([]);
+  });
+}
