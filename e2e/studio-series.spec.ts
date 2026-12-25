@@ -34,7 +34,7 @@ async function open(page: Page): Promise<void> {
   await expect(dialog(page)).toBeVisible();
 }
 async function close(page: Page): Promise<void> {
-  await dialog(page).getByRole('button', { name: 'Close' }).click();
+  await dialog(page).getByRole('button', { name: 'Close' }).first().click();
   await expect(dialog(page)).toBeHidden();
 }
 async function choose(page: Page, sheet: number, what: string): Promise<void> {

@@ -375,8 +375,8 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ cut: { wght: 600 }, text: 'dm-mono', uses: WALL },
       },
       {
-        ...{ id: 'depth-sounding', name: 'Depth sounding', art: 'phase/column', by: 'one' },
-        ...{ params: { count: 48 }, palette: 'blue-room' },
+        ...{ id: 'depth-sounding', name: 'Depth sounding', art: 'phase/column', by: 'level' },
+        ...{ params: { count: 48 }, ramp: ['hues', 10], palette: 'bone-on-black' },
         ...{ layout: 'column', font: 'archivo', cut: { wght: 500 }, text: 'fragment-mono' },
         ...{ uses: WALL },
       },
