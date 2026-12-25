@@ -1,0 +1,588 @@
+import type { InkMode } from '../art/inks.ts';
+import type { Reading } from '../art/passage.ts';
+import type { Params } from '../art/types.ts';
+import type { TextCase } from '../doc/types.ts';
+
+/** What a preset is good for. It fits every sheet, but was looked at on these. */
+export const USES = ['Sleeve', 'Poster', 'Gallery print', 'Flyer', 'Programme'] as const;
+export type Use = (typeof USES)[number];
+
+/**
+ * A composition: what is drawn, in which colours, how it is laid out, set and
+ * printed. It is made into ordinary objects, so all of it can be changed.
+ */
+export interface Recipe {
+  id: string;
+  name: string;
+  /** Family and form of the artwork, such as `optic/beat`. */
+  art: string;
+  /** Settings that differ from where the form starts. */
+  params?: Params;
+  reading?: Reading;
+  /** What decides the ink of a mark. */
+  by: InkMode;
+  /** A gradient of `RAMPS` in place of the inks, and how many steps it is printed in. */
+  ramp?: readonly [id: string, steps: number];
+  overprint?: boolean;
+  seed?: number;
+  palette: string;
+  layout: string;
+  /** Size of the title, as a share of the largest that fits. */
+  title?: number;
+  /** Size of the small lines, in thousandths of the short side. */
+  small?: number;
+  font: string;
+  cut?: Readonly<Record<string, number>>;
+  italic?: boolean;
+  letters?: TextCase;
+  tracking?: number;
+  leading?: number;
+  text: string;
+  /** How many of the measured figures are printed. All of them if left out. */
+  figures?: number;
+  finish?: string;
+  uses: readonly Use[];
+}
+
+export interface PresetCollection {
+  id: string;
+  name: string;
+  says: string;
+  recipes: readonly Recipe[];
+}
+
+const SLEEVE: readonly Use[] = ['Sleeve'];
+const POSTER: readonly Use[] = ['Poster'];
+const BOTH: readonly Use[] = ['Sleeve', 'Poster'];
+const WALL: readonly Use[] = ['Gallery print'];
+const FLYER: readonly Use[] = ['Flyer', 'Poster'];
+const HALL: readonly Use[] = ['Programme', 'Poster'];
+
+/** After schools and habits of printing, never after one work or one brand. */
+export const COLLECTIONS: readonly PresetCollection[] = [
+  {
+    id: 'swiss',
+    name: 'Swiss Modernism',
+    says: 'A grid, one grotesque and one loud colour.',
+    recipes: [
+      {
+        ...{ id: 'tonhalle', name: 'Tonhalle', art: 'chord/nest', by: 'one' },
+        ...{ palette: 'red-square', layout: 'modules', font: 'inter', cut: { wght: 700 } },
+        ...{ tracking: -0.045, leading: 0.95, text: 'inter', figures: 4, uses: HALL },
+      },
+      {
+        ...{ id: 'platform-nine', name: 'Platform nine', art: 'wave/comb', by: 'section' },
+        ...{ palette: 'timetable', layout: 'strip', font: 'schibsted-grotesk' },
+        ...{ cut: { wght: 800 }, tracking: -0.04, text: 'ibm-plex-sans', uses: POSTER },
+      },
+      {
+        ...{ id: 'lakeside', name: 'Lakeside', art: 'optic/shift', by: 'section' },
+        ...{ palette: 'lake', layout: 'flush', font: 'work-sans', cut: { wght: 600 } },
+        ...{ tracking: -0.05, leading: 0.92, text: 'work-sans', figures: 3, uses: HALL },
+      },
+      {
+        ...{ id: 'white-cross', name: 'White on red', art: 'pulse/quarters', by: 'one' },
+        ...{ palette: 'red-ground', layout: 'plate', font: 'archivo', cut: { wght: 700 } },
+        ...{ tracking: -0.04, text: 'archivo', figures: 3, uses: BOTH },
+      },
+    ],
+  },
+  {
+    id: 'letters',
+    name: 'Experimental Typography',
+    says: 'Letterforms that do half of the drawing.',
+    recipes: [
+      {
+        ...{ id: 'lava-lamp', name: 'Lava lamp', art: 'liquid/drops', by: 'one' },
+        ...{ palette: 'marmalade', layout: 'loud', font: 'pilowlava', text: 'space-grotesk' },
+        ...{ figures: 2, uses: POSTER },
+      },
+      {
+        ...{ id: 'murmur', name: 'Murmur', art: 'field/veil', by: 'one' },
+        ...{ palette: 'lilac-issue', layout: 'column', font: 'le-murmure', text: 'spectral' },
+        ...{ leading: 0.86, uses: POSTER },
+      },
+      {
+        ...{ id: 'shutter', name: 'Shutter', art: 'optic/nest', by: 'one' },
+        ...{ palette: 'one-black', layout: 'split', font: 'facade', text: 'fragment-mono' },
+        ...{ figures: 3, uses: POSTER },
+      },
+      {
+        ...{ id: 'odd-voice', name: 'Odd voice', art: 'script/signs', by: 'section' },
+        ...{ palette: 'salmon-pages', layout: 'overhang', font: 'savate', text: 'work-sans' },
+        ...{ figures: 4, uses: POSTER },
+      },
+    ],
+  },
+  {
+    id: 'japan',
+    name: 'Japanese Editorial',
+    says: 'Obi strips, dyed cloth and much quiet paper.',
+    recipes: [
+      {
+        ...{ id: 'indigo-obi', name: 'Indigo obi', art: 'tiles/fans', by: 'section' },
+        ...{ palette: 'indigo-dye', layout: 'obi', font: 'zen-antique', text: 'zen-kurenaido' },
+        ...{ uses: SLEEVE },
+      },
+      {
+        ...{ id: 'seal', name: 'Seal', art: 'polar/burst', by: 'one' },
+        ...{ palette: 'vermilion', layout: 'mat', font: 'yuji-boku', text: 'kaisei-decol' },
+        ...{ uses: WALL },
+      },
+      {
+        ...{ id: 'summer-lantern', name: 'Summer lantern', art: 'wave/column', by: 'level' },
+        ...{ palette: 'night-festival', layout: 'spine', font: 'dela-gothic-one' },
+        ...{ text: 'zen-kurenaido', figures: 3, uses: POSTER },
+      },
+      {
+        ...{ id: 'moss-garden', name: 'Moss garden', art: 'mosaic/stones', by: 'level' },
+        ...{ palette: 'plum-and-moss', layout: 'open', font: 'kaisei-decol' },
+        ...{ text: 'klee-one', figures: 2, uses: WALL },
+      },
+    ],
+  },
+  {
+    id: 'jazz',
+    name: 'Modern Jazz',
+    says: 'Two inks, tight type and a figure cut with scissors.',
+    recipes: [
+      {
+        ...{ id: 'late-set', name: 'Late set', art: 'blocks/halves', by: 'section' },
+        ...{ palette: 'blue-hour', layout: 'columns', font: 'league-gothic', letters: 'lower' },
+        ...{ text: 'work-sans', figures: 4, uses: SLEEVE },
+      },
+      {
+        ...{ id: 'quartet', name: 'Quartet', art: 'hatch/vessels', by: 'section' },
+        ...{ palette: 'midnight-quartet', layout: 'masthead', font: 'bodoni', italic: true },
+        ...{ text: 'jost', uses: SLEEVE },
+      },
+      {
+        ...{ id: 'cool-side', name: 'Cool side', art: 'ribbon/river', by: 'section' },
+        ...{ palette: 'cool-session', layout: 'plate', font: 'league-spartan', letters: 'lower' },
+        ...{ cut: { wght: 700 }, tracking: -0.05, text: 'league-spartan', uses: SLEEVE },
+      },
+      {
+        ...{ id: 'brass-section', name: 'Brass section', art: 'pulse/moons', by: 'level' },
+        ...{ palette: 'brass', layout: 'band', font: 'alfa-slab-one', text: 'zilla-slab' },
+        ...{ finish: 'newsprint', uses: BOTH },
+      },
+    ],
+  },
+  {
+    id: 'ambient',
+    name: 'Ambient Editions',
+    says: 'Slow drawings, pale inks and small words.',
+    recipes: [
+      {
+        ...{ id: 'weather-station', name: 'Weather station', art: 'raster/contour', by: 'level' },
+        ...{ palette: 'fog', layout: 'caption', font: 'instrument-serif', italic: true },
+        ...{ text: 'instrument-sans', figures: 2, uses: WALL },
+      },
+      {
+        ...{ id: 'dawn-chorus', name: 'Dawn chorus', art: 'grain/planets', by: 'level' },
+        ...{ palette: 'airfield-at-dawn', layout: 'sleeve', font: 'cormorant' },
+        ...{ cut: { wght: 400 }, text: 'cormorant', small: 19, figures: 2, uses: SLEEVE },
+      },
+      {
+        ...{ id: 'ice-core', name: 'Ice core', art: 'strata/registers', by: 'level' },
+        ...{ palette: 'under-ice', layout: 'mat', font: 'italiana', text: 'manrope', uses: WALL },
+      },
+      {
+        ...{ id: 'long-grass', name: 'Long grass', art: 'trails/plumes', by: 'pitch' },
+        ...{ palette: 'slow-green', layout: 'bare', font: 'forum', text: 'spectral' },
+        ...{ finish: 'rag', uses: WALL },
+      },
+    ],
+  },
+  {
+    id: 'techno',
+    name: 'Underground Techno',
+    says: 'Copied flyers, hard rhythm and no pictures.',
+    recipes: [
+      {
+        ...{ id: 'basement', name: 'Basement', art: 'raster/switch', by: 'one' },
+        ...{ palette: 'bone-on-black', layout: 'loud', font: 'special-gothic-expanded-one' },
+        ...{ letters: 'upper', tracking: -0.03, leading: 0.9, text: 'jetbrains-mono' },
+        ...{ finish: 'copy', uses: FLYER },
+      },
+      {
+        ...{ id: 'phosphor-room', name: 'Phosphor room', art: 'raster/halftone', by: 'one' },
+        ...{ palette: 'phosphor', layout: 'index', font: 'departure-mono' },
+        ...{ letters: 'upper', text: 'departure-mono', uses: FLYER },
+      },
+      {
+        ...{ id: 'four-to-the-floor', name: 'Four to the floor', art: 'modules/stack', by: 'one' },
+        ...{ palette: 'hazard', layout: 'spine', font: 'tanklager', letters: 'upper' },
+        ...{ text: 'monaspace-krypton', figures: 3, uses: FLYER },
+      },
+      {
+        ...{ id: 'broken-signal', name: 'Broken signal', art: 'raster/zebra', by: 'section' },
+        ...{ palette: 'signal', layout: 'overhang', font: 'rubik-glitch', letters: 'upper' },
+        ...{ text: 'jetbrains-mono', uses: FLYER },
+      },
+    ],
+  },
+  {
+    id: 'brutalist',
+    name: 'Brutalist Posters',
+    says: 'Raw size, raw paper, nothing softened.',
+    recipes: [
+      {
+        ...{ id: 'poured-concrete', name: 'Poured concrete', art: 'blocks/plan', by: 'section' },
+        ...{ palette: 'concrete', layout: 'loud', font: 'anton', letters: 'upper' },
+        ...{ leading: 0.98, text: 'space-mono', finish: 'copy', uses: POSTER },
+      },
+      {
+        ...{ id: 'formwork', name: 'Formwork', art: 'strata/moments', by: 'one' },
+        ...{ params: { rows: 34, relief: 90, lean: 0, soften: 0, weight: 5.5, hatch: 0 } },
+        ...{ palette: 'board-marks', layout: 'split', font: 'mattone', letters: 'upper' },
+        ...{ text: 'dm-mono', uses: POSTER },
+      },
+      {
+        ...{ id: 'warning-tape', name: 'Warning tape', art: 'coil/maze', by: 'one' },
+        ...{ palette: 'timetable', layout: 'band', font: 'rubik-mono-one', letters: 'upper' },
+        ...{ tracking: -0.06, text: 'space-mono', uses: POSTER },
+      },
+      {
+        ...{ id: 'red-alarm', name: 'Red alarm', art: 'polar/bends', by: 'section' },
+        ...{ palette: 'raw-red', layout: 'masthead', font: 'boldonse', letters: 'upper' },
+        ...{ text: 'ibm-plex-mono', uses: POSTER },
+      },
+    ],
+  },
+  {
+    id: 'riso',
+    name: 'Risograph Editions',
+    says: 'Two drums, a little out of place.',
+    recipes: [
+      {
+        ...{ id: 'second-drum', name: 'Second drum', art: 'liquid/ripple', by: 'section' },
+        ...{ overprint: true, palette: 'pink-and-blue', layout: 'plate', font: 'cooper' },
+        ...{ text: 'dm-sans', finish: 'riso', uses: BOTH },
+      },
+      {
+        ...{ id: 'paper-jam', name: 'Paper jam', art: 'diagram/montage', by: 'section' },
+        ...{ overprint: true, palette: 'teal-and-orange', layout: 'columns' },
+        ...{ font: 'bricolage-grotesque', cut: { wght: 800 }, text: 'newsreader' },
+        ...{ finish: 'riso', uses: BOTH },
+      },
+      {
+        ...{ id: 'violet-hour', name: 'Violet hour', art: 'orbit/halo', by: 'level' },
+        ...{ overprint: true, palette: 'violet-drum', layout: 'centred', font: 'fraunces' },
+        ...{ cut: { wght: 700 }, text: 'dm-sans', figures: 3, finish: 'riso', uses: SLEEVE },
+      },
+      {
+        ...{ id: 'sunflower-press', name: 'Sunflower press', art: 'mosaic/shards', by: 'section' },
+        ...{ overprint: true, palette: 'sunflower-drum', layout: 'label', font: 'chunk' },
+        ...{ text: 'work-sans', finish: 'riso', uses: BOTH },
+      },
+    ],
+  },
+  {
+    id: 'bauhaus',
+    name: 'Bauhaus Geometry',
+    says: 'Circles, bars and primary colours put to work.',
+    recipes: [
+      {
+        ...{ id: 'workshop-week', name: 'Workshop week', art: 'modules/construct', by: 'section' },
+        ...{ palette: 'workshop', layout: 'flush', font: 'jost', cut: { wght: 700 } },
+        ...{ letters: 'lower', tracking: -0.03, text: 'jost', uses: POSTER },
+      },
+      {
+        ...{ id: 'loom-hall', name: 'Loom hall', art: 'loom/cloth', by: 'section' },
+        ...{ palette: 'weaving-room', layout: 'plate', font: 'josefin-sans' },
+        ...{ cut: { wght: 700 }, letters: 'lower', text: 'josefin-sans', uses: WALL },
+      },
+      {
+        ...{ id: 'blue-disc-ballet', name: 'Disc ballet', art: 'chord/nest', by: 'section' },
+        ...{ params: { moments: 9, weight: 80 }, palette: 'blue-disc', layout: 'round' },
+        ...{ font: 'league-spartan', cut: { wght: 800 }, letters: 'lower' },
+        ...{ text: 'league-spartan', figures: 3, uses: SLEEVE },
+      },
+      {
+        ...{ id: 'grey-stage-play', name: 'Stage plan', art: 'pulse/quarters', by: 'section' },
+        ...{ params: { merge: 3, turn: 0 }, palette: 'grey-stage', layout: 'overhang' },
+        ...{ font: 'staatliches', letters: 'upper', text: 'jost', uses: HALL },
+      },
+    ],
+  },
+  {
+    id: 'optical',
+    name: 'Optical Art',
+    says: 'Lines that will not lie flat.',
+    recipes: [
+      {
+        ...{ id: 'standing-wave', name: 'Standing wave', art: 'optic/beat', by: 'one' },
+        ...{ palette: 'one-black', layout: 'sleeve', font: 'syne', cut: { wght: 800 } },
+        ...{ text: 'inter', figures: 2, uses: BOTH },
+      },
+      {
+        ...{ id: 'dazzle-ship', name: 'Dazzle ship', art: 'raster/zebra', by: 'one' },
+        ...{ params: { strips: 1, soften: 70 }, palette: 'press', layout: 'label' },
+        ...{ font: 'unbounded', cut: { wght: 700 }, letters: 'upper', text: 'manrope' },
+        ...{ uses: BOTH },
+      },
+      {
+        ...{ id: 'drum-tunnel', name: 'Drum tunnel', art: 'optic/nest', by: 'section' },
+        ...{ params: { twist: 32, across: 22 }, palette: 'magenta-sky', layout: 'bare' },
+        ...{ font: 'monoton', text: 'jost', uses: WALL },
+      },
+      {
+        ...{ id: 'slipped-grid', name: 'Slipped grid', art: 'optic/shift', by: 'one' },
+        ...{ params: { corners: 3, across: 19, lined: 90 }, palette: 'cobalt', layout: 'mat' },
+        ...{ font: 'krona-one', text: 'manrope', uses: WALL },
+      },
+    ],
+  },
+  {
+    id: 'spectral',
+    name: 'Spectral Studies',
+    says: 'The sound sorted by pitch and laid open.',
+    recipes: [
+      {
+        ...{ id: 'warm-spectrum', name: 'Warm spectrum', art: 'raster/halftone', by: 'level' },
+        ...{ params: { pitch: 120, angle: 0, soften: 6 }, ramp: ['embers', 9] },
+        ...{ palette: 'graphite', layout: 'strip', font: 'space-grotesk', cut: { wght: 500 } },
+        ...{ tracking: -0.04, text: 'space-mono', uses: WALL },
+      },
+      {
+        ...{ id: 'partials', name: 'Partials', art: 'strata/registers', by: 'pitch' },
+        ...{ ramp: ['hues', 12], palette: 'proof', layout: 'index', font: 'geist' },
+        ...{ cut: { wght: 600 }, tracking: -0.05, text: 'geist-mono', uses: HALL },
+      },
+      {
+        ...{ id: 'night-spectrum', name: 'Night spectrum', art: 'field/eddies', by: 'pitch' },
+        ...{ ramp: ['hues', 10], palette: 'signal', layout: 'caption', font: 'sora' },
+        ...{ cut: { wght: 600 }, text: 'dm-mono', figures: 3, uses: WALL },
+      },
+      {
+        ...{ id: 'depth-sounding', name: 'Depth sounding', art: 'raster/contour', by: 'level' },
+        ...{ params: { levels: 20, soften: 40, weight: 3.4 }, ramp: ['light', 10] },
+        ...{ palette: 'blue-room', layout: 'column', font: 'archivo', cut: { wght: 500 } },
+        ...{ text: 'fragment-mono', uses: WALL },
+      },
+    ],
+  },
+  {
+    id: 'data',
+    name: 'Data Art',
+    says: 'Measurements first, set like a report.',
+    recipes: [
+      {
+        ...{ id: 'field-report', name: 'Field report', art: 'score/arcs', by: 'section' },
+        ...{ palette: 'mint', layout: 'index', font: 'ibm-plex-sans', cut: { wght: 600 } },
+        ...{ tracking: -0.03, text: 'ibm-plex-mono', uses: HALL },
+      },
+      {
+        ...{ id: 'recurrence', name: 'Recurrence', art: 'score/weave', by: 'section' },
+        ...{ palette: 'newsprint', layout: 'column', font: 'martian-mono' },
+        ...{ cut: { wght: 400, wdth: 100 }, tracking: -0.06, text: 'martian-mono' },
+        ...{ small: 13, uses: HALL },
+      },
+      {
+        ...{ id: 'amber-terminal', name: 'Amber terminal', art: 'phase/sheet', by: 'level' },
+        ...{ palette: 'amber-screen', layout: 'modules', font: 'vt323', letters: 'upper' },
+        ...{ text: 'vt323', small: 22, uses: FLYER },
+      },
+      {
+        ...{ id: 'patch-list', name: 'Patch list', art: 'wave/pen', by: 'section' },
+        ...{ palette: 'patch-bay', layout: 'strip', font: 'space-mono', cut: { wght: 700 } },
+        ...{ tracking: -0.05, text: 'space-mono', small: 15, uses: BOTH },
+      },
+    ],
+  },
+  {
+    id: 'gallery',
+    name: 'Minimal Gallery',
+    says: 'One figure, one label, a white wall.',
+    recipes: [
+      {
+        ...{ id: 'single-line', name: 'Single line', art: 'phase/figure', by: 'one' },
+        ...{ params: { count: 1, length: 60, weight: 2.4 }, palette: 'one-black' },
+        ...{ layout: 'open', font: 'instrument-sans', cut: { wght: 500 }, title: 0.6 },
+        ...{ text: 'instrument-sans', figures: 1, uses: WALL },
+      },
+      {
+        ...{ id: 'red-dot', name: 'Red dot', art: 'coil/beads', by: 'level' },
+        ...{ palette: 'a-single-red', layout: 'mat', font: 'work-sans', cut: { wght: 400 } },
+        ...{ text: 'work-sans', figures: 1, uses: WALL },
+      },
+      {
+        ...{ id: 'blue-study', name: 'Blue study', art: 'field/rings', by: 'one' },
+        ...{ palette: 'blue-room', layout: 'caption', font: 'eb-garamond', italic: true },
+        ...{ text: 'eb-garamond', small: 18, figures: 2, uses: WALL },
+      },
+      {
+        ...{ id: 'black-room', name: 'Black room', art: 'orbit/groove', by: 'one' },
+        ...{ palette: 'bone-on-black', layout: 'centred', title: 0.45, font: 'poiret-one' },
+        ...{ text: 'raleway', figures: 1, uses: WALL },
+      },
+    ],
+  },
+  {
+    id: 'psychedelic',
+    name: 'Psychedelic',
+    says: 'Colours that hum against each other.',
+    recipes: [
+      {
+        ...{ id: 'liquid-show', name: 'Liquid show', art: 'liquid/pour', by: 'section' },
+        ...{ palette: 'liquid-light', layout: 'label', font: 'shrikhand', text: 'dm-sans' },
+        ...{ uses: BOTH },
+      },
+      {
+        ...{ id: 'magenta-choir', name: 'Magenta choir', art: 'field/eddies', by: 'section' },
+        ...{ params: { weight: 5, lines: 60, swell: 90 }, palette: 'magenta-sky' },
+        ...{ layout: 'masthead', font: 'gulax', text: 'space-grotesk', uses: POSTER },
+      },
+      {
+        ...{ id: 'moss-parade', name: 'Moss parade', art: 'ribbon/braid', by: 'section' },
+        ...{ palette: 'moss-dream', layout: 'overhang', font: 'basteleur', text: 'eb-garamond' },
+        ...{ small: 19, uses: POSTER },
+      },
+      {
+        ...{ id: 'marmalade-sun', name: 'Marmalade sun', art: 'polar/burst', by: 'section' },
+        ...{ params: { x: 0, y: 0, rings: 12 }, palette: 'marmalade', layout: 'round' },
+        ...{ font: 'manosque', text: 'josefin-sans', figures: 3, uses: BOTH },
+      },
+    ],
+  },
+  {
+    id: 'editorial',
+    name: 'Contemporary Editorial',
+    says: 'Magazine covers and long headlines.',
+    recipes: [
+      {
+        ...{ id: 'cover-story', name: 'Cover story', art: 'hatch/spheres', by: 'section' },
+        ...{ palette: 'oxblood-and-sky', layout: 'masthead', font: 'gloock' },
+        ...{ tracking: -0.02, text: 'instrument-sans', uses: POSTER },
+      },
+      {
+        ...{ id: 'supplement', name: 'Supplement', art: 'mosaic/shards', by: 'level' },
+        ...{ params: { pieces: 24, tilt: 0 }, palette: 'lime-supplement', layout: 'columns' },
+        ...{ font: 'fraunces', cut: { wght: 500 }, tracking: -0.04, text: 'dm-sans' },
+        ...{ uses: POSTER },
+      },
+      {
+        ...{ id: 'pink-pages', name: 'Pink pages', art: 'script/page', by: 'one' },
+        ...{ palette: 'salmon-pages', layout: 'index', font: 'playfair-display' },
+        ...{ cut: { wght: 700 }, text: 'source-serif-4', uses: HALL },
+      },
+      {
+        ...{ id: 'lilac-interview', name: 'Lilac interview', art: 'trails/comets', by: 'section' },
+        ...{ palette: 'lilac-issue', layout: 'split', font: 'nyght-serif', text: 'geist' },
+        ...{ uses: BOTH },
+      },
+    ],
+  },
+  {
+    id: 'mono',
+    name: 'Monochrome Studies',
+    says: 'One ink, and all that can be done with it.',
+    recipes: [
+      {
+        ...{ id: 'copperplate', name: 'Copperplate', art: 'raster/engraving', by: 'one' },
+        ...{ palette: 'kraft', layout: 'plate', font: 'sorts-mill-goudy', letters: 'upper' },
+        ...{ tracking: 0.02, text: 'sorts-mill-goudy', small: 19, finish: 'rag', uses: WALL },
+      },
+      {
+        ...{ id: 'graphite-drift', name: 'Graphite drift', art: 'grain/spray', by: 'level' },
+        ...{ palette: 'graphite', layout: 'sleeve', font: 'manrope', cut: { wght: 300 } },
+        ...{ text: 'manrope', figures: 2, uses: SLEEVE },
+      },
+      {
+        ...{ id: 'black-comb', name: 'Black comb', art: 'wave/comb', by: 'one' },
+        ...{ params: { blocks: 120 }, palette: 'one-black', layout: 'bare' },
+        ...{ font: 'inter', text: 'inter', uses: WALL },
+      },
+      {
+        ...{ id: 'tied-off', name: 'Tied off', art: 'loom/knot', by: 'one' },
+        ...{ palette: 'newsprint', layout: 'centred', font: 'bodoni', text: 'jost' },
+        ...{ figures: 3, finish: 'rag', uses: WALL },
+      },
+    ],
+  },
+  {
+    id: 'sleeves',
+    name: 'Record Sleeve Editions',
+    says: 'Made for a square, with a spine and a back.',
+    recipes: [
+      {
+        ...{ id: 'locked-groove', name: 'Locked groove', art: 'orbit/needles', by: 'level' },
+        ...{ params: { x: 0, y: 0, size: 118, hole: 20 }, palette: 'orange', layout: 'bare' },
+        ...{ font: 'schibsted-grotesk', text: 'schibsted-grotesk', uses: SLEEVE },
+      },
+      {
+        ...{ id: 'side-one', name: 'Side one', art: 'orbit/groove', by: 'section' },
+        ...{ params: { turns: 14, relief: 16, weight: 70 }, palette: 'walnut', layout: 'round' },
+        ...{ font: 'limelight', letters: 'upper', text: 'josefin-sans', figures: 3, uses: SLEEVE },
+      },
+      {
+        ...{ id: 'import-copy', name: 'Import copy', art: 'coil/beads', by: 'section' },
+        ...{ palette: 'bottle', layout: 'obi', font: 'syne', cut: { wght: 700 } },
+        ...{ text: 'inter', uses: SLEEVE },
+      },
+      {
+        ...{ id: 'white-label', name: 'White label', art: 'phase/column', by: 'one' },
+        ...{ palette: 'proof', layout: 'label', font: 'special-elite', text: 'special-elite' },
+        ...{ finish: 'copy', uses: SLEEVE },
+      },
+    ],
+  },
+  {
+    id: 'festival',
+    name: 'Festival Posters',
+    says: 'Big names, seen from across the street.',
+    recipes: [
+      {
+        ...{ id: 'main-stage', name: 'Main stage', art: 'ribbon/braid', by: 'section' },
+        ...{ params: { bands: 3, stripes: 5 }, palette: 'marigold', layout: 'loud' },
+        ...{ font: 'big-shoulders', cut: { wght: 800 }, letters: 'upper', leading: 0.88 },
+        ...{ text: 'ibm-plex-mono', finish: 'screen', uses: POSTER },
+      },
+      {
+        ...{ id: 'open-air', name: 'Open air', art: 'liquid/ripple', by: 'level' },
+        ...{ palette: 'moss-dream', layout: 'band', font: 'bungee', letters: 'upper' },
+        ...{ text: 'barlow-condensed', small: 20, uses: POSTER },
+      },
+      {
+        ...{ id: 'last-train-home', name: 'Last train home', art: 'blocks/halves', by: 'level' },
+        ...{ params: { tilt: 45, areas: 12 }, palette: 'blotting', layout: 'flush' },
+        ...{ font: 'sofia-sans-extra-condensed', cut: { wght: 900 }, letters: 'upper' },
+        ...{ leading: 0.84, text: 'archivo', finish: 'screen', uses: POSTER },
+      },
+      {
+        ...{ id: 'playbill', name: 'Playbill', art: 'modules/stack', by: 'section' },
+        ...{ params: { across: 6 }, palette: 'mint', layout: 'columns', font: 'league-gothic' },
+        ...{ letters: 'upper', text: 'goudy-bookletter-1911', small: 19, uses: POSTER },
+      },
+    ],
+  },
+  {
+    id: 'archive',
+    name: 'Archive Series',
+    says: 'Catalogue cards, labels and old stock.',
+    recipes: [
+      {
+        ...{ id: 'reel-box', name: 'Reel box', art: 'score/notation', by: 'one' },
+        ...{ palette: 'kraft', layout: 'modules', font: 'courier-prime', cut: { wght: 700 } },
+        ...{ letters: 'upper', text: 'courier-prime', finish: 'newsprint', uses: HALL },
+      },
+      {
+        ...{ id: 'field-recording', name: 'Field recording', art: 'strata/moments', by: 'level' },
+        ...{ params: { lean: -26, hatch: 0, weight: 2 }, palette: 'bottle', layout: 'caption' },
+        ...{ font: 'fragment-mono', text: 'fragment-mono', figures: 3, uses: WALL },
+      },
+      {
+        ...{ id: 'black-letter-mass', name: 'Black letter', art: 'loom/knot', by: 'section' },
+        ...{ params: { threads: 4, weight: 90 }, palette: 'red-ground', layout: 'spine' },
+        ...{ font: 'grenze-gotisch', cut: { wght: 700 }, text: 'ibm-plex-sans', uses: BOTH },
+      },
+      {
+        ...{ id: 'deposit-copy', name: 'Deposit copy', art: 'raster/engraving', by: 'section' },
+        ...{ params: { pitch: 110, angle: 20, strips: 4 }, palette: 'newsprint' },
+        ...{ layout: 'split', font: 'ibm-plex-serif', cut: { wght: 500 }, text: 'ibm-plex-mono' },
+        ...{ finish: 'newsprint', uses: HALL },
+      },
+    ],
+  },
+];

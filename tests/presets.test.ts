@@ -1,0 +1,135 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { ALL_FAMILIES } from '../src/art/families.ts';
+import { openingDoc } from '../src/desk/start.ts';
+import { layoutOf } from '../src/doc/layouts.ts';
+import { readDoc } from '../src/doc/read.ts';
+import type { ArtObject, Doc } from '../src/doc/types.ts';
+import { finishOf } from '../src/editor/finish.ts';
+import { newShape } from '../src/editor/make.ts';
+import * as pages from '../src/editor/page.ts';
+import { PRESET_GROUPS, PRESETS } from '../src/editor/presets.ts';
+import { insert } from '../src/editor/tree.ts';
+import { CATALOGUE } from '../src/fonts/catalogue.ts';
+import { COLLECTIONS, USES } from '../src/presets/library.ts';
+import { evaluate, leavesOf } from '../src/scene/evaluate.ts';
+import type { Typefaces } from '../src/text/layout.ts';
+import { demoMap } from './support/sounds.ts';
+import { classicTypefaces } from './support/typefaces.ts';
+
+let faces: Typefaces;
+beforeAll(async () => {
+  faces = await classicTypefaces();
+});
+const see = (doc: Doc) => evaluate(doc, { faces, sound: () => demoMap('ballast'), art: () => [] });
+const artOf = (doc: Doc) => doc.objects.find(({ role }) => role === 'art') as ArtObject;
+
+describe('the presets', () => {
+  it('are many, each with a name of its own and in one collection', () => {
+    expect(PRESETS.length).toBeGreaterThanOrEqual(95);
+    expect(new Set(PRESETS.map(({ id }) => id)).size).toBe(PRESETS.length);
+    expect(new Set(PRESETS.map(({ name }) => name)).size).toBe(PRESETS.length);
+    for (const { name, presets } of PRESET_GROUPS) {
+      expect(presets.length, name).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it('differ in more than their colours', () => {
+    const recipes = COLLECTIONS.flatMap((collection) => collection.recipes);
+    const same = recipes.map(({ art, layout, font }) => `${art} ${layout} ${font}`);
+    expect(new Set(same).size).toBe(recipes.length);
+    // No drawing is used with one layout twice, and together they show every drawing.
+    const pairs = recipes.map(({ art, layout }) => `${art} ${layout}`);
+    expect(new Set(pairs).size).toBe(recipes.length);
+    const all = ALL_FAMILIES.flatMap(({ id, forms }) => forms.map((form) => `${id}/${form.id}`));
+    const used = new Set(PRESETS.map(({ art }) => art));
+    expect(all.filter((art) => !used.has(art))).toEqual([]);
+  });
+
+  it('only name things that exist, with settings inside their limits', () => {
+    for (const { recipes } of COLLECTIONS) {
+      for (const recipe of recipes) {
+        const { id, art, params = {}, layout, font, text, cut = {}, uses, italic } = recipe;
+        const [family, form] = art.split('/');
+        const spec = ALL_FAMILIES.find((one) => one.id === family);
+        expect(
+          spec?.forms.some((one) => one.id === form),
+          id,
+        ).toBe(true);
+        for (const [name, value] of Object.entries(params)) {
+          const param = spec?.params.find((one) => one.id === name);
+          expect(param, `${id} ${name}`).toBeDefined();
+          expect(param?.forms?.includes(form as string) ?? true, `${id} ${name}`).toBe(true);
+          expect(value, `${id} ${name}`).toBeGreaterThanOrEqual(param?.min as number);
+          expect(value, `${id} ${name}`).toBeLessThanOrEqual(param?.max as number);
+        }
+        expect(layoutOf(layout), id).toBeDefined();
+        for (const name of [font, text]) {
+          expect(
+            CATALOGUE.some((one) => one.id === name),
+            `${id} ${name}`,
+          ).toBe(true);
+        }
+        const title = CATALOGUE.find((one) => one.id === font);
+        if (italic)
+          expect(
+            title?.faces.some((face) => face.italic),
+            id,
+          ).toBe(true);
+        for (const [tag, value] of Object.entries(cut)) {
+          const axis = title?.axes.find((one) => one.tag === tag);
+          const cuts = title?.faces.map(({ weight }) => weight);
+          const fits = axis ? value >= axis.min && value <= axis.max : cuts?.includes(value);
+          expect(fits, `${id} ${tag} ${value}`).toBe(true);
+        }
+        expect(
+          uses.every((use) => USES.includes(use)),
+          id,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it('give a sheet that can be saved and read again, with all of its words', () => {
+    const start = openingDoc();
+    for (const { id, apply } of PRESETS) {
+      const doc = apply(start);
+      const back = readDoc(JSON.parse(JSON.stringify(doc)));
+      expect(back, id).toEqual({ ok: true, doc, notes: [] });
+      expect(doc.details, id).toEqual(start.details);
+      expect(doc.sound, id).toEqual(start.sound);
+      expect(doc.page, id).toEqual(start.page);
+      expect(
+        leavesOf(doc.objects).every(({ role, auto }) => !role || auto),
+        id,
+      ).toBe(true);
+    }
+  });
+
+  it('replace each other without a trace, and leave alone what a person added', () => {
+    const start = openingDoc();
+    const [first, second] = [PRESETS[0], PRESETS.find(({ id }) => id === 'basement')];
+    const place = { x: 90, y: 90, width: 40, height: 40, turn: 0, flipX: false, flipY: false };
+    const star = newShape(start, 'star', place);
+    const own = insert(start, [star]);
+    const once = first?.apply(own) as Doc;
+    const twice = first?.apply(second?.apply(own) as Doc) as Doc;
+    expect(twice).toEqual(once);
+    expect(finishOf(second?.apply(own) as Doc)).toBe('copy');
+    expect(leavesOf(once.objects).filter(({ id }) => id === star.id)).toEqual([star]);
+  });
+
+  it('take the shape of the sheet they are put on', () => {
+    for (const wide of [false, true]) {
+      let start = openingDoc();
+      if (wide) start = pages.turnPage(start, see(start), 'reflow');
+      for (const { id, apply, layout } of PRESETS) {
+        const doc = apply(start);
+        const { place } = see(doc).objects.get(artOf(doc).id) as ArtObject;
+        const { width, height } = doc.page;
+        expect(place.width, id).toBeLessThanOrEqual(width + 1e-6);
+        expect(place.height, id).toBeLessThanOrEqual(height + 1e-6);
+        if (layout === 'bare') expect([place.width, place.height]).toEqual([width, height]);
+      }
+    }
+  });
+});
