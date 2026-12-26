@@ -24,6 +24,8 @@ export interface Insets {
   foot: number;
   /** At each side. */
   sides: number;
+  /** The most that is free above it, where more would be. The rest goes to the foot. */
+  hang?: number;
 }
 
 /** Shows a box of the page as large as fits. */
@@ -33,8 +35,12 @@ export function fitted(
   inset: number | Insets,
   most = MOST,
 ): Camera {
-  const { top, foot, sides } =
-    typeof inset === 'number' ? { top: inset, foot: inset, sides: inset } : inset;
+  const {
+    top,
+    foot,
+    sides,
+    hang = Number.POSITIVE_INFINITY,
+  }: Insets = typeof inset === 'number' ? { top: inset, foot: inset, sides: inset } : inset;
   const room = (length: number, taken: number) => Math.max(40, length - taken);
   const scale = Math.min(
     most,
@@ -49,7 +55,7 @@ export function fitted(
   return {
     scale,
     x: (stage.width - box.width * scale) / 2 - box.x * scale,
-    y: (top + stage.height - foot - box.height * scale) / 2 - box.y * scale,
+    y: Math.min(hang, (top + stage.height - foot - box.height * scale) / 2) - box.y * scale,
   };
 }
 

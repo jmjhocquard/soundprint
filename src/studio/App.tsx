@@ -155,7 +155,12 @@ export function App({ session, keeper, shelf, came }: Studio) {
   const shape = useShape();
   const compact = shape !== 'wide';
   const size = useWindow();
-  const rooms = roomsFor(shape, size, sights.sizes);
+  const [need, setNeed] = useState<number>();
+  const roomsWith = (sizes: Sizes) =>
+    roomsFor(shape, size, sizes, sights.side === 'layers' ? need : undefined);
+  const rooms = roomsWith(sights.sizes);
+  /** The height of the upper panel when nobody chose one. */
+  const ownUpper = roomsWith({ ...sights.sizes, upper: 0 }).upper.value;
   // On a phone the sheet comes first. A tablet has room for the settings too.
   const start = shape === 'beside' || size.width >= 640 ? 'settings' : 'none';
   const docked = sights.dock ?? start;
@@ -1003,7 +1008,12 @@ export function App({ session, keeper, shelf, came }: Studio) {
                     onAll={() => setBrowsing(true)}
                   />
                 ) : (
-                  <Layers {...{ editor, view, several }} onEnter={enter} />
+                  <Layers
+                    {...{ editor, view, several }}
+                    open={open.layers}
+                    onEnter={enter}
+                    onNeed={setNeed}
+                  />
                 )}
               </SideBody>
             </Tabs.Root>
@@ -1014,8 +1024,10 @@ export function App({ session, keeper, shelf, came }: Studio) {
             label="Height of the presets and layers"
             side="top"
             {...rooms.upper}
-            start={SIZES.upper * (size.height - HEADER)}
-            onChange={(upper) => resize({ upper: upper / (size.height - HEADER) })}
+            start={ownUpper}
+            onChange={(upper) =>
+              resize({ upper: upper === ownUpper ? 0 : upper / (size.height - HEADER) })
+            }
             onClose={() => showPanel(sights.side, false)}
           />
         )}

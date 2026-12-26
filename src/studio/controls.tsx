@@ -200,7 +200,10 @@ interface FaderProps {
   onChange: (value: number) => void;
 }
 
-/** A slider and a number that are one control. The whole bar can be grabbed. */
+/**
+ * A slider and a number that are one control. The whole bar can be grabbed, but
+ * for the arrow beside the number, which a finger needs a large place for.
+ */
 export function Fader(props: FaderProps) {
   const { label, hint, value, rest, min, max, step, unit, scale, onChange } = props;
   const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;

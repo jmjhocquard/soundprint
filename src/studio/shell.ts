@@ -18,19 +18,19 @@ export type Side = 'presets' | 'layers';
 export interface Sizes {
   /** The width of the column that the panels of a wide window stand in. */
   settings: number;
-  /** The share of that column that presets and layers have. The settings get the rest. */
+  /** The share of that column that presets and layers have. 0 until somebody chose one: as much as they need. */
   upper: number;
   beside: number;
   under: number;
 }
 
-export const SIZES: Sizes = { settings: 320, upper: 0.34, beside: 300, under: 0.38 };
+export const SIZES: Sizes = { settings: 320, upper: 0, beside: 300, under: 0.38 };
 
 export const BOUNDS: Record<keyof Sizes, readonly [number, number]> = {
-  upper: [0.15, 0.8],
+  upper: [0, 1],
   settings: [264, 520],
   beside: [240, 480],
-  under: [0.15, 0.8],
+  under: [0.05, 0.95],
 };
 
 /** What the sheet keeps, however large the panels were made. */
@@ -41,10 +41,14 @@ export const DOCK = 64;
 const BARS = 162;
 /** Above the column of a wide window. */
 export const HEADER = 48;
+/** The sound under the header of a wide window, as tall as `desk.css` makes it. */
+export const SOUND = 112;
 /** The tools at the left of a wide window. */
 const TOOLS = 48;
 /** What is left of either panel in the column. */
 const LEAST_PANEL = { upper: 132, settings: 200 };
+/** Presets and layers take no more than this share by themselves. */
+const MOST_UPPER = 0.45;
 
 export interface Room {
   value: number;
@@ -66,6 +70,8 @@ export function roomsFor(
   shape: Shape,
   { width, height }: { width: number; height: number },
   sizes: Sizes,
+  /** What would show all that is in the upper panel of the column, in pixels. */
+  need = Number.POSITIVE_INFINITY,
 ): Rooms {
   const room = (value: number, min: number, max: number): Room => {
     const most = Math.max(min, Math.round(max));
@@ -75,7 +81,11 @@ export function roomsFor(
   const tall = height - HEADER;
   return {
     column: room(sizes.settings, least, Math.min(most, width - TOOLS - LEAST_STAGE.wide)),
-    upper: room(sizes.upper * tall, LEAST_PANEL.upper, tall - LEAST_PANEL.settings),
+    upper: room(
+      sizes.upper > 0 ? sizes.upper * tall : Math.min(need, MOST_UPPER * tall),
+      LEAST_PANEL.upper,
+      tall - LEAST_PANEL.settings,
+    ),
     panel:
       shape === 'under'
         ? room(sizes.under * height, 120, height - BARS - LEAST_STAGE.under)

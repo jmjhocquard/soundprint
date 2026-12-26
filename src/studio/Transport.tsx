@@ -3,8 +3,7 @@ import { MagnifyingGlassMinusIcon } from '@phosphor-icons/react/dist/csr/Magnify
 import { MagnifyingGlassPlusIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlassPlus';
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { type Range, SHORTEST_PASSAGE } from '../art/passage.ts';
-import { formatDuration } from '../doc/figures.ts';
-import { formatClock } from './clock.ts';
+import { formatClock, passageWords } from './clock.ts';
 import { Button, useHint } from './controls.tsx';
 import type { Plates } from './plates.ts';
 import type { Source } from './sources.ts';
@@ -25,13 +24,16 @@ interface TransportProps {
   plates: Plates;
   /** Told where the sound lies on the screen. */
   spot: TapeSpot;
+  /** Only one line of it, with the whole sound. */
+  folded: boolean;
   /** Which recording it is, at the start of the line above the sound. */
   lead?: ReactNode;
   onRange: (range: Range) => void;
 }
 
 /** The recording, printed along the paper, and the passage of it that the sheet is made of. */
-export function Transport({ source, range, player, plates, spot, lead, onRange }: TransportProps) {
+export function Transport(props: TransportProps) {
+  const { source, range, player, plates, spot, folded, lead, onRange } = props;
   const { map } = source;
   const frame = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
@@ -42,7 +44,7 @@ export function Transport({ source, range, player, plates, spot, lead, onRange }
   const told = useRef(-1);
   const { width, height } = useSize(track);
   const { playing, now } = player;
-  const tape = useTapeZoom(frame, track, width, now);
+  const tape = useTapeZoom(frame, track, width, now, folded);
   const { zoom, sight, follow: turn } = tape;
   const aboutPassage = useHint('The artwork is drawn from this passage.');
   const whole = range.from <= 0 && range.to >= 1;
@@ -77,7 +79,7 @@ export function Transport({ source, range, player, plates, spot, lead, onRange }
     if (playing) turn(time * width);
   });
 
-  const [from, to] = [range.from, range.to].map((time) => formatDuration(time * map.duration));
+  const words = passageWords(range.from * map.duration, range.to * map.duration);
   return (
     <section className="transport" aria-label="Passage">
       <div className="strip-top">
@@ -87,10 +89,7 @@ export function Transport({ source, range, player, plates, spot, lead, onRange }
             'The whole sound is on the sheet'
           ) : (
             <>
-              On the sheet{' '}
-              <span>
-                {from}&ndash;{to}
-              </span>
+              On the sheet <span>{words.span}</span>, {words.long}
             </>
           )}
         </p>

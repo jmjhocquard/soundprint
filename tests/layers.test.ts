@@ -22,7 +22,10 @@ function drawn(doc: Doc): string {
     ...{ faces: { cuts: () => [] }, sound: () => null, art: () => undefined },
   });
   return renderToStaticMarkup(
-    createElement(Layers, { editor, view: editor.view, several: false, onEnter: () => {} }),
+    createElement(Layers, {
+      ...{ editor, view: editor.view, several: false, open: true },
+      ...{ onEnter: () => {}, onNeed: () => {} },
+    }),
   );
 }
 

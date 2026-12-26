@@ -1,7 +1,9 @@
 import type { FamilyId } from '../art/families.ts';
-import type { ParamSpec, Params } from '../art/types.ts';
+import { FEATURES } from '../art/features.ts';
+import type { ParamSpec } from '../art/types.ts';
 import { settingOf } from '../art/types.ts';
-import { paramsOf } from '../editor/artwork.ts';
+import type { ArtObject } from '../doc/types.ts';
+import { followed, paramsOf } from '../editor/artwork.ts';
 
 /**
  * What the settings of each drawing are about, in the words of that drawing.
@@ -104,11 +106,16 @@ export const isSwitch = ({ min, max, step }: ParamSpec): boolean =>
   min === 0 && max === 1 && step === 1;
 
 /** What a group is set to, in one line, for when it is folded away. */
-export const summaryOf = (specs: readonly ParamSpec[], params: Params): string =>
+export const summaryOf = (
+  specs: readonly ParamSpec[],
+  object: Pick<ArtObject, 'params' | 'mappings'>,
+): string =>
   specs
     .map((spec) => {
       const { label, min, step, unit = '', names } = spec;
-      const value = settingOf(params, spec);
+      const from = followed(object, spec.id);
+      if (from) return `${label} follows ${FEATURES[from].name.toLowerCase()}`;
+      const value = settingOf(object.params, spec);
       if (names) return `${label} ${names[value - min]?.toLowerCase()}`;
       if (isSwitch(spec)) return `${label} ${value ? 'on' : 'off'}`;
       return `${label} ${Number(value.toFixed(step >= 1 ? 0 : 2))}${unit}`;

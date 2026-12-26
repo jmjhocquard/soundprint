@@ -80,6 +80,7 @@ export function SoundBar(props: SoundBarProps) {
           {...{ source: sound, range, player }}
           plates={props.plates}
           spot={props.spot}
+          folded={folded}
           onRange={({ from, to }) =>
             editor.edit('Change passage', (now) => setRange(now, from, to), 'passage')
           }

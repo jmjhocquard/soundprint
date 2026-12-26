@@ -1169,10 +1169,29 @@ describe('the room of the panels', () => {
   });
   it('leaves something of both panels in a low window', () => {
     for (const height of [500, 600, 768, 1440]) {
-      for (const share of [0.15, SIZES.upper, 0.8]) {
+      for (const share of [0.05, SIZES.upper, 0.5, 0.95]) {
         const { upper } = roomsFor('wide', { width: 900, height }, { ...SIZES, upper: share });
         expect(upper.value).toBeGreaterThanOrEqual(132);
         expect(height - 48 - upper.value).toBeGreaterThanOrEqual(200);
+      }
+    }
+  });
+  it('gives presets and layers what they need until somebody chose a height', () => {
+    const wide = { width: 1440, height: 900 };
+    const upper = (sizes: Partial<typeof SIZES>, need?: number) =>
+      roomsFor('wide', wide, { ...SIZES, ...sizes }, need).upper.value;
+    expect([upper({}, 310), upper({}, 900), upper({}), upper({}, 20)]).toEqual([
+      310, 383, 383, 132,
+    ]);
+    expect(upper({ upper: 0.7 }, 310)).toBe(596);
+  });
+  it('is read again as it was chosen, however tall the window', () => {
+    for (const height of [600, 950, 1080, 1440, 2160]) {
+      const { min, max } = roomsFor('wide', { width: 1440, height }, SIZES).upper;
+      for (const chosen of [min, max]) {
+        const sizes = { ...SIZES, upper: chosen / (height - 48) };
+        const read = readSights(JSON.stringify({ sizes })).sizes;
+        expect(roomsFor('wide', { width: 1440, height }, read).upper.value).toBe(chosen);
       }
     }
   });

@@ -422,6 +422,17 @@ input[aria-invalid="true"] {
 .menu-narrow {
   width: 236px;
 }
+/* All of it at once in a low window. */
+@media (max-height: 499px) {
+  .menu-add {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 320px;
+  }
+  .menu-add .menu-separator {
+    grid-column: 1 / -1;
+  }
+}
 .pick-list .menu-item {
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 8px;
@@ -3105,6 +3116,8 @@ input[aria-invalid="true"] {
 .passage-thumb:has(:focus-visible) {
   outline: 2px solid var(--words);
   outline-offset: 3px;
+  /* Around the frame too, where it reaches over the ground. */
+  box-shadow: 0 0 0 7px var(--paper);
 }
 @media (max-height: 700px) {
   .registers,
@@ -3175,6 +3188,14 @@ input[aria-invalid="true"] {
   position: absolute;
   top: 0;
   left: 0;
+  pointer-events: none;
+}
+.neck-edge {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 10px;
+  background: linear-gradient(rgb(0 0 0 / 34%), rgb(0 0 0 / 12%) 30%, transparent);
   pointer-events: none;
 }
 .neck-flat {
@@ -3649,6 +3670,26 @@ input[aria-invalid="true"] {
   }
   .dock button[aria-pressed="true"] {
     box-shadow: inset 3px 0 0 var(--accent);
+  }
+}
+/* From this width on the tools fit in the header again, beside a shorter line of the sound. */
+@media (min-width: 800px) and (max-width: 899px) and (orientation: landscape),
+  (min-width: 800px) and (max-height: 499px) {
+  .header-tools {
+    display: flex;
+  }
+  .header-tools .tools {
+    gap: 0;
+    margin-left: 0;
+  }
+  .dock .dock-add {
+    display: none;
+  }
+  .desk:has(.desk-sound[data-folded]) .header {
+    margin-right: 27%;
+  }
+  .desk-sound[data-folded] {
+    width: 27%;
   }
 }
 /* Fingers need more to hold than a line. */

@@ -8,7 +8,7 @@ test('runs from the ends of the passage to the corners of the sheet', () => {
   const throat = throatOf({ from: 0.2, to: 0.7 }, TAPE, 48, SHEET);
   expect(throat).toEqual({ top: [200, 700], foot: [270, 770], tall: 48 });
   const outline = outlineOf(throat as NonNullable<typeof throat>);
-  expect(outline).toMatch(/^M200 0C200 .* 270 48H770C770 .* 700 0Z$/);
+  expect(outline).toMatch(/^M200 0C200 .* 270 48v2H770v-2C770 .* 700 0Z$/);
 });
 
 test('takes the whole sound, and the shortest passage', () => {

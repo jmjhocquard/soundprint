@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_FAMILIES, type FamilyId } from '../src/art/families.ts';
+import { newMapping } from '../src/art/mapping.ts';
 import type { ArtObject } from '../src/doc/types.ts';
 import * as art from '../src/editor/artwork.ts';
 import { startOf } from '../src/editor/make.ts';
@@ -46,11 +47,26 @@ describe('the groups that settings are shown in', () => {
   it('say what they are set to when they are folded away', () => {
     const stack = groupsOf('strata', 'cutouts')[0];
     expect(stack?.name).toBe('Stack');
-    expect(summaryOf(stack?.specs ?? [], { rows: 40, lean: -12, mirror: 1 })).toBe(
-      'Layers 40, Lean -12%, Mirror on',
-    );
+    const params = { rows: 40, lean: -12, mirror: 1 };
+    const set = { params, mappings: [] };
+    expect(summaryOf(stack?.specs ?? [], set)).toBe('Layers 40, Lean -12%, Mirror on');
     const way = art.paramsOf('raster', 'halftone').filter(({ id }) => id === 'way');
     // A sheet from before this could be set does not name it.
-    expect(summaryOf(way, {})).toMatch(/^Time runs \S/);
+    expect(summaryOf(way, { params: {}, mappings: [] })).toMatch(/^Time runs \S/);
+  });
+
+  it('leave a setting alone that follows the sound', () => {
+    const [stack] = groupsOf('strata', 'cutouts');
+    const specs = stack?.specs ?? [];
+    const plain = art.setParam(art.setParam(artOf('strata', 'cutouts'), 'lean', 41), 'rows', 33);
+    const follows = { ...plain, mappings: [newMapping('loudness', 'lean')] };
+    expect(summaryOf(specs, follows)).toMatch(/^Layers 33, Lean follows loudness, /);
+    expect(art.movedIn(follows, specs).map(({ id }) => id)).toEqual(['rows']);
+    const back = art.resetParams(follows, specs);
+    expect(back.params.lean).toBe(41);
+    expect(art.movedIn(back, specs)).toEqual([]);
+    // Switched off, it counts again.
+    const off = { ...follows, mappings: [{ ...newMapping('loudness', 'lean'), off: true }] };
+    expect(art.movedIn(off, specs).map(({ id }) => id)).toEqual(['rows', 'lean']);
   });
 });

@@ -3,7 +3,15 @@ import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye';
 import { EyeSlashIcon } from '@phosphor-icons/react/dist/csr/EyeSlash';
 import { LockSimpleIcon } from '@phosphor-icons/react/dist/csr/LockSimple';
 import { LockSimpleOpenIcon } from '@phosphor-icons/react/dist/csr/LockSimpleOpen';
-import { type KeyboardEvent, type PointerEvent, useEffect, useId, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { FIGURES } from '../../doc/fields.ts';
 import { formatOf, writeLength } from '../../doc/formats.ts';
 import { DETAIL_FIELDS, type Doc, type DocObject } from '../../doc/types.ts';
@@ -21,10 +29,14 @@ interface LayersProps {
   onEnter(id: string): void;
   /** Whether each press adds to the selection. */
   several: boolean;
+  /** Whether the panel is on the screen. */
+  open: boolean;
+  /** Told the height, in pixels, that would show all of it with the tabs above. */
+  onNeed(height: number): void;
 }
 
 /** Everything on the sheet, the front one first. */
-export function Layers({ editor, view, several, onEnter }: LayersProps) {
+export function Layers({ editor, view, several, open, onEnter, onNeed }: LayersProps) {
   const { doc, shown, selection } = view;
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [naming, setNaming] = useState<string | null>(null);
@@ -51,6 +63,27 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
     named.current = null;
     list.current?.querySelector<HTMLElement>(row)?.focus();
   }, [naming]);
+
+  useLayoutEffect(() => {
+    const panel = list.current?.closest('.desk-side');
+    if (!open || !list.current || !panel) return;
+    const [top, sheet] = ['.panel-top', '.layer-sheet'].map(
+      (one) => panel.querySelector<HTMLElement>(one)?.offsetHeight ?? 0,
+    ) as [number, number];
+    onNeed(top + list.current.scrollHeight + sheet + 8);
+  });
+  // It opens at what is selected. With nothing selected that is the sheet, which has the artwork and the title above it.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const chosen = list.current?.querySelector('.layer[data-chosen]');
+    for (const box of [list.current, list.current?.closest('.side-body')]) {
+      if (!box) continue;
+      const over = chosen
+        ? chosen.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom
+        : box.scrollHeight;
+      if (over > 0) box.scrollTop += over;
+    }
+  }, [open]);
 
   // What is selected on the sheet has to be seen here.
   const around = new Set(selection.flatMap((id) => groupsAround(doc, id).map((group) => group.id)));
@@ -394,6 +427,8 @@ function SheetRow({ editor, view }: Pick<LayersProps, 'editor' | 'view'>) {
   const { doc, selection } = view;
   const { width, height } = doc.page;
   const none = () => editor.select([], null);
+  const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const lift = () => clearTimeout(rest.current);
   return (
     <button
       type="button"
@@ -402,6 +437,13 @@ function SheetRow({ editor, view }: Pick<LayersProps, 'editor' | 'view'>) {
       data-hint="The paper under all of it. Its settings are the size, the words, the colours and the print."
       onClick={none}
       onContextMenu={none}
+      // A finger that rests opens the menu, which must not be about what was selected before.
+      onPointerDown={({ pointerType }) => {
+        lift();
+        if (pointerType === 'touch') rest.current = setTimeout(none, 400);
+      }}
+      onPointerUp={lift}
+      onPointerCancel={lift}
     >
       <span
         className="layer-paper"

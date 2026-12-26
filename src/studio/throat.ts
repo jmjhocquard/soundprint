@@ -61,8 +61,11 @@ export function throatOf(
   };
 }
 
+/** It goes on under the sheet, so that no line is seen where they meet. */
+const UNDER = 2;
+
 /** Its outline. It leaves the tape and meets the sheet upright, as bent paper does. */
 export function outlineOf({ top: [a, b], foot: [c, d], tall }: Throat): string {
   const [high, low] = [tall * 0.55, tall * 0.45];
-  return `M${a} 0C${a} ${high} ${c} ${low} ${c} ${tall}H${d}C${d} ${low} ${b} ${high} ${b} 0Z`;
+  return `M${a} 0C${a} ${high} ${c} ${low} ${c} ${tall}v${UNDER}H${d}v${-UNDER}C${d} ${low} ${b} ${high} ${b} 0Z`;
 }

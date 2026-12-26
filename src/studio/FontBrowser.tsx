@@ -313,14 +313,19 @@ function Rows({ session, found, words, size, id, liked, onChoose }: RowsProps) {
   useLayoutEffect(() => reveal(at), [at]);
   /** Room under the last row, so that the end of the list lies on a whole row too. */
   const rest = found.length * tall > height && height > 0 ? height % tall : 0;
-  // A wheel or a finger can leave a row cut through its name. Once it rests, it goes to the nearest whole one.
+  // A wheel or a finger can leave a row cut through its name. Once it rests, it goes on to the next whole one.
   // biome-ignore lint/correctness/useExhaustiveDependencies: another list is another end
   useEffect(() => {
     const element = box.current;
     if (!element) return;
+    let rested = element.scrollTop;
     const settle = () => {
-      const whole = Math.round(element.scrollTop / tall) * tall;
-      if (Math.abs(whole - element.scrollTop) > 0.5) element.scrollTo({ top: whole });
+      const [rows, was] = [element.scrollTop / tall, rested / tall];
+      // Onwards, so that the smallest step moves the list. A pixel or so is no step.
+      const near = Math.abs(rows - Math.round(rows)) * tall < 2;
+      const whole = near ? Math.round(rows) : rows > was ? Math.ceil(rows) : Math.floor(rows);
+      rested = whole * tall;
+      if (Math.abs(rested - element.scrollTop) > 0.5) element.scrollTo({ top: rested });
     };
     const heeded = new AbortController();
     const options = { signal: heeded.signal, passive: true };

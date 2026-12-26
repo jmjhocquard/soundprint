@@ -98,8 +98,8 @@ export interface StageProps {
 }
 
 /** Around the sheet when all of it is seen. The paper of the sound comes down to its top edge. */
-const INSETS: Insets = { top: 48, foot: 32, sides: 24 };
-const SMALL: Insets = { top: 24, foot: 8, sides: 12 };
+const INSETS: Insets = { top: 48, foot: 32, sides: 24, hang: 88 };
+const SMALL: Insets = { top: 24, foot: 8, sides: 12, hang: 64 };
 /** Around a part of it, and around the sheet in a preview. */
 const INSET = 32;
 /** Pixels that an arrow key moves the view by. */
@@ -123,11 +123,17 @@ export function Stage(props: StageProps) {
   const [marks, setMarks] = useState<Marks>(NO_MARKS);
   const [cursor, setCursor] = useState('default');
   const whole = { x: 0, y: 0, width: page.width, height: page.height };
-  const { top, foot, sides } = props.small ? SMALL : INSETS;
+  const around = props.small ? SMALL : INSETS;
   const ruler = rulers ? RULER : 0;
   const inset = clean
     ? Math.min(INSET, Math.min(size.width, size.height) * 0.06)
-    : { top: top + ruler, foot, sides: sides + ruler };
+    : {
+        ...around,
+        top: around.top + ruler,
+        sides: around.sides + ruler,
+        // Without the sound above it, it lies in the middle.
+        ...(!props.spot && { hang: undefined }),
+      };
   const ready = size.width > 0 && size.height > 0;
   // A panel can take the room where the sheet was.
   const camera = chosen ? (ready ? held(chosen, size, page) : chosen) : fitted(size, whole, inset);

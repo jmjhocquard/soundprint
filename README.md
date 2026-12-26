@@ -6,7 +6,7 @@ Open a track, a field recording or a voice memo. Soundprint measures it, draws i
 
 **[Open the studio](https://jmjhocquard.github.io/soundprint/)** · [Guide](docs/guide.md) · [What changed](CHANGELOG.md)
 
-![The studio on a desktop screen: a poster in the middle, its layers on the left, settings on the right and the sound underneath](docs/screenshots/desktop.png)
+![The studio on a desktop screen: a poster hanging from the sound that is printed along the top, with its presets and settings in a column on the right](docs/screenshots/desktop.png)
 
 ## Drawn from the sound
 

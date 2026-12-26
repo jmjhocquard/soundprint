@@ -73,16 +73,25 @@ export function resetForm(object: ArtObject): ArtObject {
   return { ...object, params, reading };
 }
 
+/** What a setting follows in the sound, if it does. The number it was set to counts for nothing then. */
+export const followed = ({ mappings }: Pick<ArtObject, 'mappings'>, id: string) =>
+  mappings.find(({ to, off }) => to === id && !off)?.from;
+
 /** Which of these settings are not where the form starts. */
 export function movedIn(object: ArtObject, specs: readonly ParamSpec[]): readonly ParamSpec[] {
   const { params } = startOf(object.family, object.form);
-  return specs.filter((spec) => !alike(settingOf(object.params, spec), settingOf(params, spec)));
+  return specs.filter(
+    (spec) =>
+      !followed(object, spec.id) && !alike(settingOf(object.params, spec), settingOf(params, spec)),
+  );
 }
 
 /** Only these settings back to where the form starts. */
 export function resetParams(object: ArtObject, specs: readonly ParamSpec[]): ArtObject {
   const { params } = startOf(object.family, object.form);
-  const back = Object.fromEntries(specs.map((spec) => [spec.id, settingOf(params, spec)]));
+  const back = Object.fromEntries(
+    movedIn(object, specs).map((spec) => [spec.id, settingOf(params, spec)]),
+  );
   return { ...object, params: { ...object.params, ...back } };
 }
 

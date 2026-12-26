@@ -1,8 +1,10 @@
 import type { Popover } from '@base-ui/react/popover';
 import type { RefObject } from 'react';
-import { BESIDE, COMPACT } from './shell.ts';
+import { BESIDE, COMPACT, HEADER, SOUND } from './shell.ts';
 import { useMedia } from './useMedia.ts';
 
+/** A wide window: below the sound, which stays in sight and can go on being heard. */
+const CLEAR = { top: HEADER + SOUND + 8, right: 8, bottom: 8, left: 8 };
 const NONE = { side: 'none', align: 'none', fallbackAxisSide: 'none' } as const;
 
 /**
@@ -13,7 +15,7 @@ export function useBeside(gap: number) {
   const compact = useMedia(COMPACT);
   return compact
     ? ({ side: 'top', align: 'center', sideOffset: 6, collisionPadding: 8 } as const)
-    : ({ side: 'left', align: 'start', sideOffset: gap, collisionPadding: 8 } as const);
+    : ({ side: 'left', align: 'start', sideOffset: gap, collisionPadding: CLEAR } as const);
 }
 
 /**

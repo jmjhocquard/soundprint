@@ -194,7 +194,7 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
             id={`${family} ${name}`}
             part="Drawing"
             title={name}
-            summary={summaryOf(specs, params)}
+            summary={summaryOf(specs, first)}
             always={
               objects.some((object) => art.movedIn(object, specs).length > 0) && (
                 <button

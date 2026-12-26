@@ -166,6 +166,16 @@ test('never rests on a row that is cut through its name', async ({ studio, isMob
     expect(await cut(studio), key).toBe(0);
     await expect(chosen(studio)).toBeInViewport({ ratio: 0.99 });
   }
+  // The smallest step moves it on, not back to where it was.
+  if (!isMobile) {
+    const before = await top();
+    await studio.mouse.wheel(0, -30);
+    await expect.poll(top).toBeLessThan(before - 40);
+    await rest();
+    expect(await cut(studio)).toBe(0);
+    await studio.mouse.wheel(0, 30);
+    await expect.poll(top).toBe(before);
+  }
   // As far down as it goes, with a pointer too.
   await list(studio).evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
   await rest();

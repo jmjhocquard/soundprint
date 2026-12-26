@@ -9,7 +9,7 @@
 - **All panels are in one column** at the right: presets and layers above, the settings of what is chosen there below. The tools stand at the left edge of the sheet.
 - **The ground under the sheet follows its paper.** It is a middle tone, darker than a light paper and lighter than a dark one, so that every sheet stands out.
 - **On a phone the sound stays in sight** as one line with the play button, and unfolds where it is. On a phone held sideways it shares the row of the header.
-- **Messages** stand on the ground beside the sheet, not on it.
+- **Messages** stand on the ground beside the sheet in a wide window, not on it.
 - **Longshore** is redrawn. Its lower third stood as two flat shelves with a piece that has one quiet break. Sheets and links made with it keep the drawing they had.
 - **The settings of a drawing are in groups** named after what they do there, such as Stack and Ridges for Strata. A folded group says what it is set to, and one press puts a group back to where the drawing starts.
 - **An arrow beside the number** puts a single setting back, wherever a bar is not at its usual place. A double click on the bar still does the same.
@@ -18,6 +18,8 @@
 ### Fixed
 
 - **The list of fonts never rests on a row that is cut through its name,** whether it is moved with a wheel, a finger or the keyboard, and its frame is whole when it has the keyboard.
+- **A passage is given in one unit, with its length:** tenths of a second count where it is short.
+- **The lists of drawings and fonts leave the sound in sight,** so that you can listen while you choose.
 - **Export leaves the sheet in sight on phones and tablets.** It opens beside the sheet or under it, where it lay over it.
 - **A long name no longer pushes the tools over Undo and Redo** on a tablet held upright. Pointing at a name that is shortened shows all of it.
 

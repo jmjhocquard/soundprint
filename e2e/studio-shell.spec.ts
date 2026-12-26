@@ -199,29 +199,30 @@ test('shares the column between its two panels', async ({ studio, isMobile }) =>
 });
 
 test('joins the passage to the sheet, whatever happens to either', async ({ studio }) => {
-  /** How far the paper between them is from both, in pixels. Null when there is none. */
+  /** How far the corners of the paper between them are from both, in pixels. Null when there is none. */
   const apart = () =>
     studio.evaluate(() => {
       const path = document.querySelector<SVGPathElement>('.neck path');
       if (!path) return null;
       const box = (one: Element | null | undefined) => (one as Element).getBoundingClientRect();
-      const stage = box(document.querySelector('.desk-stage')).left;
+      const stage = box(document.querySelector('.desk-stage'));
       const sheet = box(document.querySelector('.desk-sheet'));
-      const middles = [...document.querySelectorAll('.wave')].flatMap((wave) => {
-        const { left, width } = box(wave);
-        return [...document.querySelectorAll<HTMLInputElement>('.passage input')].map(
-          ({ value }) => left + Number(value) * width,
-        );
-      });
-      const long = path.getTotalLength();
-      const [start, end] = [path.getPointAtLength(0), path.getBBox()];
+      const wave = box(document.querySelector('.wave'));
+      const ends = [...document.querySelectorAll<HTMLInputElement>('.passage input')].map(
+        ({ value }) => wave.left + Number(value) * wave.width - stage.left,
+      );
+      // M a 0 C .. c tall v H d v C .. b 0 Z
+      const at = (path.getAttribute('d') ?? '').match(/-?[\d.]+(e-?\d+)?/g)?.map(Number) ?? [];
+      const [a, c, tall, d, b] = [at[0], at[6], at[7], at[9], at.at(-2)];
       return [
-        start.x + stage - (middles[0] as number),
-        end.height - (sheet.top - box(path.ownerSVGElement).top),
-        Math.min(0, long),
-      ].map((far) => Math.round(Math.abs(far)));
+        [a, ends[0]],
+        [b, ends[1]],
+        [c, sheet.left - stage.left],
+        [d, sheet.right - stage.left],
+        [tall, sheet.top - stage.top],
+      ].map(([is, ought]) => Math.round(Math.abs((is as number) - (ought as number))));
     });
-  const joined = () => expect.poll(apart).toEqual([0, 0, 0]);
+  const joined = () => expect.poll(apart).toEqual([0, 0, 0, 0, 0]);
   await openPanel(studio, 'Sound');
   await joined();
   await studio.getByRole('slider', { name: 'Passage end' }).fill('0.7');
@@ -356,5 +357,76 @@ test('keeps the sheet in sight while it is exported from a phone', async ({ stud
       .toBeLessThan(0.2);
     await studio.keyboard.press('Escape');
     await expect(panel).toBeHidden();
+  }
+});
+
+test('shows all layers of a new sheet, and keeps the sound in sight while a drawing is chosen', async ({
+  studio,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Both panels are beside the sheet only in a wide window.');
+  await openPanel(studio, 'Layers');
+  const list = studio.getByRole('complementary', { name: 'Layers' });
+  for (const name of ['Attacks 192', 'Strata, cutouts']) {
+    await expect(list.locator('.layer-name', { hasText: name })).toBeInViewport({ ratio: 0.99 });
+  }
+  await expect(list.getByRole('button', { name: /^Not in this layout/ })).toBeInViewport({
+    ratio: 0.99,
+  });
+  const cut = () => list.locator('.layers').evaluate((one) => one.scrollHeight - one.clientHeight);
+  expect(await cut()).toBeLessThanOrEqual(0);
+  // A height of one's own stays after a reload, even the least there is.
+  const edge = studio.getByRole('separator', { name: 'Height of the presets and layers' });
+  await edge.focus();
+  await edge.press('Home');
+  await expect(edge).toHaveAttribute('aria-valuenow', '132');
+  await studio.setViewportSize({ width: 1440, height: 1300 });
+  await studio.reload();
+  await settled(studio);
+  await expect(edge).toHaveAttribute('aria-valuenow', /^1[3-9]\d$|^20\d$/);
+  await edge.dblclick();
+  await expect.poll(cut).toBeLessThanOrEqual(0);
+
+  await studio.setViewportSize({ width: 1440, height: 900 });
+  await list.locator('.layer-name', { hasText: 'Strata, cutouts' }).click();
+  await studio.getByRole('combobox', { name: /^Drawing/ }).click();
+  const drawings = (await studio.getByRole('dialog', { name: 'Drawings' }).boundingBox()) as Rect;
+  const sound = await boxOf(studio, '.desk-sound');
+  expect(drawings.y).toBeGreaterThanOrEqual(sound.y + sound.height);
+});
+
+test('shows the whole sound when it is folded, however closely it was looked at', async ({
+  studio,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'It folds only on a small screen.');
+  const dock = studio.getByRole('navigation', { name: 'Panels' });
+  const wide = () =>
+    studio.evaluate(() => {
+      const [long, seen] = ['.wave', '.tape-window'].map(
+        (one) => document.querySelector(one)?.clientWidth ?? 0,
+      ) as [number, number];
+      return long / seen;
+    });
+  await openPanel(studio, 'Sound');
+  await studio.getByRole('button', { name: 'Look closer at the sound' }).click();
+  await expect.poll(wide).toBeGreaterThan(1.8);
+  await dock.getByRole('button', { name: 'Sound' }).click();
+  await expect.poll(wide).toBe(1);
+  await dock.getByRole('button', { name: 'Sound' }).click();
+  await expect.poll(wide).toBeGreaterThan(1.8);
+});
+
+test('has the tools, or a menu with all of them, on a phone held sideways', async ({ studio }) => {
+  await studio.setViewportSize({ width: 844, height: 390 });
+  const tools = studio.getByRole('toolbar', { name: 'Tools' });
+  const add = studio.getByRole('button', { name: 'Add', exact: true });
+  await expect(tools).toBeVisible();
+  await expect(add).toBeHidden();
+  await studio.setViewportSize({ width: 667, height: 375 });
+  await expect(tools).toBeHidden();
+  await add.click();
+  for (const item of await studio.getByRole('menuitem').all()) {
+    await expect(item).toBeInViewport({ ratio: 0.99 });
   }
 });
