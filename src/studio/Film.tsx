@@ -240,7 +240,7 @@ function Settings({ session, view, close, onClose, onStop }: SettingsProps) {
             solid
             label={kind === 'png' ? 'Save frames' : `Save ${kind === 'mp4' ? 'MP4' : 'WebM'}`}
             disabled={tooMany || (kind !== 'png' && !way)}
-            onClick={save}
+            onClick={onSinglePress(save)}
           />
         )}
         <p

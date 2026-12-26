@@ -28,7 +28,7 @@ import { toPdf } from '../output/pdf.ts';
 import { toPng } from '../output/png.ts';
 import { ZipError } from '../output/zip.ts';
 import { StoreError } from '../storage/store.ts';
-import { Button, Toggle } from './controls.tsx';
+import { Button, onSinglePress, Toggle } from './controls.tsx';
 import { sizeOf, TROUBLES } from './Documents.tsx';
 import { download } from './download.ts';
 import { Pick } from './fields.tsx';
@@ -449,7 +449,7 @@ function Board(props: BoardProps) {
           solid
           label="Save all as ZIP"
           disabled={busy || sheets.length === 0}
-          onClick={saveAll}
+          onClick={onSinglePress(saveAll)}
         />
       </footer>
     </>

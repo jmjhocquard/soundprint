@@ -304,7 +304,8 @@ function Rows({ session, found, words, size, id, liked, onChoose }: RowsProps) {
     const [start, end] = [index * tall, (index + 1) * tall];
     if (start < element.scrollTop) element.scrollTop = start;
     else if (end > element.scrollTop + element.clientHeight) {
-      element.scrollTop = end - element.clientHeight;
+      // To a whole row, so that the one at the top is never cut through its name.
+      element.scrollTop = Math.ceil((end - element.clientHeight) / tall) * tall;
     }
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: `reveal` is made anew each time
@@ -312,7 +313,8 @@ function Rows({ session, found, words, size, id, liked, onChoose }: RowsProps) {
   // Another list or another size begins with the chosen font in the middle.
   // biome-ignore lint/correctness/useExhaustiveDependencies: moving through the list is no reason
   useLayoutEffect(() => {
-    if (box.current) box.current.scrollTop = Math.max(0, at) * tall - (height - tall) / 2;
+    const above = Math.floor((height / tall - 1) / 2);
+    if (box.current) box.current.scrollTop = Math.max(0, at - Math.max(0, above)) * tall;
   }, [found, tall, height > 0]);
 
   const press = (event: KeyboardEvent) => {

@@ -100,9 +100,27 @@ test('looks through hundreds of fonts without fetching them', async ({ studio })
   await studio.keyboard.press('Home');
   await expect(chosen(studio)).toHaveAccessibleName(/^Abril Fatface, by /);
   asked.clear();
-  for (let i = 0; i < 25; i++) await studio.keyboard.press('ArrowDown');
+  // As fast as a held key repeats, whatever the machine is busy with: no timer can run in between.
+  await list(studio).evaluate(async (element) => {
+    for (let i = 0; i < 25; i++) {
+      const press = { key: 'ArrowDown', bubbles: true, cancelable: true };
+      element.dispatchEvent(new KeyboardEvent('keydown', press));
+      await Promise.resolve();
+    }
+  });
   await expect(chosen(studio)).toHaveAttribute('aria-posinset', '26');
   await expect(chosen(studio)).toBeInViewport();
+  // The row at the top is whole, and so is the name above its sample.
+  const cut = () =>
+    list(studio).evaluate((element) => {
+      const { top } = element.getBoundingClientRect();
+      const rows = [...element.querySelectorAll('[role=option]')];
+      return rows.some((row) => {
+        const box = row.getBoundingClientRect();
+        return box.top < top - 1 && box.bottom > top + 1;
+      });
+    });
+  expect(await cut()).toBe(false);
   await shown(studio);
   // Only the font that the keyboard rests on.
   expect(asked.size).toBeLessThan(5);

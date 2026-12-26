@@ -297,7 +297,12 @@ export function Export({ session, view, open, onOpen, onEnd, onFilm }: ExportPro
                   onClick={onSinglePress(() => running.current?.abort())}
                 />
               ) : (
-                <Button solid className="export-save" label={`Save ${type}`} onClick={save} />
+                <Button
+                  solid
+                  className="export-save"
+                  label={`Save ${type}`}
+                  onClick={onSinglePress(save)}
+                />
               )}
               <p className="export-status" role="status" data-tone={said?.tone}>
                 {said?.text}

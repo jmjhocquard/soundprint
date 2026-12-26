@@ -247,26 +247,53 @@ test('says so when the browser cannot draw a picture that large, or not pack it'
 test('makes one file at a time, and goes on while the panel is closed', async ({ studio }) => {
   const files: string[] = [];
   studio.on('download', (file) => files.push(file.suggestedFilename()));
-  // Holds the encoder back, so there is time to be impatient.
+  // Holds the encoder until the test lets go, so there is time to be impatient on any machine.
   await studio.evaluate(() => {
     const encode = OffscreenCanvas.prototype.convertToBlob;
+    const held = new Promise<void>((letGo) => Object.assign(window, { letGo }));
     OffscreenCanvas.prototype.convertToBlob = async function (...args) {
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      await held;
       return encode.apply(this, args);
     };
   });
   await openExport(studio);
   const jpeg = panel(studio).getByRole('radio', { name: 'JPEG' });
   await jpeg.click();
+  // Small, so that packing it takes no time worth waiting for.
+  await panel(studio).getByRole('combobox', { name: 'Size' }).click();
+  await studio.getByRole('option', { name: 'A size of my own' }).click();
+  const height = panel(studio).getByRole('textbox', { name: 'Height' });
+  await height.fill('600');
+  await height.press('Enter');
   await panel(studio).getByRole('button', { name: 'Save JPEG' }).dblclick();
   await expect(jpeg).toBeDisabled();
   await studio.keyboard.press('Escape');
   await expect(panel(studio)).toBeHidden();
   await openExport(studio);
   await expect(panel(studio).getByRole('button', { name: 'Stop' })).toBeVisible();
+  expect(files).toEqual([]);
+  await studio.evaluate(() => (window as unknown as { letGo(): void }).letGo());
   await expect(status(studio)).toContainText('Saved ballast.jpg');
   await expect(panel(studio).getByRole('button', { name: 'Save JPEG' })).toBeEnabled();
   expect(files).toEqual(['ballast.jpg']);
+});
+
+test('takes two quick presses for one, however soon the first file is there', async ({
+  studio,
+}) => {
+  const files: string[] = [];
+  studio.on('download', (file) => files.push(file.suggestedFilename()));
+  await openExport(studio);
+  await panel(studio).getByRole('radio', { name: 'SVG' }).click();
+  const save = panel(studio).getByRole('button', { name: 'Save SVG' });
+  await save.click();
+  await expect(status(studio)).toContainText('Saved ballast.svg');
+  // The second press of a slow double click comes when the first file is already saved.
+  await save.dispatchEvent('click', { detail: 2 });
+  await expect(status(studio)).toContainText('Saved ballast.svg');
+  await save.click();
+  await expect.poll(() => files.length).toBe(2);
+  expect(files).toEqual(['ballast.svg', 'ballast.svg']);
 });
 
 test('saves from a small window, with the message in sight', async ({ studio }) => {
