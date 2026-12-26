@@ -8,6 +8,8 @@
 - **Halftone and engraving run three ways:** across the sheet, up it, or round a disc.
 - **A closer look at the sound.** The strip can be made up to eight times as long, to choose a passage more exactly. It has a volume, can be muted, and plays a passage once or again and again.
 - **AIFF files** open in every browser.
+- **Adobe Swatch Exchange files** can be opened as palettes.
+- **Cut, Copy and Paste** are in the menu of a right click or a long press.
 - **Files that were cut off** are recognised, and you are told how much is missing.
 - **Two new families of drawing.** Growth has roots that reach for every place where it sounds, and a flower whose petals are as full as each moment is loud. Solids piles up cubes, seen from above at a slant. That makes 26 families with 59 forms.
 - **Six new presets** for them: Skyline, Tower blocks, Bare plum, Root note, Dahlia and Seed head.
@@ -27,6 +29,15 @@
 
 ### Fixed
 
+- **Words in any script are printed.** Characters that a font lacks came out as crossed boxes. They now come from another font, as 2.0 had promised, and the panels say so when no font has one. Long titles in Japanese, Chinese or Thai are broken without a hyphen.
+- Leaving a number field no longer rounds the number, and with it takes the object out of its layout. A decimal comma counts as a point: 12,5 was read as 125. Escape gives back the number there was.
+- Locked objects stay where they are when others are aligned, spaced or flipped.
+- Shortcuts work on Cyrillic and other keyboards without Latin letters, and brackets on keyboards that need AltGr for them.
+- Opening a palette file no longer pushes out palettes that were saved.
+- A preset file that can only be read in part says so.
+- Samples in the font window say when a font lacks the letters of your words or could not be loaded, and show accents whole.
+- The keyboard stays in the preset window after a preset was deleted. Tabs, fields and font names can be seen in high contrast themes.
+- A drag that ends outside the window no longer leaves the object at the pointer.
 - On phones, palettes, layouts and the colour mixer take the place of the settings, so the sheet stays in sight. On larger screens the palettes are a narrow list, open at the present one.
 - The hue of a dark colour can be aimed at again: its bar shows the hues, not near-black.
 - Several files dropped while a series is open are added to it. Before, the first one took the place of the sound of the open sheet.

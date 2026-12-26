@@ -3213,10 +3213,12 @@ input[aria-invalid="true"] {
   .pick-field,
   .sound-choice,
   .words-field textarea,
-  .browser-words,
-  .browser-search,
+  .browser-top > input,
   .num {
     border: 1px solid ButtonBorder;
+  }
+  .num .number {
+    border: 0;
   }
   .tab {
     border-bottom: 3px solid Canvas;
