@@ -2,15 +2,23 @@
 
 Soundprint opens on a finished sheet, drawn from a built-in piece. Everything on it can be changed. Nothing you open or make leaves your computer.
 
+## The window
+
+The sheet is in the middle. On the left are **Presets** and **Layers**. On the right are the settings of whatever is selected, divided into parts such as Drawing, Sound, Colour and Place. With nothing selected they are those of the sheet itself: Sheet, Words, Colour, Print and Motion. The line at the foot of the settings explains the control you point at.
+
+Along the bottom runs the sound, printed in the inks of the open sheet: highs, middles and lows, one above the other. That is what the drawing hears.
+
+On a phone the sheet stays at the top, and a row of buttons below it opens Presets, Settings, Layers and Sound. **Add** puts something new on the sheet.
+
 ## Start with your own sound
 
-Drop an audio file anywhere on the page, or open one from the menu beside the play button. WAV and MP3 work everywhere. FLAC, Ogg, Opus, AAC and M4A depend on the browser. A file can be up to 120 MB and 10 minutes long.
+Drop an audio file anywhere on the page, or open one from the menu beside the play button. WAV, AIFF and MP3 work everywhere. FLAC, Ogg, Opus, AAC and M4A depend on the browser. A file can be up to 120 MB and 10 minutes long. If the end of a file is missing, what is there is drawn, and you are told how much is not.
 
-Under the sheet is the sound itself. Drag its two handles to choose the passage that is drawn. **Play** lets you hear it. Three built-in pieces, _Ballast_, _Tidewater_ and _Glasswork_, are there to try things with.
+Drag the two handles over the sound to choose the passage that is drawn. **Look closer at the sound** makes it up to eight times as long, to set them exactly. **Play** lets you hear the passage, and **Listening** has its volume and decides whether it plays once or again and again. Three built-in pieces, _Ballast_, _Tidewater_ and _Glasswork_, are there to try things with.
 
 ## Start from a preset
 
-**Presets** holds 105 finished designs in 20 collections, all drawn from the sound that is open. Search them by name, drawing, font or mood, or narrow them down by layout, lettering, colour and use. A preset brings its artwork, type, colours and layout, and keeps your words and your sound. **Keep my colours** and **Keep my lettering** show every preset in the palette or the fonts of your own sheet.
+**Presets** holds 105 finished designs in 20 collections, all drawn from the sound that is open. A press puts one on, and undo takes it off. **See all** opens the whole library: search the designs by name, drawing, font or mood, or narrow them down by layout, lettering, colour and use. A preset brings its artwork, type, colours and layout, and keeps your words and your sound. **Keep my colours** and **Keep my lettering** show every preset in the palette or the fonts of your own sheet.
 
 Save a sheet as a preset of your own with **Save this sheet**. Your presets can be put into groups, saved as a file and imported again.
 
@@ -20,10 +28,12 @@ There are 26 families of drawing with 59 forms between them. Each reads the soun
 
 - **Draw another version** gives another arrangement where a form scatters its marks. The same number always gives the same drawing.
 - **Vary the settings** moves every setting a little. Press it until something catches your eye, and undo when you went too far. Whatever is chosen under **Settings that stay** does not move.
-- **Follows the sound** steers a setting by what happens in the sound: loudness, lows, middles, highs, brightness, change, attacks, stereo width and balance, noise, repetition, or plain time. A sentence says what the setting then does. **Curve**, **Smoothing**, **Gate** and **Steps** shape it, and a second measurement can be joined to the first.
+- **Follows the sound** steers a setting by what happens in the sound: loudness, lows, middles, highs, brightness, change, attacks, stereo width and balance, noise, repetition, or plain time. A sentence says what the setting then does, and a graph shows it: the grey ground is what is heard, the line is what becomes of it. While the sound plays, both values are read out at the playhead. **Start over** forgets the shaping. **Curve**, **Smoothing**, **Gate** and **Steps** shape it, and a second measurement can be joined to the first.
 - **Reading** decides how much of the quiet parts is drawn, and how strongly loud and soft differ. **Evenness** lifts quiet stretches towards loud ones, so that a break shows what is played in it.
 - **Colours from** gives an artwork separate inks or the steps of a gradient. They can follow the pitch, the level or the part of the piece.
 - **Overprint** mixes inks where they cross, as on a press. **Misprint** moves them a little out of place.
+
+If a drawing finds nothing to draw in a passage, its settings say so.
 
 [What Soundprint measures](analysis.md) says how exact each measurement is, and what is only an estimate.
 
@@ -77,7 +87,7 @@ If your system asks for less motion, playing a sound moves only the playhead. A 
 
 ## Series
 
-**Series**, in the document menu, makes sheets that belong together, for the tracks of an album or several versions of one track. Add tracks, then choose what may differ from sheet to sheet: colours, layout, typefaces, artwork, form, settings or chance. The rest stays the same on all of them. Save them together in a ZIP, or as one contact sheet. A series holds up to 200 sheets.
+**Series**, in the document menu, makes sheets that belong together. Choose or drop the tracks of an album, and each gets a sheet of its own with its own title. Or let the open sheet be drawn four ways. Then decide what **may differ** from sheet to sheet: colours, layout, typefaces, artwork, form, settings or chance. The rest stays the same on all of them. Save them together in a ZIP, or as one contact sheet. A series holds up to 200 sheets.
 
 ## Export
 

@@ -1,10 +1,11 @@
 /**
  * Takes the pictures of the README from a running copy of the studio, with nothing but what a
  * person can press. The posters are saved through the Export panel, so they are what a person gets.
- * Usage: pnpm preview, then in another terminal: node scripts/screenshots.ts [gallery] [screens]
+ * Usage: pnpm preview, then in another terminal: node scripts/screenshots.ts [gallery] [screens] [social]
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { chromium, type Page } from '@playwright/test';
+import { WORDMARK } from '../src/studio/wordmark.ts';
 
 const url = process.env.SITE_URL ?? 'http://localhost:4332/soundprint/';
 const wanted = process.argv.slice(2);
@@ -34,10 +35,16 @@ const POSTERS: readonly Poster[] = [
   poster('indigo-obi', 'Glasswork', 'Paper Rain', 'Hana Brandt', 'For two pianos'),
   poster('dawn-chorus', 'Tidewater', 'First Light', 'Teodora Finch', 'Field recordings'),
   poster('last-train-home', 'Ballast', 'Last Train Home', 'Dockyard Unit', 'White label no. 3'),
-  poster('pink-pages', 'Glasswork', 'Letters Unsent', 'Ines Halloran', 'For prepared piano'),
+  poster('dahlia', 'Tidewater', 'Hothouse', 'Ines Halloran', 'A summer in four parts'),
   poster('four-to-the-floor', 'Ballast', 'Totem', 'Company of Nine', 'All night, all floors'),
-  poster('lilac-interview', 'Glasswork', 'Swarm', 'Aya Lindqvist', 'Issue twelve'),
-  poster('lakeside', 'Ballast', 'North Ferry', 'Pell & Marrow', 'Crossing at six'),
+  poster('bare-plum', 'Glasswork', 'Swarm', 'Aya Lindqvist', 'Issue twelve'),
+  poster('skyline', 'Ballast', 'north ferry', 'Pell & Marrow', 'Crossing at six'),
+];
+/** Those that stand for the studio where a link to it is shown. */
+const SHOWN: readonly Poster[] = [
+  poster('skyline', 'Ballast', 'north ferry', 'Pell & Marrow', 'Crossing at six'),
+  poster('bare-plum', 'Ballast', 'Branches', 'Hana Brandt', 'For two pianos'),
+  poster('dahlia', 'Ballast', 'Hothouse', 'Ines Halloran', 'A summer in four parts'),
 ];
 
 /** The sheet is finished, and so is every sample in sight. */
@@ -158,11 +165,12 @@ const open = async (width: number, height: number, scale = 1): Promise<Page> => 
   return page;
 };
 
-if (wants('gallery')) {
+/** Draws posters one after another, each from its sound and with its words. */
+async function print(posters: readonly Poster[], height: number): Promise<Buffer[]> {
   const pictures: Buffer[] = [];
   const page = await open(1440, 900);
   let playing = 'Ballast';
-  for (const { preset, sound, ...words } of POSTERS) {
+  for (const { preset, sound, ...words } of posters) {
     if (sound !== playing) {
       const bar = page.getByRole('region', { name: 'Playback and passage' });
       await bar.getByRole('button', { name: new RegExp(playing) }).click();
@@ -174,9 +182,52 @@ if (wants('gallery')) {
     }
     await write(page, words);
     await wear(page, preset);
-    pictures.push(await savePng(page, 960));
+    pictures.push(await savePng(page, height));
   }
+  await page.close();
+  return pictures;
+}
+
+if (wants('gallery')) {
+  const pictures = await print(POSTERS, 960);
+  const page = await browser.newPage();
   await writeFile(out('gallery'), await together(page, pictures));
+  await page.close();
+}
+
+if (wants('social')) {
+  const mark = '<path d="M1 16a7.5 10.5 0 0 1 15 0z"/><path d="M16 16a7.5 10.5 0 0 0 15 0z"/>';
+  const right = 'left:940px;width:340px';
+  const posters = await print(SHOWN, 1280);
+  const page = await browser.newPage({ viewport: { width: 1280, height: 640 } });
+  await page.setContent(`<style>
+    body { margin: 0; height: 640px; overflow: hidden; position: relative; background: #cfcfcd; }
+    svg { fill: #161616; position: absolute; }
+    div { position: absolute; overflow: hidden; box-shadow: 0 3px 14px rgb(0 0 0 / 28%); }
+    img { display: block; height: 580px; }
+  </style>
+  <svg style="left:52px;top:52px;width:92px" viewBox="1 5 30 22">${mark}</svg>
+  <svg style="left:52px;bottom:56px;width:330px" viewBox="0 0 ${WORDMARK.width} ${WORDMARK.height}"><path d="${WORDMARK.d}"/></svg>
+  ${posters
+    .map((png, i) => {
+      // The first one whole, and the best part of the two others.
+      const frame = [
+        `left:452px;top:30px;width:464px;height:580px`,
+        `${right};top:0;height:318px`,
+        `${right};top:342px;height:298px`,
+      ][i];
+      const from = ['0,0', '0,-262px', '-124px,-54px'][i];
+      const source = `data:image/png;base64,${png.toString('base64')}`;
+      return `<div style="${frame}"><img alt="" style="transform:translate(${from})" src="${source}"></div>`;
+    })
+    .join('')}`);
+  await page.waitForFunction(() => [...document.images].every(({ complete }) => complete));
+  await page.screenshot({ path: 'public/social.png' });
+  await page.setViewportSize({ width: 180, height: 180 });
+  await page.setContent(
+    `<body style="margin:0;background:#fafafa"><svg style="margin:24px" width="132" height="132" viewBox="0 0 32 32" fill="#161616">${mark}</svg>`,
+  );
+  await page.screenshot({ path: 'public/touch-icon.png' });
   await page.close();
 }
 
