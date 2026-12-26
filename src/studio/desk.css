@@ -2620,6 +2620,17 @@ input[aria-invalid="true"] {
     visibility: hidden;
   }
 }
+/* Under a finger the lock and the eye stay, and in a narrow panel the name needs what is left. */
+.layers {
+  container: layers / inline-size;
+}
+@media (pointer: coarse) {
+  @container layers (max-width: 279px) {
+    .layer .layer-role {
+      display: none;
+    }
+  }
+}
 .layer[data-chosen] .layer-role {
   color: var(--well-deep);
 }
@@ -3096,6 +3107,15 @@ input[aria-invalid="true"] {
   }
   .desk :is(.desk-side, .desk-inspector) {
     height: var(--panel-size);
+  }
+  /* So little is in sight here that the row of the sheet scrolls with the layers. */
+  .side-body:has(> .layer-sheet) {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .desk-side .layers {
+    flex: none;
+    overflow: visible;
   }
   .splitter[data-side="bottom"] {
     grid-area: panel;
