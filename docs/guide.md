@@ -65,7 +65,7 @@ An object that a layout has placed stays where the layout puts it until you move
 
 Double-click words to edit them. A text can show one of the fields of the sheet (title, artist, album, note, label, catalogue number, date, credits) or a measurement such as the length or the peak. Change the field once, and every text that shows it follows.
 
-300 font families are included, all under free licences. **Browse all fonts** sorts them by style, by job, by foundry and by language, shows your own words in them and suggests partners. You can add font files of your own. They stay in this browser.
+300 font families are included, all under free licences. **Browse all fonts** sorts them by style, by job, by foundry and by language, shows your own words in them and suggests partners. You can add font files of your own. They stay in this browser. Characters that a font lacks are printed from another one that has them, and the list of fonts marks where that happens.
 
 Text can keep to one line, fill a box or shrink to fit it, run along an arc, a circle, a wave or a path of its own, and carry an outline. **Font features** switches on small capitals, old figures, swashes and whatever else a font has. Arabic, Hebrew, Devanagari, Japanese and many other scripts are set as they should be, and every file carries them as outlines. Lines of Japanese and Chinese run across, not down.
 

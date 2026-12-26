@@ -46,7 +46,7 @@ All under free licences, sorted by style, job, foundry and language, and shown i
 | ZIP        | A whole series: every track of an album, or versions of one track                               |
 
 <p>
-  <img src="docs/screenshots/tablet.png" height="420" alt="The studio on a tablet, with the settings beside the sheet" />
+  <img src="docs/screenshots/tablet.png" height="420" alt="The studio on a tablet, with the settings under the sheet" />
   <img src="docs/screenshots/mobile.png" height="420" alt="The studio on a phone, with the sheet above a panel of settings" />
 </p>
 
