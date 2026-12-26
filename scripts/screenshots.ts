@@ -263,6 +263,8 @@ if (wants('screens')) {
 
   await page.setViewportSize({ width: 820, height: 1180 });
   await settled(page);
+  // Escape by key leaves a ring around the button that opened the fonts.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.screenshot({ path: out('tablet') });
   await page.close();
 

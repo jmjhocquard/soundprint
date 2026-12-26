@@ -30,7 +30,7 @@ Any setting of a drawing can follow what happens in the sound: loudness, bass, t
 
 All under free licences, sorted by style, job, foundry and language, and shown in your own words. Variable axes, OpenType features, text on curves. Arabic, Hebrew, Devanagari, Japanese and many other scripts are set as they should be. You can add font files of your own.
 
-![The font browser, showing a title in many typefaces](docs/screenshots/fonts.png)
+![The font browser: every typeface in its own letters, and the chosen one with the title of the sheet](docs/screenshots/fonts.png)
 
 [The list of fonts](docs/fonts.md) names the designers, the licence and the source of each.
 
