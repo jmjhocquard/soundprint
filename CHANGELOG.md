@@ -24,6 +24,9 @@ The studio looks and feels different. What it draws, saves and exports is the sa
 - **Rare settings of the sheet** (unit, bleed, safe area, what happens when the size changes) are folded under **Print and resizing**.
 - **"Settings that stay" is now "Keep when varying",** and the actions for colours have words instead of icons.
 - **One pace for everything that moves.** Folds, popups, windows, messages and the ink under the open tab share three short durations. What a key opens is there at once. With reduced motion set, nothing moves.
+- **On a phone the list of fonts has the screen.** The rest about the chosen font opens with the arrow beside its name.
+- **Fingers have at least 44 pixels** on tablets too, and nothing is cut off on phones 320 pixels wide.
+- **Reset all** puts a whole drawing back. The titles, artists and notes of a series have their names in front of them.
 - **On a phone** the name of what is selected and its parts share one line, and the paper of the folded sound runs into the sheet on both sides.
 - **The frame that shows that the sheet has the keyboard** lies around the sheet, not around the whole ground.
 - **The sound and the sheet are one piece of paper.** The sound is printed along the top, and the passage you choose runs down from it to the sheet. The line above it says which part of the sound is on the sheet.
@@ -45,7 +48,10 @@ The studio looks and feels different. What it draws, saves and exports is the sa
 - **Nothing lags behind when a panel is opened, folded or resized:** for a moment the drawing was stretched to its new place. With reduced motion set, handles no longer trail the pointer by a frame.
 - **A passage is given in one unit, with its length:** tenths of a second count where it is short.
 - **The lists of drawings and fonts leave the sound in sight,** so that you can listen while you choose.
-- **Export leaves the sheet in sight on phones and tablets.** It opens beside the sheet or under it, where it lay over it.
+- **A press on the right end of a bar** no longer resets the setting, or opens its number, on Android and other touch screens with Chromium.
+- **Select all takes only what is on the sheet.** What the layout has no place for was selected too, and could be moved or deleted unseen.
+- **All of the sound can be reached on a phone held sideways:** the volume was cut off at the edge.
+- **Export leaves the whole sheet in sight on phones and tablets.** It opens beside the sheet or under it, where it lay over it, and its choices scroll where the screen is low.
 - **A long name no longer pushes the tools over Undo and Redo** on a tablet held upright. Pointing at a name that is shortened shows all of it.
 
 ## 2.1.0

@@ -63,11 +63,16 @@ export const SHORTCUTS: readonly { name: string; shortcuts: readonly Shortcut[] 
     ],
   },
   {
-    name: 'Arrange',
+    name: 'Move and group',
     shortcuts: [
       { name: 'Move a little', keys: ['Arrows'] },
       { name: 'Move ten times as far', keys: ['Shift+Arrows'] },
       ...of(COMMANDS.group, COMMANDS.ungroup, COMMANDS.mask),
+    ],
+  },
+  {
+    name: 'Order and lock',
+    shortcuts: [
       ...of(COMMANDS.front, COMMANDS.forward, COMMANDS.backward, COMMANDS.back),
       ...of(COMMANDS.lock, COMMANDS.unlock, COMMANDS.hide, COMMANDS.flipX, COMMANDS.flipY),
     ],

@@ -1,4 +1,3 @@
-import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
 import { DiceFiveIcon } from '@phosphor-icons/react/dist/csr/DiceFive';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { ShuffleIcon } from '@phosphor-icons/react/dist/csr/Shuffle';
@@ -131,13 +130,14 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
                   }
                 />
               )}
-              <Button
-                bare
-                label="Put every setting back"
-                icon={<ArrowCounterClockwiseIcon size={16} />}
-                disabled={!changed}
-                onClick={() => edit('Reset artwork', art.resetForm)}
-              />
+              {changed && (
+                <ResetGroup
+                  all
+                  name="Reset all of the artwork"
+                  hint="Puts every setting of the artwork back."
+                  onReset={() => edit('Reset artwork', art.resetForm)}
+                />
+              )}
             </div>
           )
         }
@@ -199,8 +199,8 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
             always={
               objects.some((object) => art.movedIn(object, specs).length > 0) && (
                 <ResetGroup
-                  name={name}
-                  labels={specs.map(({ label }) => label)}
+                  name={`Reset ${name}`}
+                  hint={putsBack(specs.map(({ label }) => label))}
                   onReset={() =>
                     edit(`Reset ${name.toLowerCase()}`, (o) => art.resetParams(o, specs))
                   }
@@ -242,12 +242,12 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
           always={
             objects.some((object) => !same(object.reading, start.reading)) && (
               <ResetGroup
-                name="Reading"
-                labels={[
-                  'Threshold',
-                  reacts.contrast && 'Contrast',
-                  reacts.even && 'Evenness',
-                ].filter((label) => label !== false)}
+                name="Reset Reading"
+                hint={putsBack(
+                  ['Threshold', reacts.contrast && 'Contrast', reacts.even && 'Evenness'].filter(
+                    (label) => label !== false,
+                  ),
+                )}
                 onReset={() => edit('Reset reading', art.resetReading)}
               />
             )
@@ -302,29 +302,34 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
   );
 }
 
-/** Puts back what a group holds. */
+const putsBack = (labels: readonly string[]) =>
+  `Puts back ${labels.map((label) => label.toLowerCase()).join(', ')}.`;
+
+/** Puts back what a group holds, or all of them. */
 function ResetGroup({
   name,
-  labels,
+  hint,
+  all,
   onReset,
 }: {
   name: string;
-  labels: readonly string[];
+  hint: string;
+  all?: boolean;
   onReset(): void;
 }) {
   return (
     <button
       type="button"
       className="section-reset"
-      aria-label={`Reset ${name}`}
-      data-hint={`Puts back ${labels.map((label) => label.toLowerCase()).join(', ')}.`}
+      aria-label={name}
+      data-hint={hint}
       onClick={({ currentTarget }) => {
         onReset();
         // It goes away with nothing left to put back, and hands the focus to its group.
         currentTarget.closest('.section')?.querySelector<HTMLElement>('[aria-expanded]')?.focus();
       }}
     >
-      Reset
+      {all ? 'Reset all' : 'Reset'}
     </button>
   );
 }

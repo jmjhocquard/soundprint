@@ -39,6 +39,15 @@ async function open(page: Page): Promise<void> {
   await expect(browser(page)).toBeVisible();
 }
 
+/** All there is about the chosen font. A phone shows the list first. */
+async function openAbout(page: Page): Promise<void> {
+  const more = browser(page).getByRole('button', { name: 'More about this font' });
+  await expect(browser(page).getByRole('button', { name: 'Use this font' })).toBeVisible();
+  if ((await more.count()) > 0 && (await more.getAttribute('aria-expanded')) === 'false') {
+    await more.click();
+  }
+}
+
 /** Every sample in sight is there. Without this, closing the page would break off a request. */
 async function shown(page: Page): Promise<void> {
   await expect(page.locator('.browser-sample[data-state="loading"]')).toHaveCount(0);
@@ -66,6 +75,7 @@ test('finds a font, keeps it, and sets a text in the cut that was tried', async 
   await list(studio).getByRole('option', { name: 'Fraunces' }).click();
   const about = browser(studio).getByRole('complementary', { name: 'About Fraunces' });
   await about.getByRole('button', { name: 'Add to favourites' }).click();
+  await openAbout(studio);
   await about.getByRole('combobox', { name: 'Style' }).click();
   await studio.getByRole('option', { name: 'Black', exact: true }).click();
   const axis = about.getByRole('slider', { name: 'Softness' });
@@ -218,6 +228,7 @@ test('sets the whole sheet in a pair, as one step', async ({ studio }) => {
   await browser(studio).getByRole('searchbox', { name: 'Search fonts' }).fill('gloock');
   await list(studio).getByRole('option', { name: 'Gloock' }).click();
   await shown(studio);
+  await openAbout(studio);
   await browser(studio).getByRole('button', { name: 'Set the sheet in both' }).click();
   await expect(browser(studio)).toBeHidden();
   await settled(studio);

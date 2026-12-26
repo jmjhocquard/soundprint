@@ -73,7 +73,7 @@ export const COMMANDS = {
   },
   selectAll: {
     ...{ id: 'select-all', name: 'Select all', keys: 'Mod+A' },
-    run: (editor) => editor.select(act.all(editor.doc, editor.view.inside)),
+    run: (editor) => editor.select(act.all(editor.doc, editor.shown, editor.view.inside)),
   },
   duplicate: {
     ...{ id: 'duplicate', name: 'Duplicate', keys: 'Mod+D', can: some },

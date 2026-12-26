@@ -674,25 +674,27 @@ function Words({ label, field, own, shared, onDone }: WordsProps) {
     if (text !== own) onDone(text);
   };
   return (
-    <input
-      className="series-words"
-      aria-label={label}
-      data-shared={shared !== '' || undefined}
-      placeholder={shared || field}
-      value={text}
-      maxLength={200}
-      spellCheck={false}
-      onChange={({ target }) => setText(target.value)}
-      onBlur={end}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') end();
-        if (event.key === 'Escape' && text !== own) {
-          // Otherwise the dialog would close as well.
-          event.preventDefault();
-          event.stopPropagation();
-          setText(own);
-        }
-      }}
-    />
+    <label className="series-field">
+      <span>{field}</span>
+      <input
+        className="series-words"
+        aria-label={label}
+        placeholder={shared}
+        value={text}
+        maxLength={200}
+        spellCheck={false}
+        onChange={({ target }) => setText(target.value)}
+        onBlur={end}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') end();
+          if (event.key === 'Escape' && text !== own) {
+            // Otherwise the dialog would close as well.
+            event.preventDefault();
+            event.stopPropagation();
+            setText(own);
+          }
+        }}
+      />
+    </label>
   );
 }

@@ -6,7 +6,7 @@ Soundprint opens on a finished sheet, drawn from a built-in piece. Everything on
 
 The sound runs along the top, printed on the paper of the open sheet and in its inks: highs, middles and lows, one above the other. That is what the drawing hears. Below it hangs the sheet, and the paper between the two shows which passage it is made of: move a handle, and the paper moves with it.
 
-On the right are **Presets** and **Layers**, and under them the settings of whatever is selected, divided into parts such as Drawing, Sound, Colour and Place. With nothing selected they are those of the sheet itself: Sheet, Words, Colour, Print and Motion. The settings of a drawing come in groups. A folded group says what it is set to, and **Reset** puts it back to where the drawing starts. The arrow beside a number does the same for that one setting. The line at the foot of the sheet explains the control you point at. Drag the edges of the panels to make them larger, or close them to give the sheet their room.
+On the right are **Presets** and **Layers**, and under them the settings of whatever is selected, divided into parts such as Drawing, Sound, Colour and Place. With nothing selected they are those of the sheet itself: Sheet, Words, Colour, Print and Motion. The settings of a drawing come in groups. A folded group says what it is set to, and **Reset** puts it back to where the drawing starts, and **Reset all** does so for the whole drawing. The arrow beside a number does the same for that one setting. The line at the foot of the sheet explains the control you point at. Drag the edges of the panels to make them larger, or close them to give the sheet their room.
 
 The tools stand at the left edge. In the header you listen: play, the time, whether the artwork moves with the sound, and how loud it is. None of that changes the sheet.
 
@@ -165,7 +165,7 @@ Most of these keys work while the sheet or the list of layers has the focus. The
 | Delete                         | `Delete` |
 | Select all                     | `Ctrl+A` |
 
-### Arrange
+### Move and group
 
 | To                     | Press          |
 | ---------------------- | -------------- |
@@ -174,15 +174,20 @@ Most of these keys work while the sheet or the list of layers has the focus. The
 | Group                  | `Ctrl+G`       |
 | Ungroup                | `Ctrl+Shift+G` |
 | Clip to the lowest one | `Ctrl+Alt+M`   |
-| Bring to front         | `Shift+]`      |
-| Bring forward          | `]`            |
-| Send backward          | `[`            |
-| Send to back           | `Shift+[`      |
-| Lock                   | `Ctrl+L`       |
-| Unlock                 | `Ctrl+Shift+L` |
-| Hide                   | `Ctrl+Shift+H` |
-| Flip across            | `Shift+H`      |
-| Flip upside down       | `Shift+V`      |
+
+### Order and lock
+
+| To               | Press          |
+| ---------------- | -------------- |
+| Bring to front   | `Shift+]`      |
+| Bring forward    | `]`            |
+| Send backward    | `[`            |
+| Send to back     | `Shift+[`      |
+| Lock             | `Ctrl+L`       |
+| Unlock           | `Ctrl+Shift+L` |
+| Hide             | `Ctrl+Shift+H` |
+| Flip across      | `Shift+H`      |
+| Flip upside down | `Shift+V`      |
 
 ### List of layers
 

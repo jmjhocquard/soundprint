@@ -697,6 +697,12 @@ input[type="text"]:focus-visible {
 .export .popup-title {
   margin: 0;
 }
+/* On an upright phone the choices scroll, so that the sheet they are about stays in sight above them. */
+@media (max-width: 899px) and (min-height: 500px) and (orientation: portrait) {
+  .export {
+    max-height: min(var(--available-height), calc(100dvh - 260px));
+  }
+}
 
 .export-foot {
   position: sticky;

@@ -110,6 +110,12 @@ function useTouchGuard(value: number, onChange: (value: number) => void) {
 }
 
 /**
+ * For what is dragged, and has no click of its own. Chromium moves a touch to the nearest
+ * thing that does, so without this a press on a bar lands on the button above it.
+ */
+export const pressable = { onClick() {} };
+
+/**
  * In half the world a comma is what comes before the tenths. In a field of whole
  * numbers it can only stand between the thousands, and is left to it.
  */
@@ -242,6 +248,7 @@ export function Fader(props: FaderProps) {
       >
         <Slider.Control
           className="fader-control"
+          {...pressable}
           onDoubleClick={scale || waiting ? undefined : () => onChange(rest)}
           {...touch.handlers}
         >

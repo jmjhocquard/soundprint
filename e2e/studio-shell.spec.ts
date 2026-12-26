@@ -462,7 +462,10 @@ for (const motion of ['no-preference', 'reduce'] as const) {
             const path = document.querySelector('.neck path')?.getAttribute('d');
             if (!path) return;
             const [top, , , , foot] = (path.match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number);
-            near('top of the neck', top, Math.max(tape.left, wave.left) - stage.left);
+            // Folded, no passage can be read off the sound, and all of its paper runs on.
+            const strip = document.querySelector('.desk-sound[data-folded]');
+            const from = strip?.getBoundingClientRect().left ?? Math.max(tape.left, wave.left);
+            near('top of the neck', top, from - stage.left);
             near('foot of the neck', foot, sheet.left - stage.left);
             const papers = [
               colour('.desk-sound', 'background-color'),

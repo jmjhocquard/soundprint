@@ -1,4 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog';
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
+import { CaretUpIcon } from '@phosphor-icons/react/dist/csr/CaretUp';
 import { StarIcon } from '@phosphor-icons/react/dist/csr/Star';
 import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
@@ -38,6 +40,7 @@ import { LISTED } from './FontPicker.tsx';
 import { Pick } from './fields.tsx';
 import { previewOf } from './previews.ts';
 import type { Session } from './session.ts';
+import { useMedia } from './useMedia.ts';
 import { useSize } from './useSize.ts';
 import { useTaste } from './useTaste.ts';
 
@@ -96,6 +99,9 @@ function Browser({ session, like, onUse, onPair, search, onClose }: BrowserProps
   const [size, setSize] = useState(36);
   const [id, setId] = useState(like.style.font);
   const [problem, setProblem] = useState('');
+  /** On a phone the list needs the room, so the rest about a font waits until it is asked for. */
+  const small = useMedia(PHONE);
+  const [more, setMore] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const field = useId();
   /** What the text on the sheet says, on one line. */
@@ -278,6 +284,8 @@ function Browser({ session, like, onUse, onPair, search, onClose }: BrowserProps
           liked={taste.liked.includes(chosen.id)}
           onLike={(on) => mark(chosen.id, on)}
           onShow={show}
+          more={small ? more : null}
+          onMore={setMore}
           onPair={(pairing) => {
             onPair(pairing);
             onClose();
@@ -555,17 +563,23 @@ interface DetailsProps {
   liked: boolean;
   onLike(on: boolean): void;
   onShow(id: string): void;
+  /** Whether all of it is shown. Null where there is always room for it. */
+  more: boolean | null;
+  onMore(on: boolean): void;
   onUse(cut: Cut): void;
   onPair(pairing: Pairing): void;
 }
 
+/** Upright and narrow. The same query is in `desk.css`. */
+const PHONE = '(max-width: 599px) and (min-height: 500px)';
 const LETTERS = 'ABCDEFGHIJKLM\nNOPQRSTUVWXYZ\nabcdefghijklm\nnopqrstuvwxyz\n0123456789 &?!';
 const kilobytes = (bytes: number) =>
   bytes > 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`;
 
 /** One font: its cuts and axes, who made it, on what terms, and what goes with it. */
 function Details(props: DetailsProps) {
-  const { session, family, words, like, liked, onLike, onShow, onUse, onPair } = props;
+  const { session, family, words, like, liked, onLike, onShow, more, onMore, onUse, onPair } =
+    props;
   // What the sheet would show, so that nothing changes when it is used.
   const [cut, setCut] = useState<Cut>(() => {
     const { italic, axes } = type.setFont(like, family).style;
@@ -579,7 +593,11 @@ function Details(props: DetailsProps) {
   const face = type.faceFor(family, style);
   const local = isLocal(family.id);
   return (
-    <aside className="browser-details" aria-label={`About ${family.name}`}>
+    <aside
+      className="browser-details"
+      aria-label={`About ${family.name}`}
+      data-folded={more === false || undefined}
+    >
       <div className="browser-about">
         <h3 title={family.name}>{family.name}</h3>
         <Button
@@ -589,6 +607,18 @@ function Details(props: DetailsProps) {
           pressed={liked}
           onClick={() => onLike(!liked)}
         />
+        {more !== null && (
+          <button
+            type="button"
+            className="button button-bare"
+            aria-label="More about this font"
+            title="More about this font"
+            aria-expanded={more}
+            onClick={() => onMore(!more)}
+          >
+            {more ? <CaretDownIcon size={18} /> : <CaretUpIcon size={18} />}
+          </button>
+        )}
         <Button solid label="Use this font" onClick={() => onUse(cut)} />
       </div>
       <div className="browser-large">

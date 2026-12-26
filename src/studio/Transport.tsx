@@ -4,7 +4,7 @@ import { MagnifyingGlassPlusIcon } from '@phosphor-icons/react/dist/csr/Magnifyi
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { type Range, SHORTEST_PASSAGE } from '../art/passage.ts';
 import { formatClock, passageWords } from './clock.ts';
-import { Button, useHint } from './controls.tsx';
+import { Button, pressable, useHint } from './controls.tsx';
 import type { Plates } from './plates.ts';
 import type { Source } from './sources.ts';
 import { drawStrip } from './strip.ts';
@@ -159,6 +159,7 @@ export function Transport(props: TransportProps) {
             >
               <Slider.Control
                 className="passage-control"
+                {...pressable}
                 data-hint="The artwork is drawn from this passage. Drag either end. Double-click for the whole sound."
                 onDoubleClick={() => onRange({ from: 0, to: 1 })}
               >

@@ -2175,6 +2175,16 @@ input[type="search"]::-webkit-search-cancel-button {
 .series-missing {
   padding: 4px 0 8px;
 }
+.series-field {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+}
+.series-field > span {
+  overflow: hidden;
+  color: var(--soft);
+  text-overflow: ellipsis;
+}
 .series-words {
   display: block;
   width: 100%;
@@ -2189,13 +2199,10 @@ input[type="search"]::-webkit-search-cancel-button {
   text-overflow: ellipsis;
   background: none;
 }
+/* What it says without words of its own. */
 .series-words::placeholder {
-  color: var(--soft);
-  opacity: 1;
-}
-/* What it says without words of its own. An empty one only names the field. */
-.series-words[data-shared]::placeholder {
   color: inherit;
+  opacity: 1;
 }
 .series-words:focus-visible {
   outline-offset: 0;
@@ -2240,9 +2247,6 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 .export-choices p {
   margin: 0;
-}
-.export-choices .text-field {
-  grid-template-columns: 72px minmax(0, 1fr);
 }
 .export-choices .text-field input::placeholder {
   color: var(--soft);
@@ -2339,7 +2343,8 @@ input[type="search"]::-webkit-search-cancel-button {
   line-height: 1.45;
 }
 .help-body > section {
-  margin: 14px 0 0;
+  padding-top: 14px;
+  break-inside: avoid;
 }
 .help-body h3 {
   margin: 0 0 4px;
@@ -2446,7 +2451,7 @@ input[type="search"]::-webkit-search-cancel-button {
   }
 }
 @media (max-width: 899px) {
-  .browser:is(.documents, [data-alone]) {
+  .browser.browser:is(.documents, [data-alone]) {
     inset: 0;
     max-width: none;
     max-height: none;
@@ -2667,6 +2672,24 @@ input[type="search"]::-webkit-search-cancel-button {
     padding-inline: 12px;
   }
 }
+/* An upright phone shows the list, and what else there is about the chosen font when it is asked for. */
+@media (max-width: 599px) and (min-height: 500px) {
+  .browser:not(.documents, .series, .preset-browser) {
+    grid-template-rows: auto auto minmax(0, 1fr) fit-content(56%);
+  }
+  .browser-about {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+  }
+  .browser-details[data-folded] {
+    padding-bottom: 0;
+  }
+  .browser-details[data-folded] > :not(.browser-about) {
+    display: none;
+  }
+  .browser-details[data-folded] .browser-about {
+    border-bottom: 0;
+  }
+}
 /* A phone on its side is wide but low, so the parts go beside each other again. */
 /* A foot that stays would cover most of a low window. */
 @media (max-height: 699px) {
@@ -2677,7 +2700,7 @@ input[type="search"]::-webkit-search-cancel-button {
 
 @media (min-width: 600px) and (max-width: 899px) and (max-height: 499px) {
   .browser {
-    grid-template: "top top top" auto "rail main about" minmax(0, 1fr) / 148px minmax(0, 1fr) 224px;
+    grid-template: "top top top" auto "rail main about" minmax(0, 1fr) / 148px minmax(0, 1fr) 268px;
   }
   .preset-browser.preset-browser {
     grid-template: "top top" auto "rail main" minmax(0, 1fr) / 148px minmax(0, 1fr);
@@ -2686,6 +2709,11 @@ input[type="search"]::-webkit-search-cancel-button {
     grid-template-columns: auto minmax(0, 1fr);
     grid-auto-flow: column;
     padding-block: 5px;
+  }
+  /* Without a search, the title takes what the buttons leave. */
+  .browser:is(.documents, .series) .browser-top {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-columns: auto;
   }
   .browser .browser-top > .browser-search,
   .browser .browser-top > .browser-words {
@@ -3281,6 +3309,7 @@ input[type="search"]::-webkit-search-cancel-button {
 
 /* Printed along the top on the paper of the sheet, which begins at the passage. */
 .desk-sound {
+  container: sound / inline-size;
   grid-area: sound;
   min-width: 0;
   color: var(--words);
@@ -4062,6 +4091,10 @@ body:has(.shade) .info {
 /* From this width on the tools fit in the header again, beside a shorter line of the sound. */
 @media (min-width: 800px) and (max-width: 899px) and (orientation: landscape),
   (min-width: 800px) and (max-height: 499px) {
+  .header .button-solid span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
   .header-tools {
     display: flex;
   }
@@ -4192,6 +4225,9 @@ body:has(.shade) .info {
   .documents .browser-top > .button:not(.button-bare) {
     grid-row: 2;
   }
+}
+/* The sound in as little room: on such a phone, or in the panel of one held sideways. */
+@container sound (max-width: 379px) {
   .desk-sound .listen-moves {
     width: 44px;
     padding: 0;
@@ -4206,12 +4242,13 @@ body:has(.shade) .info {
   }
   .strip-top:has(.strip-own) .strip-range {
     flex: 1 1 0;
-    overflow: hidden;
     width: auto;
     min-width: 0;
     padding-block: 0;
     font-size: 12px;
-    text-overflow: ellipsis;
+    line-height: 1.25;
+    text-wrap: balance;
+    white-space: normal;
   }
   .strip-top .strip-own {
     order: 2;

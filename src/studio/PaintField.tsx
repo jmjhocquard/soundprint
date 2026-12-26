@@ -10,7 +10,7 @@ import type { Colour, Gradient, Paint, Palette, Stop } from '../doc/types.ts';
 import * as paints from '../editor/paint.ts';
 import { RAMPS } from '../editor/palettes.ts';
 import { HexField } from './ColourField.tsx';
-import { Button, Choice, Fader, useHint } from './controls.tsx';
+import { Button, Choice, Fader, pressable, useHint } from './controls.tsx';
 import { Num } from './fields.tsx';
 import { Mixer } from './Mixer.tsx';
 import { PopupTop } from './PopupTop.tsx';
@@ -120,7 +120,7 @@ export function StopsField({ stops: given, palette, onChange }: StopsProps) {
           onChange(paints.setStop(stops, activeThumbIndex, { at: at / 100 }), true);
         }}
       >
-        <Slider.Control className="stops-control">
+        <Slider.Control className="stops-control" {...pressable}>
           <Slider.Track className="stops-track" style={{ backgroundImage: bar }}>
             {stops.map(({ colour }, i) => (
               <Slider.Thumb
