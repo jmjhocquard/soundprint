@@ -39,7 +39,7 @@ If a drawing finds nothing to draw in a passage, its settings say so.
 
 ## Objects on the sheet
 
-The tools add text, artwork, shapes, pictures and textures. Everything can be moved, turned, mixed, locked, hidden and grouped, and the list of layers shows it all from front to back. A locked object stays where it is and cannot be deleted, and the others line up with it. Its colours and settings can still be changed.
+The tools add text, artwork, shapes, pictures and textures. Everything can be moved, turned, mixed, locked, hidden and grouped, and the list of layers shows it all from front to back. Under them lies the sheet itself: press it to get to its own settings. A locked object stays where it is and cannot be deleted, and the others line up with it. Its colours and settings can still be changed.
 
 A right click or a long press opens a menu with everything that can be done to what is selected.
 

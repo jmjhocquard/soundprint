@@ -6,6 +6,7 @@
 
 - **The settings of a drawing are in groups** named after what they do there, such as Stack and Ridges for Strata. A folded group says what it is set to, and one press puts a group back to where the drawing starts.
 - **An arrow beside the number** puts a single setting back, wherever a bar is not at its usual place. A double click on the bar still does the same.
+- **The list of layers has an order to read it in.** The artwork and the title stand out, the figures of the sound step back, and each text says what it shows, such as Artist or Length. The sheet itself lies under them: press it for the settings of the paper.
 
 ## 2.1.0
 

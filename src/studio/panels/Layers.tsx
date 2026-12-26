@@ -4,11 +4,15 @@ import { EyeSlashIcon } from '@phosphor-icons/react/dist/csr/EyeSlash';
 import { LockSimpleIcon } from '@phosphor-icons/react/dist/csr/LockSimple';
 import { LockSimpleOpenIcon } from '@phosphor-icons/react/dist/csr/LockSimpleOpen';
 import { type KeyboardEvent, type PointerEvent, useEffect, useId, useRef, useState } from 'react';
+import { FIGURES } from '../../doc/fields.ts';
+import { formatOf, writeLength } from '../../doc/formats.ts';
+import { DETAIL_FIELDS, type Doc, type DocObject } from '../../doc/types.ts';
 import * as act from '../../editor/actions.ts';
 import type { Editor, View } from '../../editor/editor.ts';
 import { nameOf } from '../../editor/names.ts';
 import { type Drop, dropAt, type Row, rowsOf } from '../../editor/rows.ts';
 import { find as findObject, groupsAround, moveTo } from '../../editor/tree.ts';
+import { showsOf } from '../../editor/words.ts';
 import { KindIcon } from '../KindIcon.tsx';
 
 interface LayersProps {
@@ -163,10 +167,11 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
     stops[stops.indexOf(target as HTMLElement) + way]?.focus();
     event.preventDefault();
   };
-  /** What cannot be read from the name: where it is, and why it is not seen. */
-  const factsOf = (row: Row, out: boolean) => {
+  /** What cannot be read from the name: what it shows, where it is, and why it is not seen. */
+  const factsOf = (row: Row, out: boolean, role: string | null) => {
     const group = row.parent === null ? null : findObject(doc, row.parent);
     return [
+      role && `${role}.`,
       group && `In ${nameOf(doc, shown, group)}.`,
       row.hidden && 'Hidden with its group.',
       row.locked && 'Locked with its group.',
@@ -183,7 +188,12 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
   };
 
   if (rows.length === 0) {
-    return <p className="layers-empty">Nothing on the sheet yet. Draw something with a tool.</p>;
+    return (
+      <>
+        <p className="layers-empty">Nothing on the sheet yet. Draw something with a tool.</p>
+        <SheetRow {...{ editor, view }} />
+      </>
+    );
   }
   /** What lies in a group, or on the sheet itself. A group has a list of its own inside its item. */
   const branch = (parent: string | null, away = false): React.ReactNode =>
@@ -196,12 +206,14 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
         const chosen = selection.includes(id);
         const out = absent(row);
         const open = !shut.has(id);
-        const facts = factsOf(row, out);
+        const { rank, role } = standing(object, name);
+        const facts = factsOf(row, out, role);
         return (
           <li key={id}>
             <div
               className="layer"
               style={{ '--depth': depth } as React.CSSProperties}
+              data-rank={rank}
               data-chosen={chosen || undefined}
               data-faint={row.hidden || object.hidden || out || undefined}
               data-drop={drop?.at === at ? drop.side : undefined}
@@ -259,6 +271,11 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
                   {facts}
                 </span>
               )}
+              {role && naming !== id && (
+                <span className="layer-role" aria-hidden="true">
+                  {role}
+                </span>
+              )}
               <LayerSwitch
                 on={!!object.locked}
                 inherited={row.locked}
@@ -295,55 +312,104 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
         );
       });
   return (
-    <ul
-      ref={list}
-      className="layers"
-      aria-label="Layers, front to back"
-      data-moving={drop !== null || undefined}
-      onPointerDown={(event) => {
-        const row = rowOf(event.target);
-        if (row) press(event, row);
-      }}
-      onKeyDown={aside}
-      // The menu is about what is selected, so that has to be the row under it.
-      onContextMenu={({ target }) => {
-        const row = rowOf(target);
-        if (!row || selection.includes(row.object.id)) return;
-        choose(row, { shift: false, more: false });
-      }}
-      onPointerMove={move}
-      onPointerUp={release}
-      onPointerCancel={() => {
-        clearTimeout(rest.current);
-        held.current = null;
-        setDrop(null);
-      }}
+    <>
+      <ul
+        ref={list}
+        className="layers"
+        aria-label="Layers, front to back"
+        data-moving={drop !== null || undefined}
+        onPointerDown={(event) => {
+          const row = rowOf(event.target);
+          if (row) press(event, row);
+        }}
+        onKeyDown={aside}
+        // The menu is about what is selected, so that has to be the row under it.
+        onContextMenu={({ target }) => {
+          const row = rowOf(target);
+          if (!row || selection.includes(row.object.id)) return;
+          choose(row, { shift: false, more: false });
+        }}
+        onPointerMove={move}
+        onPointerUp={release}
+        onPointerCancel={() => {
+          clearTimeout(rest.current);
+          held.current = null;
+          setDrop(null);
+        }}
+      >
+        {branch(null)}
+        {left.length > 0 && (
+          <li>
+            <button
+              type="button"
+              className="layers-left"
+              aria-expanded={seeLeft}
+              onClick={() => {
+                setApart(!seeLeft);
+                // What is selected would hold the list open.
+                if (seeLeft) {
+                  editor.select(
+                    selection.filter((id) => !left.some(({ object }) => object.id === id)),
+                  );
+                }
+              }}
+            >
+              <CaretRightIcon size={11} weight="bold" />
+              Not in this layout
+              <span>{left.length}</span>
+            </button>
+          </li>
+        )}
+        {branch(null, true)}
+      </ul>
+      <SheetRow {...{ editor, view }} />
+    </>
+  );
+}
+
+/** The artwork and the title carry a sheet. The figures measured in the sound are its small print. */
+function standing(
+  object: DocObject,
+  name: string,
+): { rank: 'lead' | 'small' | undefined; role: string | null } {
+  if (object.kind === 'art') return { rank: 'lead', role: null };
+  if (object.kind !== 'text') return { rank: undefined, role: null };
+  const shows = showsOf(object.text);
+  const detail = DETAIL_FIELDS.find(({ id }) => id === shows)?.name;
+  const figure = FIGURES.find(({ id }) => id === shows)?.label;
+  const role = detail ?? figure ?? null;
+  return {
+    rank: shows === 'title' ? 'lead' : figure ? 'small' : undefined,
+    // "Attacks 192" says it already.
+    role: role && !name.toLowerCase().includes(role.toLowerCase()) ? role : null,
+  };
+}
+
+const sizeOf = ({ page: { format, width, height, unit } }: Doc) =>
+  formatOf(format)?.name ??
+  `${writeLength(width, unit).replace(/ \S+$/, '')} × ${writeLength(height, unit)}`;
+
+/** What everything lies on. It is no layer: it stays at the bottom, and cannot be moved or hidden. */
+function SheetRow({ editor, view }: Pick<LayersProps, 'editor' | 'view'>) {
+  const { doc, selection } = view;
+  const { width, height } = doc.page;
+  const none = () => editor.select([], null);
+  return (
+    <button
+      type="button"
+      className="layer-sheet"
+      aria-pressed={selection.length === 0}
+      data-hint="The paper under all of it. Its settings are the size, the words, the colours and the print."
+      onClick={none}
+      onContextMenu={none}
     >
-      {branch(null)}
-      {left.length > 0 && (
-        <li>
-          <button
-            type="button"
-            className="layers-left"
-            aria-expanded={seeLeft}
-            onClick={() => {
-              setApart(!seeLeft);
-              // What is selected would hold the list open.
-              if (seeLeft) {
-                editor.select(
-                  selection.filter((id) => !left.some(({ object }) => object.id === id)),
-                );
-              }
-            }}
-          >
-            <CaretRightIcon size={11} weight="bold" />
-            Not in this layout
-            <span>{left.length}</span>
-          </button>
-        </li>
-      )}
-      {branch(null, true)}
-    </ul>
+      <span
+        className="layer-paper"
+        style={{ background: doc.palette.paper, aspectRatio: `${width} / ${height}` }}
+      />
+      <span className="layer-sheet-name">Sheet</span>
+      <span className="layer-role">{sizeOf(doc)}</span>
+    </button>
   );
 }
 

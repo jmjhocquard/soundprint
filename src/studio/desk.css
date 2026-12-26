@@ -27,7 +27,7 @@
   background: var(--panel);
 }
 .desk-side .layers {
-  flex: 1;
+  flex: 0 1 auto;
   align-content: start;
   min-height: 0;
   padding: 0 6px 8px;
@@ -2565,7 +2565,7 @@ input[aria-invalid="true"] {
 .layer {
   position: relative;
   display: grid;
-  grid-template-columns: 18px 20px minmax(0, 1fr) auto auto;
+  grid-template-columns: 18px 20px minmax(0, 1fr) auto auto auto;
   align-items: center;
   height: var(--row);
   padding-left: calc(var(--depth) * 14px);
@@ -2583,6 +2583,87 @@ input[aria-invalid="true"] {
 }
 .layer[data-faint][data-chosen] .layer-name {
   color: var(--well-deep);
+}
+/* The artwork and the title are read first, the figures of the sound last. */
+.layer[data-rank="lead"] .layer-name {
+  font-size: 14px;
+  font-stretch: var(--wide);
+  font-weight: 650;
+}
+.layer[data-rank="small"]:not([data-chosen]) .layer-name {
+  color: var(--soft);
+}
+.layer-role {
+  max-width: 12em;
+  padding: 0 8px;
+  overflow: hidden;
+  color: var(--soft);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.layer > * {
+  grid-row: 1;
+}
+.layer .layer-role {
+  grid-column: 4;
+  justify-self: end;
+}
+/* The role lies where the lock and the eye appear, and makes way for them. */
+@media (pointer: fine) {
+  .layer .layer-role {
+    margin-right: -48px;
+    pointer-events: none;
+  }
+  .layer:is(:hover, :focus-within, :has(.layer-switch:is([aria-pressed="true"], [data-inherited])))
+    .layer-role {
+    visibility: hidden;
+  }
+}
+.layer[data-chosen] .layer-role {
+  color: var(--well-deep);
+}
+.layer-sheet {
+  display: grid;
+  flex: none;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  width: calc(100% - 12px);
+  min-height: calc(var(--row) + 8px);
+  margin: 0 6px 8px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  color: inherit;
+  text-align: left;
+  background: none;
+  cursor: default;
+}
+.layer-paper {
+  justify-self: center;
+  height: 22px;
+  max-width: 26px;
+  margin-left: 14px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.layer-sheet-name {
+  padding: 0 4px;
+  font-weight: 600;
+}
+.layer-sheet[aria-pressed="true"] {
+  border-top-color: transparent;
+  border-radius: var(--radius);
+  color: var(--panel);
+  background: var(--ink);
+}
+.layer-sheet[aria-pressed="true"] .layer-role {
+  color: var(--well-deep);
+}
+.layer-sheet:focus-visible {
+  outline-offset: -2px;
+}
+.layer-sheet[aria-pressed="true"]:focus-visible {
+  outline-color: var(--panel);
 }
 .layer-fold {
   display: grid;
