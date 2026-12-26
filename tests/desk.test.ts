@@ -1139,9 +1139,9 @@ describe('the room of the panels', () => {
   });
   it('is one panel on a small screen, as a share of the height or a width', () => {
     const phone = roomsFor('under', { width: 390, height: 844 }, SIZES, both).panel;
-    expect(phone).toEqual({ value: 321, min: 120, max: 554 });
+    expect(phone).toEqual({ value: 321, min: 120, max: 610 });
     const small = roomsFor('under', { width: 320, height: 500 }, { ...SIZES, under: 0.8 }, both);
-    expect(small.panel.value).toBe(210);
+    expect(small.panel.value).toBe(266);
     const turned = roomsFor('beside', { width: 667, height: 375 }, { ...SIZES, beside: 480 }, both);
     expect(turned.panel).toEqual({ value: 403, min: 240, max: 403 });
   });

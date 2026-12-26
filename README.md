@@ -82,7 +82,7 @@ pnpm dev        # http://localhost:4332/soundprint/
 
 ## Credits
 
-- **Typefaces** by the designers and foundries named in [the list of fonts](docs/fonts.md), under the SIL Open Font License and other free licences. The files are packed as WOFF2 and otherwise unchanged. The interface is set in IBM Plex Sans.
+- **Typefaces** by the designers and foundries named in [the list of fonts](docs/fonts.md), under the SIL Open Font License and other free licences. The files are packed as WOFF2 and otherwise unchanged. The interface is set in Archivo by Omnibus-Type, and so is the wordmark.
 - **Sounds:** the three built-in pieces, _Ballast_, _Tidewater_ and _Glasswork_, are computed in code when they are first needed. Nothing is sampled.
 - **Pictures** in this file are the studio's own output.
 - **Code:** [React](https://react.dev), [Base UI](https://base-ui.com), [Phosphor Icons](https://phosphoricons.com), [HarfBuzz](https://harfbuzz.github.io), [bidi-js](https://github.com/lojjic/bidi-js), [fft.js](https://github.com/indutny/fft.js), [d3-contour](https://github.com/d3/d3-contour), [simplex-noise](https://github.com/jwagner/simplex-noise.js), [clipper2-ts](https://github.com/countertype/clipper2-ts), [Mediabunny](https://mediabunny.dev), [idb](https://github.com/jakearchibald/idb) and [woff2](https://github.com/google/woff2).
