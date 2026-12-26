@@ -72,7 +72,11 @@ export const test = base.extend<Fixtures>({
     });
     page.on('pageerror', (error) => add(error.message));
     page.on('requestfailed', (request) => {
-      if (!request.url().startsWith('blob:')) add(`Failed request: ${request.url()}`);
+      // A reload breaks off what is still on its way. Firefox and Chromium count that as a failure.
+      const brokenOff = /ABORTED/.test(request.failure()?.errorText ?? '');
+      if (!brokenOff && !request.url().startsWith('blob:')) {
+        add(`Failed request: ${request.url()}`);
+      }
     });
     await page.goto(HOME);
     await settled(page);
@@ -226,6 +230,12 @@ export async function openDocument(page: Page, name: string, bytes: Buffer): Pro
   await page
     .getByLabel('Document file')
     .setInputFiles({ name, mimeType: 'application/json', buffer: bytes });
+}
+
+/** The file has been read and its sheet is there. Until then the sheet before it looks settled. */
+export async function opened(page: Page, name: string): Promise<void> {
+  await expect(page.getByText(`Opened ${name}.`)).toBeVisible({ timeout: 30_000 });
+  await settled(page);
 }
 
 export const has = (program: string): boolean => {

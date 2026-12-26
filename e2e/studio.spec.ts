@@ -8,6 +8,7 @@ import {
   middle,
   objects,
   openDocument,
+  opened,
   pdfPicture,
   saveDocument,
   selected,
@@ -97,7 +98,7 @@ test('opens a saved sheet after a reload, with its sound', async ({ studio }) =>
   await studio.reload();
   await settled(studio);
   await openDocument(studio, saved.name, saved.bytes);
-  await settled(studio);
+  await opened(studio, saved.name);
   expect((await across()) - before).toBeCloseTo(10, 0);
   const svg = await exportAs(studio, 'SVG');
   const [far] = await apart(studio, [{ type: 'image/svg+xml', bytes: svg.bytes }]);
