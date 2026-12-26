@@ -329,25 +329,39 @@ function Rows({ session, found, words, size, id, liked, onChoose }: RowsProps) {
     };
     const heeded = new AbortController();
     const options = { signal: heeded.signal, passive: true };
-    if ('onscrollend' in window) element.addEventListener('scrollend', settle, options);
-    else {
-      // Safari says when a scroll ends only in its latest versions.
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let held = false;
-      const wait = () => {
-        clearTimeout(timer);
-        if (!held) timer = setTimeout(settle, 160);
-      };
-      const hold = (on: boolean) => () => {
-        held = on;
+    // Safari says when a scroll ends only in its latest versions, and Firefox not after a wheel.
+    // Then it has ended once nothing has moved for a while.
+    const silent = !('onscrollend' in window);
+    let byTime = silent;
+    let held = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const end = () => {
+      clearTimeout(timer);
+      byTime = silent;
+      settle();
+    };
+    const wait = () => {
+      clearTimeout(timer);
+      if (byTime && !held) timer = setTimeout(end, 160);
+    };
+    const hold = (on: boolean) => () => {
+      held = on;
+      wait();
+    };
+    element.addEventListener('scrollend', end, options);
+    element.addEventListener('scroll', wait, options);
+    element.addEventListener('touchstart', hold(true), options);
+    element.addEventListener('touchend', hold(false), options);
+    element.addEventListener('touchcancel', hold(false), options);
+    element.addEventListener(
+      'wheel',
+      () => {
+        byTime = true;
         wait();
-      };
-      element.addEventListener('scroll', wait, options);
-      element.addEventListener('touchstart', hold(true), options);
-      element.addEventListener('touchend', hold(false), options);
-      element.addEventListener('touchcancel', hold(false), options);
-      heeded.signal.addEventListener('abort', () => clearTimeout(timer));
-    }
+      },
+      options,
+    );
+    heeded.signal.addEventListener('abort', () => clearTimeout(timer));
     return () => heeded.abort();
   }, [tall, found]);
   // Another list or another size begins with the chosen font in the middle.
