@@ -3164,6 +3164,18 @@ input[aria-invalid="true"] {
 }
 /* Fingers need more to hold than a line. */
 @media (pointer: coarse) {
+  .tabs:not(.tabs-wide) {
+    gap: 0;
+    padding: 0 7px;
+  }
+  .tabs:not(.tabs-wide) .tab {
+    min-height: 44px;
+    padding: 0 7px;
+  }
+  .section-head,
+  .section h2 button {
+    min-height: 44px;
+  }
   .splitter:not([data-side="bottom"]) {
     width: 24px;
   }

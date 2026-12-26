@@ -37,6 +37,7 @@
 - A preset file that can only be read in part says so.
 - Samples in the font window say when a font lacks the letters of your words or could not be loaded, and show accents whole.
 - The keyboard stays in the preset window after a preset was deleted. Tabs, fields and font names can be seen in high contrast themes.
+- Tabs and headings of the settings are large enough for a finger on touch screens.
 - A drag that ends outside the window no longer leaves the object at the pointer.
 - On phones, palettes, layouts and the colour mixer take the place of the settings, so the sheet stays in sight. On larger screens the palettes are a narrow list, open at the present one.
 - The hue of a dark colour can be aimed at again: its bar shows the hues, not near-black.
