@@ -46,17 +46,23 @@ const COMBINE: Record<Combine, (a: number, b: number) => number> = {
   minus: (a, b) => Math.max(0, a - b),
 };
 
-/** What a mapping gives at each moment, in shares of the range of its target. */
-export function follow(mapping: Mapping, passage: Passage): (time: number) => number {
-  const { from, with: second, input, output, invert, threshold, curve, steps } = mapping;
+/** What a mapping listens to, before anything is done with it. */
+export function heardBy({ from, with: second }: Mapping, passage: Passage): Float32Array {
   const first = FEATURES[from].read(passage);
   const other = second && FEATURES[second.from].read(passage);
-  let track = new Float32Array(STEPS);
+  const track = new Float32Array(STEPS);
   for (let i = 0; i < STEPS; i++) {
     const time = (i + 0.5) / STEPS;
     const value = first(time);
     track[i] = second && other ? COMBINE[second.how](value, other(time)) : value;
   }
+  return track;
+}
+
+/** What a mapping gives at each moment, in shares of the range of its target. */
+export function follow(mapping: Mapping, passage: Passage): (time: number) => number {
+  const { input, output, invert, threshold, curve, steps } = mapping;
+  let track = heardBy(mapping, passage);
   if (mapping.smooth > 0) track = smooth(track, STEPS, 1, mapping.smooth ** 2 * 0.1 * STEPS);
   const [low, high] = input;
   const span = high - low;

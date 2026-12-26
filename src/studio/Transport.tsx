@@ -211,7 +211,7 @@ export function Transport(props: TransportProps) {
             <div
               className="wave"
               ref={track}
-              data-hint="What the artwork hears: highs, middles and lows, each against its own loudest moment. Ticks mark attacks, tall lines mark where the music changes."
+              data-hint="Highs, middles and lows, each against its own loudest moment. Ticks mark attacks, tall lines where the music changes."
             >
               <canvas ref={wave} />
               <div className="playhead" ref={head} aria-hidden="true" />

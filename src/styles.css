@@ -302,7 +302,7 @@ button:disabled {
    * Always the same height. If a longer hint made it grow, the panel above would
    * move while a control is being pressed, and the press would miss.
    */
-  --lines: 3;
+  --lines: 4;
   flex: none;
   box-sizing: content-box;
   height: calc(var(--lines) * 1lh);

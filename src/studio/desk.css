@@ -432,28 +432,78 @@ input[aria-invalid="true"] {
   white-space: nowrap;
   color: var(--soft);
 }
-.steered-curve {
-  width: 100%;
-  height: 30px;
-  padding: 2px 0;
+/* The ground is what is heard, the line what becomes of it. */
+.steered-graph {
+  position: relative;
   border-radius: var(--radius);
   background: var(--well);
 }
-.steered-curve path {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 1.25;
+.steered-graph svg {
+  display: block;
+  width: 100%;
+  height: 30px;
+  overflow: visible;
 }
-.steered[data-off] .steered-curve path {
+.steered-graph[data-open] svg {
+  height: 72px;
+}
+.steered-heard {
+  fill: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+.steered-graph :is(.steered-gives, .steered-limit) {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.steered-graph .steered-limit {
+  stroke: var(--soft);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+.steered[data-off] .steered-gives {
   stroke: var(--soft);
   stroke-dasharray: 3 3;
+}
+.steered-end {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--well) 82%, transparent);
+}
+.steered-end + .steered-end {
+  top: auto;
+  bottom: 0;
+}
+.steered-now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--ink);
+}
+.steered-says {
+  min-height: 1lh;
+  font-variant-numeric: tabular-nums;
 }
 .steered-body {
   display: grid;
   gap: 8px;
 }
+.steered-more > summary svg {
+  color: var(--soft);
+  transition: transform 120ms var(--out);
+}
+.steered-more[open] > summary svg {
+  transform: rotate(90deg);
+}
 .steered-more > summary {
   display: flex;
+  gap: 7px;
   align-items: center;
   min-height: var(--row);
   font-weight: 500;

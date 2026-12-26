@@ -24,7 +24,7 @@ const picture = async (page: Page) => {
   return bytes.toString();
 };
 
-test('lets the sound steer a setting, and gives the setting back', async ({ studio }) => {
+test('lets the sound steer a setting, and gives the setting back', async ({ studio, isMobile }) => {
   await selectArt(studio);
   const before = await picture(studio);
   const relief = panel(studio).getByRole('slider', { name: 'Relief', exact: true });
@@ -52,10 +52,28 @@ test('lets the sound steer a setting, and gives the setting back', async ({ stud
   await high.press('Enter');
   await settled(studio);
   await expect(panel(studio).getByText(/to 90% as attacks rises/)).toBeVisible();
+  // The playhead reads out what is heard and what is drawn there.
+  // On a phone the sound is in another panel.
+  if (!isMobile) {
+    await studio.getByRole('slider', { name: 'Playback position' }).fill('0.5');
+    const said = panel(studio).getByText(/^At the playhead: attacks \d+%, relief \d+%$/);
+    await expect(said).toBeVisible();
+    const middle = await said.textContent();
+    await studio.getByRole('slider', { name: 'Playback position' }).fill('0.05');
+    await expect(said).not.toHaveText(middle ?? '');
+  }
+
   const { mappings } = await artwork(studio);
   expect(mappings).toHaveLength(1);
   expect(mappings[0]).toMatchObject({ from: 'attacks', to: 'relief' });
   expect(mappings[0]?.output[1]).toBeCloseTo(0.9, 6);
+
+  await panel(studio).getByRole('button', { name: 'Start over' }).click();
+  await settled(studio);
+  await expect(panel(studio).getByText(/^Relief goes from .* as loudness rises\.$/)).toBeVisible();
+  await studio.getByRole('button', { name: 'Undo start over with relief' }).click();
+  await settled(studio);
+  expect((await artwork(studio)).mappings).toEqual(mappings);
 
   await panel(studio).getByRole('button', { name: 'Stop steering relief' }).click();
   await openPart(studio, 'Drawing');

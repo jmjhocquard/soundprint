@@ -80,6 +80,8 @@ describe('a mapping of an artwork', () => {
     const off = steer.setMapping(set, 'relief', { off: true });
     expect(marks(off).text).toBe(marks(start).text);
     expect(steer.setMapping(off, 'relief', { off: undefined }).mappings).toEqual(set.mappings);
+    const joined = steer.setMapping(off, 'relief', { with: { from: 'low', how: 'add' } });
+    expect(steer.restartMapping(joined, 'relief').mappings).toEqual(two.mappings);
     expect(steer.dropMapping(off, 'relief').mappings).toEqual(start.mappings);
     expect(steer.dropMapping(start, 'relief')).toBe(start);
     expect(steer.setMapping(start, 'relief', { curve: 1 })).toBe(start);

@@ -28,12 +28,14 @@ interface ArtworkProps extends PanelProps {
   session: Session;
   /** As they are seen. At least one. */
   objects: readonly ArtObject[];
+  /** Where the playhead is, as a share of the passage. */
+  moment(): number;
 }
 
 const isSwitch = ({ min, max, step }: ParamSpec) => min === 0 && max === 1 && step === 1;
 
 /** What an artwork draws, from which part of the sound, and in which colours. */
-export function Artwork({ session, editor, view, objects }: ArtworkProps) {
+export function Artwork({ session, editor, view, objects, moment }: ArtworkProps) {
   const [first] = objects as readonly [ArtObject, ...ArtObject[]];
   const { family, form, params, reading } = first;
   const goTo = useContext(GoToPart);
@@ -231,7 +233,7 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
         <Steering
           open={steering}
           onOpen={setSteering}
-          {...{ session, objects, edit }}
+          {...{ session, objects, moment, edit }}
           usual={{ sound: view.doc.sound?.id, range: view.doc.range }}
         />
       )}
@@ -251,7 +253,7 @@ const RULES = [
   },
 ];
 
-interface ColoursProps extends Omit<ArtworkProps, 'session' | 'editor'> {
+interface ColoursProps extends Omit<ArtworkProps, 'session' | 'editor' | 'moment'> {
   edit(label: string, change: (object: ArtObject) => ArtObject, gesture?: string): void;
 }
 

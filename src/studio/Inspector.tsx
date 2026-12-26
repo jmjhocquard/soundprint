@@ -113,7 +113,7 @@ export function Inspector(props: InspectorProps) {
               ) : (
                 // Another object starts with fields of its own, not with a number half typed for the last one.
                 <div key={selection.join(' ')}>
-                  {all(art) && <Artwork {...{ session, editor, view }} objects={art} />}
+                  {all(art) && <Artwork {...{ session, editor, view, moment }} objects={art} />}
                   {all(texts) && <TextPanel {...{ session, editor, view }} objects={texts} />}
                   {all(images) && (
                     <PicturePanel {...{ session, editor, view, onPicture }} objects={images} />
