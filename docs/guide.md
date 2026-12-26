@@ -21,7 +21,7 @@ There are 24 families of drawing with 56 forms between them. Each reads the soun
 - **Draw another version** gives another arrangement where a form scatters its marks. The same number always gives the same drawing.
 - **Vary the settings** moves every setting a little. Press it until something catches your eye, and undo when you went too far. Whatever is chosen under **Settings that stay** does not move.
 - **Follows the sound** steers a setting by what happens in the sound: loudness, lows, middles, highs, brightness, change, attacks, stereo width and balance, noise, repetition, or plain time. A sentence says what the setting then does. **Curve**, **Smoothing**, **Gate** and **Steps** shape it, and a second measurement can be joined to the first.
-- **Reading** decides how much of the quiet parts is drawn, and how strongly loud and soft differ.
+- **Reading** decides how much of the quiet parts is drawn, and how strongly loud and soft differ. **Evenness** lifts quiet stretches towards loud ones, so that a break shows what is played in it.
 - **Colours from** gives an artwork separate inks or the steps of a gradient. They can follow the pitch, the level or the part of the piece.
 - **Overprint** mixes inks where they cross, as on a press. **Misprint** moves them a little out of place.
 

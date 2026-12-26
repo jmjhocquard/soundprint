@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Evenness,** a setting of artwork that lifts quiet stretches of a sound towards its loud ones, so that a break shows what is played in it.
+- **Halftone and engraving run three ways:** across the sheet, up it, or round a disc.
+
+### Changed
+
+- Eleven presets are redrawn. With a piece that has one quiet break, several of them stood up as two bare slabs. Sheets and links made with them keep the drawing they had.
+
+### Fixed
+
+- Two quick presses on a save button make one file, however soon the first one is ready.
+- The list of fonts opens and moves by whole rows, so no name is cut at its top edge.
+
 ## 2.0.0
 
 The poster maker has become a studio. Everything on a sheet is now an object that can be moved, turned, set, mixed and layered, and 1.1 is one corner of it. Links made with 1.x still open.
