@@ -71,9 +71,19 @@ export const test = base.extend<Fixtures>({
       if (['error', 'warning'].includes(message.type())) add(message.text());
     });
     page.on('pageerror', (error) => add(error.message));
+    // A reload breaks off what is still on its way, which counts as a failure. Nothing else may.
+    let reloading = false;
+    const reload = page.reload.bind(page);
+    page.reload = async (options) => {
+      reloading = true;
+      try {
+        return await reload(options);
+      } finally {
+        reloading = false;
+      }
+    };
     page.on('requestfailed', (request) => {
-      // A reload breaks off what is still on its way. Firefox and Chromium count that as a failure.
-      const brokenOff = /ABORTED/.test(request.failure()?.errorText ?? '');
+      const brokenOff = reloading && /ABORTED/.test(request.failure()?.errorText ?? '');
       if (!brokenOff && !request.url().startsWith('blob:')) {
         add(`Failed request: ${request.url()}`);
       }
