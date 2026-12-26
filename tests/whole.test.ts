@@ -72,6 +72,19 @@ describe('whether a file is all there', () => {
     expect(mendedFlac(forged.buffer)).toBeNull();
   });
 
+  it('does not lose its time in a FLAC that is nothing but heads of frames', () => {
+    const file = new Uint8Array(read('tone.flac'));
+    let at = 42;
+    while (!(file[at] === 0xff && file[at + 1] === 0xf8 && file[at + 4] === 0)) at++;
+    const head = file.slice(at, at + 8);
+    const forged = new Uint8Array(at + 600_000);
+    forged.set(file.slice(0, at));
+    for (let to = at; to + 8 <= forged.length; to += 8) forged.set(head, to);
+    const started = performance.now();
+    statedBy(forged.buffer);
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+
   it('gives up at once on an Ogg that ends in nothing', () => {
     const whole = new Uint8Array(read('tone.ogg'));
     const padded = new Uint8Array(60_000_000);

@@ -1,8 +1,8 @@
 {
   "name": "soundprint",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
-  "description": "A studio for posters and record sleeves drawn from sound, entirely in your browser.",
+  "description": "A creative studio for turning sound into distinctive posters, record sleeves and generative artwork, entirely in your browser.",
   "license": "MIT",
   "author": "jmjhocquard",
   "type": "module",

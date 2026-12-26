@@ -116,6 +116,8 @@ function flac(view: DataView): Stated | null {
 
 /** How far from the end the last frame can begin. Larger ones are allowed, but nobody makes them. */
 const FARTHEST = 1 << 19;
+/** Bytes that are looked at in all. Only a file made to waste time asks for more. */
+const MOST_EFFORT = 1 << 22;
 /** What a frame can say about its rate and its samples, in the place of the head of the file. */
 const RATES = [
   ...[0, 88_200, 176_400, 192_000, 8000, 16_000, 22_050, 24_000, 32_000, 44_100, 48_000, 96_000],
@@ -165,19 +167,26 @@ function lastFrame(view: DataView): { at: number; first: number } | null {
     start += 4 + (block & 0xffffff);
   }
   const end = Math.max(start, view.byteLength - FARTHEST);
-  for (let at = view.byteLength - 6; at >= end; at--) {
+  const effort = { left: MOST_EFFORT };
+  for (let at = view.byteLength - 6; at >= end && effort.left > 0; at--) {
     const first = frameAt(view, at);
     // Only where another frame ends, whose checksum says so, does this one begin.
-    if (first !== null && (at === start || endsFrame(view, start, at))) return { at, first };
+    if (first !== null && (at === start || endsFrame(view, start, at, effort))) {
+      return { at, first };
+    }
   }
   return null;
 }
 
-function endsFrame(view: DataView, start: number, end: number): boolean {
+function endsFrame(view: DataView, start: number, end: number, effort: { left: number }): boolean {
   if (end - 2 < start) return false;
   const sum = view.getUint16(end - 2);
-  for (let at = end - 8; at >= Math.max(start, end - FARTHEST); at--) {
-    if (frameAt(view, at) !== null && crc16(view, at, end - 2) === sum) return true;
+  const furthest = Math.max(start, end - FARTHEST);
+  for (let at = end - 8; at >= furthest && effort.left > 0; at--) {
+    effort.left--;
+    if (frameAt(view, at) === null) continue;
+    effort.left -= end - at;
+    if (crc16(view, at, end - 2) === sum) return true;
   }
   return false;
 }
