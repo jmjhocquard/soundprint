@@ -488,7 +488,8 @@ function Board(props: BoardProps) {
           />
         )}
         <Button
-          solid
+          solid={sheets.length > 1}
+          className="series-save"
           label="Save all as ZIP"
           disabled={busy || sheets.length === 0}
           onClick={onSinglePress(saveAll)}

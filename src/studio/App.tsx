@@ -133,6 +133,8 @@ export function App({ session, keeper, shelf, came }: Studio) {
   const replacing = useRef<string | null>(null);
   const [writing, setWriting] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  /** The height of the export panel, which stands on the foot of a phone. */
+  const [exportTall, setExportTall] = useState(0);
   const [browsing, setBrowsing] = useState(false);
   const [listing, setListing] = useState(false);
   const [lining, setLining] = useState(false);
@@ -865,6 +867,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
             {...{ session, view }}
             open={exporting}
             onOpen={setExporting}
+            onTall={setExportTall}
             onEnd={(text, failed) => (failed ? alert(text) : note(text))}
             onFilm={() => {
               setExporting(false);
@@ -905,6 +908,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
             rulers={sights.rulers}
             clean={preview}
             small={compact}
+            covered={shape === 'under' && exportTall > 0 ? exportTall + 16 : 0}
             spot={shape === 'beside' ? null : spot}
             onGuide={() => setSights((now) => (now.guides ? now : { ...now, guides: true }))}
             onDraw={draw}

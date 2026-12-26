@@ -1412,7 +1412,7 @@ input[aria-invalid="true"] {
   font-stretch: var(--wide);
   font-weight: 650;
 }
-.browser-top input:not([hidden]) {
+.browser-top :is(.browser-search, .browser-words input) {
   width: 100%;
   min-width: 0;
   height: var(--row);
@@ -1442,7 +1442,6 @@ input[aria-invalid="true"] {
 /* The rule that is typed on gets heavier. A frame would be one more box. */
 :is(.browser-search, .browser-words input, .fonts-search):focus-visible {
   outline: 2px solid transparent;
-  background: var(--field);
   box-shadow: inset 0 -2px 0 var(--ink);
 }
 input[type="search"]::-webkit-search-cancel-button {
@@ -1743,6 +1742,17 @@ input[type="search"]::-webkit-search-cancel-button {
   grid-template-columns: repeat(auto-fill, minmax(208px, 1fr));
   gap: 22px 18px;
   margin-top: 12px;
+}
+/* Most collections have four or five, which then stand in one row. */
+@media (min-width: 900px) and (max-width: 1099px) {
+  .preset-row {
+    grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  }
+}
+@media (min-width: 1700px) {
+  .preset-row {
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  }
 }
 /* As in a catalogue: what a row is about stands beside it, and stays while its pictures pass. */
 @media (min-width: 1100px) {
@@ -2472,6 +2482,15 @@ input[type="search"]::-webkit-search-cancel-button {
   .browser-top > .browser-words {
     grid-column: 2 / 4;
   }
+  /* Two fields of the same width, whatever the buttons above them need. */
+  .browser-top:has(.browser-words) > .browser-search {
+    grid-column: 1 / 4;
+    width: calc(50% - 6px);
+  }
+  .browser-top:has(.browser-words) > .browser-words {
+    grid-column: 1 / 4;
+    margin-left: calc(50% + 6px);
+  }
   /* Two fingers of sheet are worth more here than another size. */
   .browser-top > .fader {
     display: none;
@@ -2492,7 +2511,7 @@ input[type="search"]::-webkit-search-cancel-button {
   .browser-shelf {
     flex: none;
     width: auto;
-    min-height: 40px;
+    min-height: 44px;
     padding-inline: 10px;
   }
   .browser-filters {
@@ -2527,6 +2546,7 @@ input[type="search"]::-webkit-search-cancel-button {
     overscroll-behavior: contain;
   }
   .series .browser-top {
+    grid-template-columns: minmax(0, 1fr) auto auto;
     position: sticky;
     z-index: 1;
     top: 0;
@@ -2568,13 +2588,13 @@ input[type="search"]::-webkit-search-cancel-button {
     padding: 8px 12px;
     background: var(--panel);
   }
-  .series-foot > :is(.series-said, .toggle, .button-solid) {
+  .series-foot > :is(.series-said, .toggle, .series-save) {
     grid-column: 1 / -1;
   }
-  .series-foot > :is(.pick, .button:not(.button-solid)) {
+  .series-foot > :is(.pick, .button:not(.series-save)) {
     grid-row: 2;
   }
-  .series-foot > .button-solid {
+  .series-foot > .series-save {
     grid-row: 4;
   }
   .series-foot .pick {
@@ -2627,7 +2647,7 @@ input[type="search"]::-webkit-search-cancel-button {
     padding: 12px 12px 32px;
   }
   .preset-row {
-    grid-template-columns: repeat(auto-fill, minmax(max(150px, 22%), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(max(136px, 22%), 1fr));
     gap: 18px 14px;
   }
   .browser-count {
@@ -2649,7 +2669,7 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 /* A phone on its side is wide but low, so the parts go beside each other again. */
 /* A foot that stays would cover most of a low window. */
-@media (max-height: 599px) {
+@media (max-height: 699px) {
   .series-foot {
     position: static;
   }
@@ -2671,6 +2691,8 @@ input[type="search"]::-webkit-search-cancel-button {
   .browser .browser-top > .browser-words {
     grid-row: auto;
     grid-column: auto;
+    width: 100%;
+    margin-left: 0;
   }
   .preset-browser .browser-sift {
     grid-row: auto;
@@ -3135,7 +3157,7 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 @media (pointer: coarse) {
   .layer-switch {
-    width: 36px;
+    width: 44px;
     opacity: 1;
   }
 }
@@ -3897,6 +3919,10 @@ body:has(.shade) .info {
     min-height: 44px;
     align-items: center;
   }
+  /* The name of the sound comes before its length, which the clock tells as well. */
+  .strip-top:has(.strip-own) .sound-choice-facts {
+    display: none;
+  }
   .strip-top .strip-range {
     order: 1;
     width: 100%;
@@ -4059,7 +4085,37 @@ body:has(.shade) .info {
     gap: 0;
     padding: 0 7px;
   }
+  :is(.on-axis, .strip-own),
+  .tabs-wide .tab {
+    min-height: 44px;
+  }
+  .browser-shelf {
+    min-height: 44px;
+  }
+  .desk-tools .button {
+    width: 44px;
+    min-height: 44px;
+  }
+  .header .play {
+    width: 40px;
+    height: 40px;
+  }
+  .header .listen-moves {
+    min-width: 44px;
+  }
+  /* The row above the sound is low, so its parts are pressed a little beyond it. */
+  .strip-top > :is(.sound-choice, .strip-own),
+  .strip-zoom .button {
+    position: relative;
+  }
+  .strip-top > :is(.sound-choice, .strip-own)::after,
+  .strip-zoom .button::after {
+    position: absolute;
+    inset: -4px 0;
+    content: "";
+  }
   .tabs:not(.tabs-wide) .tab {
+    min-width: 44px;
     min-height: 44px;
     padding: 0 7px;
   }
@@ -4119,6 +4175,49 @@ body:has(.shade) .info {
 }
 
 /* Without their patch of colour, lists would look like plain words. */
+/* The narrowest phones: what stood in one row takes two, or loses its words. */
+@media (max-width: 379px) {
+  .browser-top {
+    gap: 6px;
+  }
+  .browser-top .button:not(.button-bare) {
+    padding-inline: 9px;
+  }
+  .documents .browser-top {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+  }
+  .documents .browser-title {
+    grid-column: 1 / 4;
+  }
+  .documents .browser-top > .button:not(.button-bare) {
+    grid-row: 2;
+  }
+  .desk-sound .listen-moves {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .desk-sound .listen-moves > span:not(.unseen) {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .strip-top:has(.strip-own) .sound-choice {
+    flex-basis: calc(100% - 100px);
+  }
+  .strip-top:has(.strip-own) .strip-range {
+    flex: 1 1 0;
+    overflow: hidden;
+    width: auto;
+    min-width: 0;
+    padding-block: 0;
+    font-size: 12px;
+    text-overflow: ellipsis;
+  }
+  .strip-top .strip-own {
+    order: 2;
+    padding-right: 6px;
+  }
+}
 @media (forced-colors: active) {
   .pick-field,
   .sound-choice,

@@ -84,6 +84,8 @@ export interface StageProps {
   spot: TapeSpot | null;
   /** A phone or a tablet, where the sheet gets all the room there is. */
   small: boolean;
+  /** Pixels at the foot of the window that something lies over. */
+  covered: number;
   /** Only the picture, without anything to work on it. */
   clean: boolean;
   length(millimetres: number): string;
@@ -104,6 +106,8 @@ const FOOT = 16;
 /** Pixels beside the sheet that the hints need for that. */
 const HINTS = 200;
 const SMALL: Insets = { top: 24, foot: 8, sides: 12, hang: 64 };
+/** The least height that is worth lifting the sheet into. */
+const LEAST_ABOVE = 120;
 /** Around a part of it, and around the sheet in a preview. */
 const INSET = 32;
 /** Pixels that an arrow key moves the view by. */
@@ -118,10 +122,13 @@ export function Stage(props: StageProps) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const size = useSize(root);
-  /** Its left edge in the window. */
-  const [left, setLeft] = useState(0);
+  /** Its left edge in the window, and what is under it there. */
+  const [{ left, under }, setPlace] = useState({ left: 0, under: 0 });
   // biome-ignore lint/correctness/useExhaustiveDependencies: it moves only when it gets another size
-  useLayoutEffect(() => setLeft(root.current?.getBoundingClientRect().left ?? 0), [size]);
+  useLayoutEffect(() => {
+    const bounds = root.current?.getBoundingClientRect();
+    if (bounds) setPlace({ left: bounds.left, under: window.innerHeight - bounds.bottom });
+  }, [size]);
   /** Null fits the sheet to the stage, however either of them changes. */
   const [chosen, setChosen] = useState<Camera | null>(null);
   const [marks, setMarks] = useState<Marks>(NO_MARKS);
@@ -129,11 +136,15 @@ export function Stage(props: StageProps) {
   const whole = { x: 0, y: 0, width: page.width, height: page.height };
   const around = props.small ? SMALL : INSETS;
   const ruler = rulers ? RULER : 0;
+  const over = Math.max(0, props.covered - under);
+  /** The sheet stays in sight above what lies over the foot, unless hardly anything is left there. */
+  const lifted = size.height - over >= LEAST_ABOVE ? over : 0;
   const inset = clean
     ? Math.min(INSET, Math.min(size.width, size.height) * 0.06)
     : {
         ...around,
         top: around.top + ruler,
+        foot: around.foot + lifted,
         sides: around.sides + ruler,
         // Without the sound above it, it lies in the middle.
         ...(!props.spot && { hang: undefined }),
