@@ -3,7 +3,7 @@ import type { FeatureId } from '../art/features.ts';
 import { type InkMode, MOST_STEPS } from '../art/inks.ts';
 import { isMarkTarget } from '../art/marks.ts';
 import type { Reading } from '../art/passage.ts';
-import type { ParamSpec, Params } from '../art/types.ts';
+import { type ParamSpec, type Params, settingOf } from '../art/types.ts';
 import { varied } from '../art/vary.ts';
 import { resolveColour, toOklab } from '../doc/colour.ts';
 import type { ArtColours, ArtObject, Colour, Palette, Stop } from '../doc/types.ts';
@@ -71,6 +71,19 @@ export function setReading(object: ArtObject, part: Partial<Reading>): ArtObject
 export function resetForm(object: ArtObject): ArtObject {
   const { params, reading } = startOf(object.family, object.form);
   return { ...object, params, reading };
+}
+
+/** Which of these settings are not where the form starts. */
+export function movedIn(object: ArtObject, specs: readonly ParamSpec[]): readonly ParamSpec[] {
+  const { params } = startOf(object.family, object.form);
+  return specs.filter((spec) => !alike(settingOf(object.params, spec), settingOf(params, spec)));
+}
+
+/** Only these settings back to where the form starts. */
+export function resetParams(object: ArtObject, specs: readonly ParamSpec[]): ArtObject {
+  const { params } = startOf(object.family, object.form);
+  const back = Object.fromEntries(specs.map((spec) => [spec.id, settingOf(params, spec)]));
+  return { ...object, params: { ...object.params, ...back } };
 }
 
 /** A number that has not been used here, so every press gives another drawing. */

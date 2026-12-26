@@ -3,6 +3,7 @@ import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Slider } from '@base-ui/react/slider';
 import { Switch } from '@base-ui/react/switch';
+import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
 import {
   createContext,
   type FocusEvent,
@@ -188,7 +189,7 @@ interface FaderProps {
   label: string;
   hint: string;
   value: number;
-  /** Marked on the track. A double click returns to it. */
+  /** Marked on the track. A double click returns to it, and so does the arrow beside the number. */
   rest: number;
   min: number;
   max: number;
@@ -217,8 +218,12 @@ export function Fader(props: FaderProps) {
   /** What the number was when someone began to type, or null while nobody does. */
   const before = useRef<number | null>(null);
   const waiting = useContext(Waiting);
+  const root = useRef<HTMLDivElement>(null);
+  // What a scale shows are places to choose from, and none of them is the usual one.
+  const moved = !scale && Math.abs(value - rest) > step / 100;
+  const back = `Reset ${label} to ${rest.toFixed(digits)}${unit ?? ''}`;
   return (
-    <div className="fader" data-hint={hint}>
+    <div className="fader" ref={root} data-hint={hint} data-moved={moved || undefined}>
       {about.note}
       <Slider.Root
         className="fader-slider"
@@ -256,6 +261,22 @@ export function Fader(props: FaderProps) {
           {label}
         </span>
       </Slider.Root>
+      {moved && !waiting && (
+        <button
+          type="button"
+          className="fader-back"
+          aria-label={back}
+          title={back}
+          data-hint={back}
+          onClick={() => {
+            onChange(rest);
+            // The arrow goes away, and leaves the focus with the bar it belongs to.
+            root.current?.querySelector<HTMLElement>('input[type="range"]')?.focus();
+          }}
+        >
+          <ArrowCounterClockwiseIcon size={13} />
+        </button>
+      )}
       <NumberField.Root
         value={value}
         min={min}

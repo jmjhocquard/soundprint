@@ -420,7 +420,29 @@ button:disabled {
   padding: 0 6px;
   background: var(--field);
 }
+/* Only there when there is something to put back. */
+.fader-back {
+  position: absolute;
+  top: 0;
+  right: 54px;
+  display: grid;
+  width: 28px;
+  height: var(--value);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--soft);
+  background: none;
+  place-items: center;
+}
+.fader[data-moved] .fader-label {
+  right: 86px;
+}
 @media (hover: hover) and (pointer: fine) {
+  .fader-back:hover {
+    color: var(--ink);
+    background: var(--well);
+  }
   .fader .number:hover:not(:focus) {
     background: var(--well);
   }
@@ -1009,6 +1031,13 @@ input[type="text"]:focus-visible {
   }
   .fader-label {
     right: 72px;
+  }
+  .fader-back {
+    right: 64px;
+    width: 44px;
+  }
+  .fader[data-moved] .fader-label {
+    right: 112px;
   }
   .fader-thumb::before {
     width: 8px;

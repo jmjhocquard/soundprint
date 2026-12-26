@@ -123,6 +123,46 @@ test('explains controls, and takes a typed number without changing it', async ({
   await expect(slider).toHaveValue(before);
 });
 
+test('keeps the settings of a drawing in groups, and puts back one or all of them', async ({
+  studio,
+  isMobile,
+}) => {
+  await selectArt(studio);
+  const settings = panel(studio);
+  const group = settings.getByRole('region', { name: 'Ridges' });
+  const relief = group.getByRole('slider', { name: 'Relief' });
+  const exact = (name: string) => group.getByRole('textbox', { name: `${name}, exact value` });
+  // A preset can have set them to something else than the drawing starts from.
+  const all = group.getByRole('button', { name: 'Reset Ridges' });
+  if (await all.isVisible()) await all.click();
+  await expect(all).toBeHidden();
+  const start = await relief.inputValue();
+  await exact('Relief').fill('41');
+  await exact('Smoothing').fill('17');
+  await exact('Smoothing').press('Tab');
+  // The arrow of one setting leaves the other alone, and the focus stays with the bar.
+  await group.getByRole('button', { name: /^Reset Relief to/ }).click();
+  await expect(relief).toHaveValue(start);
+  await expect(relief).toBeFocused();
+  await expect(exact('Smoothing')).toHaveValue('17%');
+  await expect(group.getByRole('button', { name: /^Reset Relief to/ })).toBeHidden();
+  // That was a step of its own.
+  await undo(studio).click();
+  await expect(relief).toHaveValue('41');
+  // Folded away it says what it is set to, and can still be put back.
+  const head = group.getByRole('button', { name: 'Ridges', exact: true });
+  await head.click();
+  await expect(group).toContainText('Relief 41%, Smoothing 17%');
+  await expect(relief).toBeHidden();
+  await all.click();
+  await expect(all).toBeHidden();
+  await expect(head).toBeFocused();
+  await expect(group).not.toContainText('Relief 41%');
+  if (isMobile) return;
+  await studio.keyboard.press('Enter');
+  await expect(relief).toHaveValue(start);
+});
+
 test('lists every shortcut, and leads to the guide and the source', async ({
   studio,
   isMobile,

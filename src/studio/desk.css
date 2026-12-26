@@ -183,8 +183,34 @@
   padding-right: 10px;
 }
 .section h2 {
-  flex: 1;
+  flex: 1 0 auto;
   font-size: 13px;
+}
+/* What a folded group is set to. */
+.section-summary {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.section-reset {
+  flex: none;
+  min-height: 28px;
+  margin-right: -6px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--soft);
+  background: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .section-reset:hover {
+    color: var(--ink);
+    background: var(--well);
+  }
 }
 .section h2 button {
   display: flex;
@@ -3173,6 +3199,7 @@ input[aria-invalid="true"] {
     padding: 0 7px;
   }
   .section-head,
+  .section-reset,
   .section h2 button {
     min-height: 44px;
   }
