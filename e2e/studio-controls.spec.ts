@@ -261,7 +261,8 @@ test.describe('under a finger', () => {
   const tap = async (page: Page, target: Locator, ms: number) => {
     const { x, y, width, height } = await boxOf(target);
     const client = await page.context().newCDPSession(page);
-    const touchPoints = [{ x: x + width * 0.7, y: y + height / 2 }];
+    // On the line of the bar. Above it, beside the number, is the arrow that puts it back.
+    const touchPoints = [{ x: x + width * 0.7, y: y + height * 0.8 }];
     await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
     await page.waitForTimeout(ms);
     await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
