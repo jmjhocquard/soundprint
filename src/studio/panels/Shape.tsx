@@ -42,7 +42,7 @@ export function ShapePanel({ editor, view, objects }: ShapeProps) {
   const dash = shapes.dashOf(first);
   return (
     <>
-      <Section title="Shape">
+      <Section part="Shape" title="Shape">
         <Pick<ShapeKind>
           label="Kind"
           value={shape}
@@ -98,7 +98,7 @@ export function ShapePanel({ editor, view, objects }: ShapeProps) {
           />
         )}
       </Section>
-      <Section title="Fill and outline">
+      <Section part="Colour" title="Fill and outline">
         {shape !== 'line' && (
           <PaintField
             label="Fill"

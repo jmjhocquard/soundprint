@@ -37,7 +37,7 @@ export function Steering({ session, objects, usual, edit }: SteeringProps) {
     { name: 'Finished marks', items: free.filter(({ kind }) => kind === 'mark') },
   ].filter(({ items }) => items.length > 0);
   return (
-    <Section title="Follows the sound">
+    <Section part="Sound" title="Follows the sound">
       {mapped.length === 0 && (
         <p className="quiet">
           Let a measurement of the sound change the drawing along the way, such as thicker lines

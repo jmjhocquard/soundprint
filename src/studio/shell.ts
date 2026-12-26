@@ -6,10 +6,13 @@ export type Shape = 'wide' | 'beside' | 'under';
 
 /** The same queries are at the end of `desk.css`. */
 export const COMPACT = '(max-width: 899px), (max-height: 499px)';
-export const BESIDE = '(min-width: 640px), (min-width: 540px) and (max-height: 499px)';
+export const BESIDE =
+  '(min-width: 640px) and (orientation: landscape), (min-width: 540px) and (max-height: 499px)';
 
-export type Docked = 'settings' | 'layers' | 'sound';
-export const DOCKED: readonly Docked[] = ['settings', 'layers', 'sound'];
+export type Docked = 'presets' | 'settings' | 'layers' | 'sound';
+export const DOCKED: readonly Docked[] = ['presets', 'settings', 'layers', 'sound'];
+/** What the panel on the left of a wide window can hold. */
+export type Side = 'presets' | 'layers';
 
 /** Sizes of the panels. In pixels, but `under` is a share of the height, so that it suits a turned screen. */
 export interface Sizes {
@@ -33,7 +36,7 @@ const LEAST_STAGE = { wide: 320, beside: 200, under: 120 };
 /** The strip of buttons at the edge of a small screen. */
 export const DOCK = 64;
 /** Header and dock above and below the sheet on a phone. */
-const BARS = 170;
+const BARS = 114;
 
 export interface Room {
   value: number;

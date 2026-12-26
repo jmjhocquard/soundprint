@@ -53,6 +53,7 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
   return (
     <>
       <Section
+        part="Drawing"
         title="Artwork"
         extra={
           alike && (
@@ -147,7 +148,7 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
           })}
       </Section>
       {alike && (
-        <Section title="Variation">
+        <Section part="Drawing" title="Variation">
           <Button
             className="hold"
             label="Vary the settings"
@@ -174,7 +175,7 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
         </Section>
       )}
       {alike && reacts.floor && (
-        <Section title="Reading">
+        <Section part="Sound" title="Reading">
           <Fader
             label="Threshold"
             hint="Sound quieter than this leaves no mark."
@@ -250,7 +251,7 @@ function Colours({ view, objects, edit }: ColoursProps) {
   const rule = art.INK_RULES.find(({ id }) => id === by);
   const says = rule?.hint ?? FEATURES[by as keyof typeof FEATURES].hint;
   return (
-    <Section title="Colours">
+    <Section part="Colour" title="Colours">
       <Choice<ArtColours['kind']>
         label="Colours from"
         value={colours.kind}

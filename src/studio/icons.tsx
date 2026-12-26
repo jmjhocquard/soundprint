@@ -1,6 +1,6 @@
 import { WORDMARK } from './wordmark.ts';
 
-/** A disc printed over a sheet. Where they overlap, the ink knocks out. */
+/** One period of a tone, cut out of paper: a half disc above the line and one below. */
 export function Mark({ size = 22, label }: { size?: number; label?: string }) {
   return (
     <svg
@@ -11,11 +11,8 @@ export function Mark({ size = 22, label }: { size?: number; label?: string }) {
       aria-label={label ?? 'Soundprint'}
       aria-hidden={!label}
     >
-      <path
-        fill="currentColor"
-        fillRule="evenodd"
-        d="M2 10h20v20H2zM30 11a9.5 9.5 0 1 1-19 0a9.5 9.5 0 1 1 19 0z"
-      />
+      <path className="mark-up" fill="currentColor" d="M1 16a7.5 10.5 0 0 1 15 0z" />
+      <path fill="currentColor" d="M16 16a7.5 10.5 0 0 0 15 0z" />
     </svg>
   );
 }

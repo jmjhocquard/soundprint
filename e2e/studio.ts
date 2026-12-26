@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test as base, expect, type Page } from '@playwright/test';
 import type { Doc } from '../src/doc/types.ts';
+import type { Part } from '../src/studio/fields.tsx';
 import { COMPACT } from '../src/studio/shell.ts';
 
 /** What the browser itself says in the console, about nothing this app did wrong. */
@@ -35,15 +36,27 @@ interface Fixtures {
   panel: PanelName;
 }
 
-export type PanelName = 'Settings' | 'Layers' | 'Sound';
+export type PanelName = 'Presets' | 'Settings' | 'Layers' | 'Sound';
 
-/** Opens a panel where only one of them fits. Elsewhere all are open already. */
+/** Opens a panel. In a wide window only the presets and the layers take turns. */
 export async function openPanel(page: Page, name: PanelName): Promise<void> {
   const dock = page.getByRole('navigation', { name: 'Panels' });
-  if (!(await page.evaluate((query) => matchMedia(query).matches, COMPACT))) return;
+  if (!(await page.evaluate((query) => matchMedia(query).matches, COMPACT))) {
+    if (name === 'Presets' || name === 'Layers') await page.getByRole('tab', { name }).click();
+    return;
+  }
   const button = dock.getByRole('button', { name });
   if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
   await expect(button).toHaveAttribute('aria-pressed', 'true');
+}
+
+/** Opens a part of the settings, such as those for the colours of what is selected. */
+export async function openPart(page: Page, name: Part): Promise<void> {
+  const tab = page
+    .getByRole('complementary', { name: 'Settings' })
+    .getByRole('tab', { name, exact: true });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
 }
 
 export const test = base.extend<Fixtures>({
@@ -63,6 +76,10 @@ export const test = base.extend<Fixtures>({
     });
     await page.goto(HOME);
     await settled(page);
+    // Beside the settings there is room for the layers too, which most tests look at.
+    if (!(await page.evaluate((query) => matchMedia(query).matches, COMPACT))) {
+      await openPanel(page, 'Layers');
+    }
     await openPanel(page, panel);
     await settled(page);
     await use(page);

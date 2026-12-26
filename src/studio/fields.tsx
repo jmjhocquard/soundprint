@@ -3,7 +3,15 @@ import { Select } from '@base-ui/react/select';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { UNITS } from '../doc/formats.ts';
 import type { LengthUnit } from '../doc/types.ts';
 import { useHint } from './controls.tsx';
@@ -204,8 +212,27 @@ export function Pick<T extends string>({
   );
 }
 
+/** The parts that the settings of anything are divided into. */
+export type Part =
+  | 'Sheet'
+  | 'Words'
+  | 'Drawing'
+  | 'Sound'
+  | 'Type'
+  | 'Picture'
+  | 'Texture'
+  | 'Shape'
+  | 'Colour'
+  | 'Print'
+  | 'Motion'
+  | 'Place';
+
+/** The one that is open. Null where all of them are shown. */
+export const OpenPart = createContext<Part | null>(null);
+
 interface SectionProps {
   title: string;
+  part: Part;
   /** Closed ones hold what is seldom needed. */
   open?: boolean;
   /** Beside the title. */
@@ -215,14 +242,16 @@ interface SectionProps {
 
 const remembered = new Map<string, boolean>();
 
-/** A part of the inspector that can be folded away. It stays so for the next object too. */
-export function Section({ title, open = true, extra, children }: SectionProps) {
+/** Settings that belong together. They can be folded away, and stay so for the next object too. */
+export function Section({ title, part, open = true, extra, children }: SectionProps) {
   const id = useId();
+  const current = useContext(OpenPart);
   const [shown, setShown] = useState(remembered.get(title) ?? open);
   const toggle = () => {
     remembered.set(title, !shown);
     setShown(!shown);
   };
+  if (current !== null && current !== part) return null;
   return (
     <section className="section" aria-labelledby={id}>
       <div className="section-head">

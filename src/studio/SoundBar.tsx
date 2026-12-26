@@ -6,6 +6,7 @@ import type { Editor, View } from '../editor/editor.ts';
 import { setRange } from '../editor/sound.ts';
 import { Button } from './controls.tsx';
 import { holding } from './holding.ts';
+import type { Plates } from './plates.ts';
 import type { Session } from './session.ts';
 import { Transport } from './Transport.tsx';
 import type { Player } from './usePlayer.ts';
@@ -26,6 +27,7 @@ interface SoundBarProps {
   editor: Editor;
   view: View;
   player: Player;
+  plates: Plates;
   hidden: boolean;
   /** Whether the artwork goes along while the sound plays. */
   moves: boolean;
@@ -83,6 +85,7 @@ export function SoundBar(props: SoundBarProps) {
         <Transport
           lead={menu}
           {...{ source: sound, range, player }}
+          plates={props.plates}
           follow={props.moves}
           canFollow={props.canMove}
           followSays={MOVES[props.canMove ? 'can' : 'calm']}

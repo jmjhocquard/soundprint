@@ -4,10 +4,11 @@ import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
 import { StampIcon } from '@phosphor-icons/react/dist/csr/Stamp';
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import { type Range, SHORTEST_PASSAGE } from '../art/passage.ts';
-import { COLUMNS, type SoundMap } from '../audio/soundmap.ts';
 import { formatDuration } from '../doc/figures.ts';
 import { Button, useHint } from './controls.tsx';
+import type { Plates } from './plates.ts';
 import type { Source } from './sources.ts';
+import { drawStrip } from './strip.ts';
 import { useMedia } from './useMedia.ts';
 import type { Player } from './usePlayer.ts';
 import { useSize } from './useSize.ts';
@@ -22,6 +23,8 @@ interface TransportProps {
   source: Pick<Source, 'map'>;
   range: Range;
   player: Player;
+  /** The colours of the sheet, which the sound is printed in. */
+  plates: Plates;
   follow?: boolean;
   /** False when the person asked for less motion. Only the playhead moves then. */
   canFollow?: boolean;
@@ -37,7 +40,16 @@ interface TransportProps {
 }
 
 export function Transport(props: TransportProps) {
-  const { source, range, player, follow = false, canFollow = false, onFollow, onRange } = props;
+  const {
+    source,
+    range,
+    player,
+    plates,
+    follow = false,
+    canFollow = false,
+    onFollow,
+    onRange,
+  } = props;
   const { onListen, followSays = PRINT_ALONG } = props;
   const { map } = source;
   const track = useRef<HTMLDivElement>(null);
@@ -56,8 +68,10 @@ export function Transport(props: TransportProps) {
   const whole = range.from <= 0 && range.to >= 1;
 
   useLayoutEffect(() => {
-    if (wave.current && width > 0) drawWave(wave.current, map, range, width, height);
-  }, [map, range, width, height]);
+    if (wave.current && width > 0) {
+      drawStrip(wave.current, { map, range, plates, width, height });
+    }
+  }, [map, range, plates, width, height]);
 
   // Moves the playhead without rendering React on every frame.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new sound or passage moves the playhead too
@@ -163,10 +177,15 @@ export function Transport(props: TransportProps) {
           </Slider.Control>
         </Slider.Root>
         {aboutPassage.note}
+        <div className="registers" aria-hidden="true">
+          <span>Highs</span>
+          <span>Middles</span>
+          <span>Lows</span>
+        </div>
         <div
           className="wave"
           ref={track}
-          data-hint="Loudness over time. Ticks mark attacks, tall lines mark where the music changes."
+          data-hint="What the artwork hears: highs, middles and lows, each against its own loudest moment. Ticks mark attacks, tall lines mark where the music changes."
         >
           <canvas ref={wave} />
           <div className="playhead" ref={head} aria-hidden="true" />
@@ -194,58 +213,4 @@ export function Transport(props: TransportProps) {
 function formatClock(seconds: number): string {
   const whole = Math.floor(seconds);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}.${Math.floor((seconds % 1) * 10)}`;
-}
-
-const INSIDE = { peak: '#6d7370', rms: '#e9ebe7', tick: '#a8aeaa', section: '#e9ebe7' };
-const OUTSIDE = { peak: '#303432', rms: '#4b504e', tick: '#3a3f3c', section: '#5a605d' };
-
-function drawWave(
-  canvas: HTMLCanvasElement,
-  map: SoundMap,
-  range: Range,
-  width: number,
-  height: number,
-): void {
-  const density = Math.min(3, window.devicePixelRatio || 1);
-  canvas.width = Math.round(width * density);
-  canvas.height = Math.round(height * density);
-  const context = canvas.getContext('2d');
-  if (!context) return;
-  context.scale(density, density);
-  const ticks = height > 40 ? 9 : 0;
-  const middle = (height - ticks) / 2;
-  const reach = middle - 1;
-  const scale = map.peak || 1;
-  const bars = Math.max(1, Math.floor(width / 2));
-  for (let i = 0; i < bars; i++) {
-    const from = Math.floor((i * COLUMNS) / bars);
-    const to = Math.max(from + 1, Math.floor(((i + 1) * COLUMNS) / bars));
-    let peak = 0;
-    let rms = 0;
-    for (let c = from; c < to; c++) {
-      peak = Math.max(peak, map.peakEnvelope[c] as number);
-      rms = Math.max(rms, map.rmsEnvelope[c] as number);
-    }
-    const time = (i + 0.5) / bars;
-    const tone = time >= range.from && time <= range.to ? INSIDE : OUTSIDE;
-    const x = (i * width) / bars;
-    const tall = Math.max(0.5, (peak / scale) * reach);
-    const short = (rms / scale) * reach;
-    context.fillStyle = tone.peak;
-    context.fillRect(x, middle - tall, 1.25, tall * 2);
-    context.fillStyle = tone.rms;
-    context.fillRect(x, middle - short, 1.25, short * 2);
-  }
-  const toneAt = (time: number) => (time >= range.from && time <= range.to ? INSIDE : OUTSIDE);
-  if (ticks) {
-    for (const { time, strength } of map.onsets) {
-      context.fillStyle = toneAt(time).tick;
-      const tall = 2 + strength * (ticks - 3);
-      context.fillRect(time * width, height - tall, 1, tall);
-    }
-  }
-  for (const time of map.sections.slice(1, -1)) {
-    context.fillStyle = toneAt(time).section;
-    context.fillRect(time * width, 0, 1, height);
-  }
 }
