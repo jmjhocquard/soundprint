@@ -34,6 +34,7 @@ export function SoundBar(props: SoundBarProps) {
   const { sound: named, range } = view.doc;
   const sound = session.sound(named?.id);
   const state = named && session.soundState(named.id);
+  const demo = DEMOS.some(({ id }) => id === named?.id);
   const menu = (
     <Menu.Root>
       <Menu.Trigger className="sound-choice">
@@ -76,7 +77,16 @@ export function SoundBar(props: SoundBarProps) {
       {listen}
       {sound ? (
         <Transport
-          lead={menu}
+          lead={
+            <>
+              {menu}
+              {demo && (
+                <button type="button" className="text-button strip-own" onClick={onOpen}>
+                  Use your own sound
+                </button>
+              )}
+            </>
+          }
           {...{ source: sound, range, player }}
           plates={props.plates}
           spot={props.spot}

@@ -120,12 +120,41 @@
 .bring-back .button {
   background: var(--panel);
 }
+/*
+ * A name with the parts under it. The parts of the sheet need no name above
+ * them, and on a phone both share one line.
+ */
 .desk-inspector {
-  display: flex;
+  display: grid;
   flex: 1;
-  flex-direction: column;
+  grid-template:
+    "name end" auto "parts parts" auto "body body" minmax(0, 1fr) / minmax(0, 1fr)
+    auto;
   min-height: 0;
   background: var(--panel);
+}
+.desk-inspector[data-of="sheet"] {
+  grid-template: "parts end" 40px "body body" minmax(0, 1fr) / minmax(0, 1fr) auto;
+}
+.desk-inspector[data-of="sheet"] .tab {
+  min-height: 40px;
+}
+.desk-inspector > :is(.panel-top, .inspector-parts) {
+  display: contents;
+}
+.desk-inspector .panel-close {
+  grid-area: end;
+  align-self: center;
+  margin-right: 6px;
+}
+.desk-inspector .inspector-title {
+  grid-area: name;
+}
+.desk-inspector .tabs {
+  grid-area: parts;
+}
+.desk-inspector .inspector-body {
+  grid-area: body;
 }
 .desk-side:not([hidden]) ~ .desk-inspector {
   border-top: 1px solid var(--ink);
@@ -140,7 +169,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.inspector-parts,
 .side-tabs,
 .side-body {
   display: flex;
@@ -188,7 +216,7 @@
   font-stretch: var(--wide);
   font-weight: 650;
 }
-.inspector-parts > .inspector-body {
+.desk-inspector .inspector-body {
   border-top: 1px solid var(--line);
 }
 .inspector-body {
@@ -245,7 +273,6 @@
   min-height: 36px;
   padding: 0 14px;
   border: 0;
-  font-weight: 600;
   text-align: left;
   background: none;
 }
@@ -279,6 +306,11 @@
   display: grid;
   gap: 6px;
   padding: 0 14px 14px;
+}
+/* Smaller than the name of what is selected, larger than the names of the settings. */
+.section h2 button {
+  font-stretch: 108%;
+  font-weight: 700;
 }
 .section-lone {
   position: relative;
@@ -348,6 +380,7 @@ input[aria-invalid="true"] {
 .num .number {
   width: 100%;
   padding: 0 6px 0 0;
+  font-weight: 500;
   text-align: left;
   box-shadow: none;
 }
@@ -364,7 +397,6 @@ input[aria-invalid="true"] {
   margin: 0;
   color: inherit;
   font-size: 13px;
-  font-weight: 500;
 }
 .num[data-across] > :not(label) {
   height: var(--row);
@@ -424,12 +456,8 @@ input[aria-invalid="true"] {
   grid-template-columns: var(--label) minmax(0, 1fr);
   align-items: center;
 }
-.pick-label,
 .field-label {
-  font-weight: 500;
-}
-.field-label {
-  margin: 4px 0 -3px;
+  margin: 6px 0 -2px;
 }
 /* Plain words with an arrow, on the line of the values. Its ground reaches out to both sides. */
 .pick-field {
@@ -443,6 +471,7 @@ input[aria-invalid="true"] {
   padding: 0 8px;
   border: 0;
   border-radius: var(--radius);
+  font-weight: 500;
   text-align: left;
   background: none;
   transition: background-color var(--quick);
@@ -504,7 +533,6 @@ input[aria-invalid="true"] {
   color: var(--soft);
 }
 .follows span {
-  font-weight: 500;
   color: var(--ink);
 }
 .steered {
@@ -944,6 +972,18 @@ input[aria-invalid="true"] {
   color: inherit;
   box-shadow: inset 0 -1px 0 color-mix(in srgb, currentcolor 45%, transparent);
 }
+@media (pointer: coarse) {
+  .ink {
+    grid-template-columns: minmax(0, 1fr) 106px 44px;
+  }
+  .ink-bar {
+    right: 44px;
+  }
+  .ink .number {
+    width: 96px;
+    height: 32px;
+  }
+}
 .ink .number:focus-visible {
   color: var(--ink);
 }
@@ -958,9 +998,16 @@ input[aria-invalid="true"] {
 }
 /* What can be done with all of them. */
 .deeds {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
+}
+.deeds .button {
+  padding-inline: 4px;
+}
+.deeds .hold {
+  grid-column: 1 / -1;
+  padding-inline: 10px;
 }
 .tones {
   display: grid;
@@ -971,9 +1018,8 @@ input[aria-invalid="true"] {
   border: 0;
 }
 .tones legend {
-  margin: 4px 0 5px;
+  margin: 8px 0 6px;
   padding: 0;
-  font-weight: 500;
 }
 .mixer {
   display: grid;
@@ -3041,16 +3087,27 @@ input[aria-invalid="true"] {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 40px;
-  padding: 2px 10px 0 38px;
+  min-height: 28px;
+  padding: 0 10px 0 38px;
+}
+.strip-own {
+  flex: none;
+  min-height: 28px;
+  color: inherit;
+}
+@media (pointer: fine) {
+  .strip-top .button {
+    width: 28px;
+    min-height: 28px;
+  }
 }
 .sound-choice {
   display: flex;
   align-items: baseline;
   gap: 8px;
   min-width: 0;
-  min-height: 32px;
-  padding: 4px 10px;
+  min-height: 28px;
+  padding: 2px 10px;
   border: 0;
   border-radius: var(--radius);
   text-align: left;
@@ -3078,6 +3135,7 @@ input[aria-invalid="true"] {
   white-space: nowrap;
 }
 .strip-range span {
+  font-size: 15px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
@@ -3226,8 +3284,17 @@ input[aria-invalid="true"] {
   pointer-events: none;
 }
 /* Clear of the buttons that bring the panels back. */
-.desk-middle:has(.bring-back) > .info {
+.desk-stage:has(.bring-back) .info {
   max-width: calc(100% - 96px);
+}
+/* With room beside the sheet it stands there, and needs no patch to be read on. */
+.desk-stage[data-beside] .info {
+  max-width: min(340px, var(--beside) - 8px);
+  background: none;
+}
+.info:empty,
+body:has(.shade) .info {
+  display: none;
 }
 
 .desk-stage {
@@ -3651,6 +3718,19 @@ input[aria-invalid="true"] {
   .passage-thumb {
     width: 12px;
     height: 28px;
+  }
+  /* On a phone the name and the parts share a line, so that more of the settings are in sight. */
+  .desk[data-shape="under"] .desk-inspector:not([hidden], [data-of="sheet"], [data-of="several"]) {
+    grid-template:
+      "name parts" auto "body body" minmax(0, 1fr) / minmax(56px, 1fr)
+      auto;
+    align-items: center;
+  }
+  .desk[data-shape="under"] .desk-inspector .inspector-body {
+    align-self: stretch;
+  }
+  .desk[data-shape="under"] .desk-inspector .inspector-title {
+    padding: 0 0 0 14px;
   }
   /* What a control does is said while it is held, over the sheet. */
   .desk > .info {

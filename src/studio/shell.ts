@@ -42,13 +42,25 @@ const BARS = 162;
 /** Above the column of a wide window. */
 export const HEADER = 48;
 /** The sound under the header of a wide window, as tall as `desk.css` makes it. */
-export const SOUND = 112;
+export const SOUND = 100;
 /** The tools at the left of a wide window. */
 const TOOLS = 48;
 /** What is left of either panel in the column. */
 const LEAST_PANEL = { upper: 132, settings: 200 };
 /** Presets and layers take no more than this share by themselves. */
-const MOST_UPPER = 0.45;
+const MOST_UPPER = 0.46;
+/** The tabs and the choice above the presets, and a row of them, as `desk.css` makes them. */
+const PRESETS = { above: 93, row: 148 };
+
+/**
+ * What the presets need to end under a whole row, and not across its names.
+ * Where less than two rows fit, the next one is cut in its picture.
+ */
+export function presetsNeed(height: number): number {
+  const most = MOST_UPPER * (height - HEADER);
+  const rows = Math.floor((most - PRESETS.above) / PRESETS.row);
+  return rows < 2 ? most : PRESETS.above + rows * PRESETS.row;
+}
 
 export interface Room {
   value: number;

@@ -71,6 +71,7 @@ import { Stage, type StageHandle } from './Stage.tsx';
 import {
   type Docked,
   HEADER,
+  presetsNeed,
   type Rooms,
   roomsFor,
   SIZES,
@@ -157,7 +158,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
   const size = useWindow();
   const [need, setNeed] = useState<number>();
   const roomsWith = (sizes: Sizes) =>
-    roomsFor(shape, size, sizes, sights.side === 'layers' ? need : undefined);
+    roomsFor(shape, size, sizes, sights.side === 'layers' ? need : presetsNeed(size.height));
   const rooms = roomsWith(sights.sizes);
   /** The height of the upper panel when nobody chose one. */
   const ownUpper = roomsWith({ ...sights.sizes, upper: 0 }).upper.value;
@@ -941,6 +942,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
                 {said?.tone === 'note' && <Message text={said.text} onClose={hush} />}
               </div>
             </div>
+            {!compact && !preview && <InfoLine />}
             {!compact && !preview && !(besides && open.settings) && (
               <div className="bring-back" data-over>
                 {!besides && (
@@ -969,7 +971,6 @@ export function App({ session, keeper, shelf, came }: Studio) {
               </div>
             )}
           </Stage>
-          {!compact && !preview && <InfoLine />}
         </div>
       </ObjectMenu>
       <div className="desk-column">

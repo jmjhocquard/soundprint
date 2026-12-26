@@ -98,7 +98,11 @@ export interface StageProps {
 }
 
 /** Around the sheet when all of it is seen. The paper of the sound comes down to its top edge. */
-const INSETS: Insets = { top: 48, foot: 40, sides: 24, hang: 88 };
+const INSETS: Insets = { top: 40, foot: 40, sides: 24, hang: 80 };
+/** At the foot, where the line of hints stands beside the sheet and not under it. */
+const FOOT = 16;
+/** Pixels beside the sheet that the hints need for that. */
+const HINTS = 200;
 const SMALL: Insets = { top: 24, foot: 8, sides: 12, hang: 64 };
 /** Around a part of it, and around the sheet in a preview. */
 const INSET = 32;
@@ -135,8 +139,11 @@ export function Stage(props: StageProps) {
         ...(!props.spot && { hang: undefined }),
       };
   const ready = size.width > 0 && size.height > 0;
+  const low = typeof inset === 'object' && !props.small && { ...inset, foot: FOOT };
+  const lower = low && fitted(size, whole, low);
+  const fit = lower && lower.x >= HINTS ? lower : fitted(size, whole, inset);
   // A panel can take the room where the sheet was.
-  const camera = chosen ? (ready ? held(chosen, size, page) : chosen) : fitted(size, whole, inset);
+  const camera = chosen ? (ready ? held(chosen, size, page) : chosen) : fit;
   const { scale, x, y } = camera;
 
   const place = (next: Camera) => setChosen(held(next, size, page));
@@ -324,6 +331,7 @@ export function Stage(props: StageProps) {
       // biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys move what is selected
       tabIndex={0}
       data-busy={marks.busy || undefined}
+      data-beside={camera.x >= HINTS || undefined}
       style={{ cursor, '--beside': `${Math.round(camera.x)}px` } as React.CSSProperties}
       onPointerDown={(event) => {
         if (event.target instanceof Element && event.target.closest('[data-over]')) return;

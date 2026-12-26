@@ -387,7 +387,7 @@ function Colours({ session, editor, view }: PanelProps & { session: Session }) {
       <div className="deeds">
         {inks.length < pages.MOST_INKS && (
           <Button
-            className="outlined"
+            className="hold"
             label="Add an ink"
             icon={<PlusIcon size={14} />}
             onClick={() => editor.edit('Add ink', pages.addInk)}

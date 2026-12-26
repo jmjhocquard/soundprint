@@ -8,6 +8,8 @@ export interface TapePlace {
   /** What is seen of it. */
   from: number;
   to: number;
+  /** The width of the line it is folded to. No passage can be read off that, so all of its paper runs on. */
+  band?: number;
 }
 
 /** Hands the place of the tape to the stage, without rendering the studio for each scroll. */
@@ -23,7 +25,7 @@ export class TapeSpot {
     const last = this.#place;
     const same =
       last && next
-        ? (Object.keys(next) as (keyof TapePlace)[]).every((key) => next[key] === last[key])
+        ? (['left', 'width', 'from', 'to', 'band'] as const).every((key) => next[key] === last[key])
         : last === next;
     if (same) return;
     this.#place = next;
@@ -55,7 +57,7 @@ export function throatOf(
   const at = (time: number) =>
     Math.min(tape.to, Math.max(tape.from, tape.left + time * tape.width)) - stage;
   return {
-    top: [at(range.from), at(range.to)],
+    top: tape.band ? [-stage, tape.band - stage] : [at(range.from), at(range.to)],
     foot: [sheet.x, sheet.x + sheet.width],
     tall: sheet.y,
   };

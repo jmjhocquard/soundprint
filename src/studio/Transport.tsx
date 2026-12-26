@@ -61,8 +61,11 @@ export function Transport(props: TransportProps) {
   useLayoutEffect(() => {
     const [long, seen] = [track.current, frame.current].map((one) => one?.getBoundingClientRect());
     if (!long || !seen) return;
-    spot.set({ left: long.left, width: long.width, from: seen.left, to: seen.right });
-  }, [spot, width, sight]);
+    spot.set({
+      ...{ left: long.left, width: long.width, from: seen.left, to: seen.right },
+      ...(folded && { band: document.documentElement.clientWidth }),
+    });
+  }, [spot, width, sight, folded]);
   useLayoutEffect(() => () => spot.set(null), [spot]);
 
   usePlayhead(player, (time) => {

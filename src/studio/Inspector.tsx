@@ -77,9 +77,16 @@ export function Inspector(props: InspectorProps) {
         : doc.name || 'Sheet';
 
   return (
-    <aside className="desk-inspector" aria-label="Settings" hidden={hidden} {...holding(editor)}>
+    <aside
+      className="desk-inspector"
+      aria-label="Settings"
+      data-of={kind ?? 'several'}
+      hidden={hidden}
+      {...holding(editor)}
+    >
       <div className="panel-top">
-        <h2 className="inspector-title" title={title} tabIndex={-1}>
+        {/* Its tabs say that these are the settings of the sheet, and the header says which one it is. */}
+        <h2 className={kind === 'sheet' ? 'unseen' : 'inspector-title'} title={title} tabIndex={-1}>
           {title}
         </h2>
         {end}
