@@ -245,6 +245,10 @@ function drawBloom(input: ArtInput, frame: Frame) {
   return shapes.layers();
 }
 
+/** Places that pull on the roots, at most, and how many steps apart they are. */
+const MOST_FOOD = 15_000;
+const SPACING = 1.55;
+
 interface Knot {
   x: number;
   y: number;
@@ -265,12 +269,16 @@ function drawRoots(input: ArtInput, frame: Frame) {
   const grid = passage.whole.grid(256, 64, reading, 0.004, 0.02);
   const now = passage.grid(256, 64, reading, 0.004, 0.02);
   const detail = get('detail') / 100;
-  const step = lerp(17, 6, detail) * Math.sqrt(frame.long / 1250);
+  // A large frame gets longer steps, not more of them.
+  const step = Math.max(
+    lerp(17, 6, detail) * Math.sqrt(frame.long / 1250),
+    Math.sqrt((frame.width * frame.height) / MOST_FOOD) / SPACING,
+  );
   const pull = step * get('reach');
 
   // More food where it is louder.
   const food: { x: number; y: number }[] = [];
-  const spacing = step * 1.55;
+  const spacing = step * SPACING;
   const columns = Math.floor(frame.width / spacing);
   const rows = Math.floor(frame.height / spacing);
   for (let r = 0; r < rows; r++) {
@@ -356,7 +364,9 @@ function drawRoots(input: ArtInput, frame: Frame) {
     // Silence lies between. The root crosses it to the closest place that sounds.
     let [goal, from_, room] = [left[0] as { x: number; y: number }, tip, Infinity];
     const sample = Math.max(1, Math.floor(knots.length / 300));
-    for (const place of left) {
+    const skip = Math.max(1, Math.floor(left.length / 400));
+    for (let p = 0; p < left.length; p += skip) {
+      const place = left[p] as { x: number; y: number };
       for (let i = 0; i < knots.length; i += sample) {
         const { x, y } = knots[i] as Knot;
         const far = Math.hypot(place.x - x, place.y - y);

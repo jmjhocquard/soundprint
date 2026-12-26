@@ -19,6 +19,8 @@
 - **The sound is printed in the colours of the open sheet.** The strip along the foot shows lows, middles and highs, each in an ink of its own on the paper of the sheet, and changes with the palette. The rest of the studio is a true grey, so that colours are judged as they print.
 - **Settings are divided into parts,** such as Words, Colour and Print, instead of one long list.
 - **On a phone** the sheet has one row above it instead of two, and an Add button puts new things on it. A tablet held upright has the settings under the sheet.
+- **Series begin with a choice:** give each track of an album a sheet, or draw the open one four ways. On phones the switches fold away.
+- Save in motion opens beside the sheet, not over it.
 - What a layout has no place for lies in a fold at the end of the layers.
 - A new typeface, mark and first sheet.
 - Eleven presets are redrawn. With a piece that has one quiet break, several of them stood up as two bare slabs. Sheets and links made with them keep the drawing they had.
@@ -27,6 +29,8 @@
 
 - On phones, palettes, layouts and the colour mixer take the place of the settings, so the sheet stays in sight. On larger screens the palettes are a narrow list, open at the present one.
 - The hue of a dark colour can be aimed at again: its bar shows the hues, not near-black.
+- Several files dropped while a series is open are added to it. Before, the first one took the place of the sound of the open sheet.
+- When a drawing finds nothing to draw in a passage, the settings say so.
 - Damaged floating point files no longer give a peak of hundreds of decibels.
 - Settings on a narrow screen no longer slide sideways.
 - Two quick presses on a save button make one file, however soon the first one is ready.

@@ -55,6 +55,10 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
   const start = startOf(family, form);
   const reacts = reactsTo(family, form);
   const varying = art.paramsOf(family, form).filter(({ names }) => !names);
+  const empty = view.shown.notices.some(
+    ({ id, kind }) => kind === 'empty' && objects.some((object) => object.id === id),
+  );
+  const raised = alike && reacts.floor && reading.floor > start.reading.floor;
   const changed = !same(params, start.params) || !same(reading, start.reading);
   return (
     <>
@@ -100,6 +104,26 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
         {oneFamily && (
           <>
             <p className="quiet">{hint}</p>
+            {empty && (
+              <div className="empty-art">
+                <p role="status">
+                  This drawing finds nothing to draw here.{' '}
+                  {raised
+                    ? 'Quiet sound is left out by the threshold.'
+                    : 'Try another drawing, or another passage of the sound.'}
+                </p>
+                {raised && (
+                  <Button
+                    label="Put the threshold back"
+                    onClick={() =>
+                      edit('Change threshold', (o) =>
+                        art.setReading(o, { floor: start.reading.floor }),
+                      )
+                    }
+                  />
+                )}
+              </div>
+            )}
             {forms.length > 1 && (
               <Choice<string>
                 label="Form"

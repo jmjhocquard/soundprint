@@ -1,9 +1,9 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 
-/** Accepts a file dropped anywhere on the page. Returns true while one is held over it. */
-export function useFileDrop(onFile: (file: File) => void): boolean {
+/** Accepts files dropped anywhere on the page. Returns true while some are held over it. */
+export function useFileDrop(onFiles: (files: readonly [File, ...File[]]) => void): boolean {
   const [over, setOver] = useState(false);
-  const drop = useEffectEvent(onFile);
+  const drop = useEffectEvent(onFiles);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -45,8 +45,8 @@ export function useFileDrop(onFile: (file: File) => void): boolean {
         event.preventDefault();
         depth = 0;
         setOver(false);
-        const file = event.dataTransfer?.files[0];
-        if (file) drop(file);
+        const [first, ...rest] = event.dataTransfer?.files ?? [];
+        if (first) drop([first, ...rest]);
       },
       { signal },
     );

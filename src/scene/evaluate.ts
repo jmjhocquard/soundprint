@@ -76,7 +76,9 @@ export interface Notice {
     /** Its outline cannot be read. */
     | 'outline'
     /** The sound it is drawn from is not there. */
-    | 'sound';
+    | 'sound'
+    /** It is drawn, and its settings leave nothing of the sound to see. */
+    | 'empty';
   detail: string;
 }
 
@@ -383,8 +385,10 @@ function artNodes(object: ArtObject, context: Context): SceneNode[] {
   context.art.set(id, wanted);
   let drawn: DrawnArt | undefined;
   const layers = resources.art(wanted.key);
-  if (layers) drawn = { layers, box: request.box };
-  else {
+  if (layers) {
+    drawn = { layers, box: request.box };
+    if (layers.length === 0) context.notices.push({ id, kind: 'empty', detail: '' });
+  } else {
     context.missing.push(wanted);
     drawn = resources.earlier?.(id);
   }

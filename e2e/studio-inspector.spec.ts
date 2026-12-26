@@ -7,6 +7,7 @@ import type {
   ShapeObject,
   TextObject,
 } from '../src/doc/types.ts';
+import { drawFrom, wavFile } from './sound.ts';
 import {
   apart,
   drag,
@@ -14,6 +15,7 @@ import {
   exportAs,
   middle,
   openDocument,
+  openPanel,
   openPart,
   type Rect,
   saveDocument,
@@ -241,4 +243,24 @@ test.describe('without a connection to the fonts', () => {
     await expect(panel(studio).getByText(/could not be loaded/)).toBeHidden();
     await exportAs(studio, 'SVG');
   });
+});
+
+test('says so when a drawing finds nothing to draw in a sound', async ({ studio }) => {
+  await openPanel(studio, 'Sound');
+  const clicks = new Float32Array(8 * 11_025);
+  for (const second of [1, 1.3, 2.2, 3.6, 5.5]) clicks[Math.round(second * 11_025)] = 1;
+  await drawFrom(studio, wavFile('clicks.wav', [clicks], 11_025));
+  await openPanel(studio, 'Settings');
+  await selectArt(studio);
+  const note = panel(studio).getByText('This drawing finds nothing to draw here.');
+  await expect(note).toHaveCount(0);
+  await panel(studio)
+    .getByRole('combobox', { name: /^Drawing/ })
+    .click();
+  const samples = studio.getByRole('dialog', { name: 'Drawings' });
+  await samples.getByRole('combobox', { name: 'Search drawings' }).fill('montage');
+  await samples.locator('.forms-item', { hasText: 'Montage' }).click();
+  await settled(studio);
+  // Single clicks are too short to cut a figure from.
+  await expect(note).toBeVisible();
 });

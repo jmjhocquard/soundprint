@@ -466,8 +466,12 @@ export function App({ session, keeper, shelf, came }: Studio) {
   const calm = useMedia('(prefers-reduced-motion: reduce)');
   useMotion(player.playing && sights.moves && !calm, session, player, stage);
 
-  const over = useFileDrop((file) => {
-    if (isDocFile(file)) openFile(file);
+  /** Takes files as tracks while the series is open. */
+  const tracks = useRef<((files: readonly File[]) => void) | null>(null);
+  const over = useFileDrop((files) => {
+    const [file] = files;
+    if (lining) tracks.current?.(files);
+    else if (isDocFile(file)) openFile(file);
     else if (file.type.startsWith('image/')) show(file);
     else if (isAudio(file)) loader.openFile(file);
     else alert('That file is not a sound, a picture or a Soundprint document.');
@@ -619,6 +623,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
           onOpen={setLining}
           onPick={openKept}
           onStop={note}
+          {...{ tracks }}
         />
         <Film {...{ session, view }} open={filming} onOpen={setFilming} onStop={stopped} />
         <Help
@@ -1020,7 +1025,11 @@ export function App({ session, keeper, shelf, came }: Studio) {
       <p className="unseen" role="log" aria-live="polite">
         {words}
       </p>
-      {over && <div className="drop">Drop a sound, a picture or a document</div>}
+      {over && (
+        <div className="drop">
+          {lining ? 'Drop the tracks of the series' : 'Drop a sound, a picture or a document'}
+        </div>
+      )}
     </main>
   );
 }

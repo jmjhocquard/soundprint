@@ -320,6 +320,15 @@ input[aria-invalid="true"] {
   margin: 0;
   accent-color: var(--ink);
 }
+.empty-art {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 10px 12px;
+  border: 1px solid var(--ink);
+  text-wrap: pretty;
+}
+
 .quiet {
   color: var(--soft);
   text-wrap: pretty;
@@ -1757,6 +1766,36 @@ input[aria-invalid="true"] {
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 24px 14px;
 }
+.series-start {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  justify-items: start;
+  max-width: 420px;
+}
+.series-start h3 {
+  font-size: 20px;
+  font-stretch: 115%;
+  line-height: 1.2;
+}
+.series-start .button:not(.button-solid) {
+  background: var(--well);
+}
+.browser.series[data-alone] {
+  grid-template: "top" auto "main" minmax(0, 1fr) "foot" auto / minmax(0, 1fr);
+}
+[data-alone] .series-main {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 420px);
+  gap: 24px 32px;
+  align-content: start;
+}
+[data-alone] .series-main > :is(.series-reading, .series-trouble) {
+  grid-column: 1 / -1;
+}
+[data-alone] .series-list {
+  grid-template-columns: minmax(0, 1fr);
+}
 .series-card {
   min-width: 0;
 }
@@ -1885,6 +1924,19 @@ input[aria-invalid="true"] {
   border-radius: var(--radius);
   background: var(--panel);
   transform: translate(-50%, -50%);
+}
+/* Where Export was, so that the sheet that will move stays in sight. */
+@media (min-width: 900px) and (min-height: 500px) {
+  .film {
+    top: 60px;
+    right: 8px;
+    left: auto;
+    max-height: calc(100dvh - 68px);
+    transform: none;
+  }
+  .shade-clear {
+    background: none;
+  }
 }
 .film-top {
   display: flex;
@@ -2144,6 +2196,12 @@ input[aria-invalid="true"] {
   .series-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  [data-alone] .series-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-alone] .preset-frame {
+    height: 240px;
+  }
   .series-foot {
     display: grid;
     position: sticky;
@@ -2156,9 +2214,18 @@ input[aria-invalid="true"] {
   .series-foot > :is(.series-said, .toggle, .button-solid) {
     grid-column: 1 / -1;
   }
-  .series-foot .pick {
+  .series-foot > :is(.pick, .button:not(.button-solid)) {
     grid-row: 2;
+  }
+  .series-foot > .button-solid {
+    grid-row: 4;
+  }
+  .series-foot .pick {
+    grid-column: 1;
     grid-template-columns: auto minmax(0, 1fr);
+  }
+  .series-start {
+    order: -1;
   }
   .series-said:empty {
     display: none;

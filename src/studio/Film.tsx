@@ -37,7 +37,7 @@ export function Film({ open, onOpen, ...rest }: FilmProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpen}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="shade" />
+        <Dialog.Backdrop className="shade shade-clear" />
         <Dialog.Popup className="film" initialFocus={close}>
           <Settings {...rest} close={close} onClose={() => onOpen(false)} />
         </Dialog.Popup>
