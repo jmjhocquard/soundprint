@@ -2494,6 +2494,7 @@ input[aria-invalid="true"] {
 
 .header-tools {
   display: flex;
+  flex: none;
   gap: 8px;
 }
 .unkept-mark {
@@ -3368,10 +3369,6 @@ input[aria-invalid="true"] {
   .desk .header .sound {
     flex: 0 1 auto;
   }
-  .header-tools {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
   .desk :is(.desk-side, .desk-inspector) {
     box-sizing: border-box;
     grid-area: panel;
@@ -3631,6 +3628,10 @@ input[aria-invalid="true"] {
   .desk-sound:not([data-folded]) {
     grid-area: panel;
     overflow-y: auto;
+  }
+  /* The panel is as high as the window, so the sound takes what the lines around it leave. */
+  .desk-sound:not([data-folded]) .wave {
+    height: clamp(54px, 100dvh - 204px, 220px);
   }
   .splitter[data-side="right"] {
     grid-area: panel;

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { player } from './sound.ts';
+import { drawFrom, player, toneFile } from './sound.ts';
 import { drag, expect, openPanel, openPart, type Rect, settled, stage, test } from './studio.ts';
 
 const SIZES = (
@@ -304,5 +304,28 @@ test('has nothing that axe finds wrong, in any panel', async ({ studio, isMobile
         `${name} at ${width}`,
       ).toEqual([]);
     }
+  }
+});
+
+test('gives a long name only the room that the tools leave', async ({ studio, isMobile }) => {
+  test.skip(isMobile, 'The window takes several widths here.');
+  await drawFrom(studio, toneFile(`${'Field recording at platform fourteen, '.repeat(2)}.wav`));
+  for (const width of [900, 768, 640, 390]) {
+    await studio.setViewportSize({ width, height: 960 });
+    await expect(studio.locator('header .header-name')).toBeVisible();
+    const over = await studio.locator('header').evaluate((header) => {
+      const seen = [...header.querySelectorAll('button')]
+        .map((button) => ({ button, box: button.getBoundingClientRect() }))
+        .filter(({ box }) => box.width > 0);
+      const names = seen.flatMap(({ button, box }, index) =>
+        seen
+          .slice(index + 1)
+          .filter(({ box: next }) => next.left < box.right - 1)
+          .map(({ button: next }) => `${button.ariaLabel} under ${next.ariaLabel}`),
+      );
+      const caret = header.querySelector('.sound svg')?.getBoundingClientRect().width;
+      return { names, caret };
+    });
+    expect(over, `${width} wide`).toEqual({ names: [], caret: 12 });
   }
 });
