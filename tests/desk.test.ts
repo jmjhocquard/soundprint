@@ -18,7 +18,7 @@ import { Hand, type HandHost, type Tool, type Touch } from '../src/studio/hand.t
 import { type Focus, type KeyHost, type KeyPress, Keys } from '../src/studio/keys.ts';
 import { ticksOf } from '../src/studio/ruler.ts';
 import { NotReadyError, Session, type Sound } from '../src/studio/session.ts';
-import { roomsFor, SIZES } from '../src/studio/shell.ts';
+import { presetsNeed, roomsFor, SIZES } from '../src/studio/shell.ts';
 import { readSights } from '../src/studio/useSights.ts';
 import type { Typefaces } from '../src/text/layout.ts';
 import { PRESETS } from '../src/v1/presets.ts';
@@ -1181,8 +1181,13 @@ describe('the room of the panels', () => {
     const upper = (sizes: Partial<typeof SIZES>, need?: number) =>
       roomsFor('wide', wide, { ...SIZES, ...sizes }, need).upper.value;
     expect([upper({}, 310), upper({}, 900), upper({}), upper({}, 20)]).toEqual([
-      310, 383, 383, 132,
+      310, 392, 392, 132,
     ]);
+    // The presets end under a whole row, or in a picture where less than two rows fit.
+    expect(presetsNeed(900)).toBe(93 + 2 * 148);
+    expect(presetsNeed(1200)).toBe(93 + 2 * 148);
+    expect(presetsNeed(1300)).toBe(93 + 3 * 148);
+    expect(presetsNeed(700)).toBeCloseTo(0.46 * (700 - 48));
     expect(upper({ upper: 0.7 }, 310)).toBe(596);
   });
   it('is read again as it was chosen, however tall the window', () => {
