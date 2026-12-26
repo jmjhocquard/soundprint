@@ -1,11 +1,11 @@
 import { Tabs } from '@base-ui/react/tabs';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import type { Strategy } from '../doc/page.ts';
 import type { Leaf } from '../doc/types.ts';
 import type { View } from '../editor/editor.ts';
 import { nameOf } from '../editor/names.ts';
 import { find, leavesIn } from '../editor/tree.ts';
-import { OpenPart, type Part } from './fields.tsx';
+import { GoToPart, OpenPart, type Part } from './fields.tsx';
 import { holding } from './holding.ts';
 import { Artwork } from './panels/Artwork.tsx';
 import { PicturePanel, TexturePanel } from './panels/Picture.tsx';
@@ -64,6 +64,13 @@ export function Inspector(props: InspectorProps) {
   /** The part that was open last, for each kind. */
   const [chosen, setChosen] = useState<Partial<Record<Leaf['kind'] | 'sheet', Part>>>({});
   const part = kind && parts ? (chosen[kind] ?? (parts[0] as Part)) : null;
+  const tabs = useRef<HTMLDivElement>(null);
+  /** The focus goes along, because the button that was pressed goes away. That opens the part. */
+  const goTo = (next: Part) => {
+    const all = tabs.current?.querySelectorAll<HTMLElement>('[role="tab"]');
+    all?.[parts?.indexOf(next) ?? -1]?.focus();
+  };
+  const open = (next: Part) => kind && setChosen((now) => ({ ...now, [kind]: next }));
   const title =
     objects.length > 1
       ? `${objects.length} objects`
@@ -81,14 +88,14 @@ export function Inspector(props: InspectorProps) {
       </div>
       <OpenPart value={part}>
         {/* Things of one kind share their place in the list. Another kind or part starts at the top. */}
-        <Tabs.Root
-          className="inspector-parts"
-          key={kinds}
-          value={part ?? ''}
-          onValueChange={(next: Part) => kind && setChosen((now) => ({ ...now, [kind]: next }))}
-        >
+        <Tabs.Root className="inspector-parts" key={kinds} value={part ?? ''} onValueChange={open}>
           {parts && (
-            <Tabs.List className="tabs" aria-label="Parts of the settings" activateOnFocus>
+            <Tabs.List
+              ref={tabs}
+              className="tabs"
+              aria-label="Parts of the settings"
+              activateOnFocus
+            >
               {parts.map((name) => (
                 <Tabs.Tab key={name} value={name} className="tab">
                   {name}
@@ -96,28 +103,30 @@ export function Inspector(props: InspectorProps) {
               ))}
             </Tabs.List>
           )}
-          <Body part={part}>
-            {objects.length === 0 ? (
-              <SheetPanel
-                {...{ session, editor, view, strategy, moment, onFilm }}
-                onStrategy={setStrategy}
-              />
-            ) : (
-              // Another object starts with fields of its own, not with a number half typed for the last one.
-              <div key={selection.join(' ')}>
-                {all(art) && <Artwork {...{ session, editor, view }} objects={art} />}
-                {all(texts) && <TextPanel {...{ session, editor, view }} objects={texts} />}
-                {all(images) && (
-                  <PicturePanel {...{ session, editor, view, onPicture }} objects={images} />
-                )}
-                {all(textures) && <TexturePanel {...{ editor, view }} objects={textures} />}
-                {all(shapes) && <ShapePanel {...{ editor, view }} objects={shapes} />}
-                <Position {...{ editor, view }} />
-                <Mixing {...{ editor, view }} />
-                <Holding {...{ editor, view }} />
-              </div>
-            )}
-          </Body>
+          <GoToPart value={goTo}>
+            <Body part={part}>
+              {objects.length === 0 ? (
+                <SheetPanel
+                  {...{ session, editor, view, strategy, moment, onFilm }}
+                  onStrategy={setStrategy}
+                />
+              ) : (
+                // Another object starts with fields of its own, not with a number half typed for the last one.
+                <div key={selection.join(' ')}>
+                  {all(art) && <Artwork {...{ session, editor, view }} objects={art} />}
+                  {all(texts) && <TextPanel {...{ session, editor, view }} objects={texts} />}
+                  {all(images) && (
+                    <PicturePanel {...{ session, editor, view, onPicture }} objects={images} />
+                  )}
+                  {all(textures) && <TexturePanel {...{ editor, view }} objects={textures} />}
+                  {all(shapes) && <ShapePanel {...{ editor, view }} objects={shapes} />}
+                  <Position {...{ editor, view }} />
+                  <Mixing {...{ editor, view }} />
+                  <Holding {...{ editor, view }} />
+                </div>
+              )}
+            </Body>
+          </GoToPart>
         </Tabs.Root>
       </OpenPart>
       {foot}
@@ -125,12 +134,24 @@ export function Inspector(props: InspectorProps) {
   );
 }
 
-/** The settings themselves. Without parts there is nothing for a tab to belong to. */
-const Body = ({ part, children }: { part: Part | null; children: ReactNode }) =>
-  part ? (
-    <Tabs.Panel key={part} value={part} className="inspector-body" tabIndex={-1}>
+/**
+ * The settings themselves. Without parts there is nothing for a tab to belong
+ * to. They hold the focus, not the panel: a press beside them would give it to
+ * the panel, and the line that explains them would go away.
+ */
+function Body({ part, children }: { part: Part | null; children: ReactNode }) {
+  const body = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another part starts at the top.
+  useLayoutEffect(() => {
+    if (body.current) body.current.scrollTop = 0;
+  }, [part]);
+  return part ? (
+    <Tabs.Panel ref={body} value={part} className="inspector-body" tabIndex={undefined}>
       {children}
     </Tabs.Panel>
   ) : (
-    <div className="inspector-body">{children}</div>
+    <div ref={body} className="inspector-body">
+      {children}
+    </div>
   );
+}

@@ -1,12 +1,13 @@
 import type { Page } from '@playwright/test';
 import type { Doc } from '../src/doc/types.ts';
-import { expect, kept, saveDocument, settled, test } from './studio.ts';
+import { expect, kept, openPanel, saveDocument, settled, test } from './studio.ts';
 
 const browser = (page: Page) => page.getByRole('dialog', { name: 'Presets' });
 const card = (page: Page, name: string) =>
   browser(page).locator('.preset-own').filter({ hasText: name });
 const open = async (page: Page) => {
-  await page.getByRole('button', { name: 'Presets', exact: true }).click();
+  await openPanel(page, 'Presets');
+  await page.getByRole('button', { name: 'See all' }).click();
   await expect(browser(page)).toBeVisible();
 };
 const choose = async (page: Page, name: string, what: string) => {

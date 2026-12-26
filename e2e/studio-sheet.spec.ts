@@ -6,6 +6,7 @@ import {
   exportAs,
   middle,
   objects,
+  openPart,
   type Rect,
   saveDocument,
   settled,
@@ -100,9 +101,11 @@ test('changes the layout and the colours, and a held slider is one step', async 
   await choose(studio, 'Spine');
   await studio.keyboard.press('Escape');
   await expect(studio.getByRole('dialog', { name: 'Layouts' })).toBeHidden();
+  await openPart(studio, 'Colour');
   await studio.getByRole('button', { name: /^Palette/ }).click();
   await choose(studio, 'Cobalt');
   await studio.keyboard.press('Escape');
+  await openPart(studio, 'Sheet');
   const doc = await sheetOf(studio);
   expect(doc.layout.id).toBe('spine');
   expect(doc.palette).toMatchObject({ id: 'cobalt', paper: '#1f3fbf' });
@@ -111,9 +114,10 @@ test('changes the layout and the colours, and a held slider is one step', async 
     await slider.scrollIntoViewIfNeeded();
     const box = (await slider.locator('..').boundingBox()) as Rect;
     const track = (await studio.locator('.fader-track').first().boundingBox()) as Rect;
-    const y = box.y + box.height / 2;
+    // The number lies over the upper half.
+    const y = box.y + box.height - 8;
     // The slider takes the focus from another control, which once cut the drag in two.
-    await studio.getByRole('button', { name: /^Palette/ }).focus();
+    await studio.getByRole('button', { name: /^Arrange/ }).focus();
     await drag(studio, [track.x + track.width * 0.8, y], [track.x + track.width * 0.4, y]);
     const { layout } = await sheetOf(studio);
     expect(layout.title).toBeGreaterThan(0.3);
@@ -131,6 +135,7 @@ test('holds a title to the edge that was chosen, once it is out of the layout', 
 }) => {
   const [x, y] = middle((await objects(studio)).title as Rect);
   await studio.mouse.click(x, y);
+  await openPart(studio, 'Place');
   await studio.getByRole('button', { name: 'Take out of the layout' }).click();
   await expect(studio.getByRole('button', { name: 'Put back in the layout' })).toBeVisible();
   await studio.getByRole('button', { name: 'On another sheet' }).click();

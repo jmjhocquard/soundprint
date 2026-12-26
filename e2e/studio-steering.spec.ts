@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { ArtObject, Doc } from '../src/doc/types.ts';
-import { expect, exportAs, type Rect, saveDocument, settled, test } from './studio.ts';
+import { expect, exportAs, openPart, type Rect, saveDocument, settled, test } from './studio.ts';
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Settings' });
 const artwork = async (page: Page): Promise<ArtObject> => {
@@ -13,6 +13,7 @@ async function selectArt(page: Page): Promise<void> {
   await expect(panel(page).getByRole('heading').first()).toHaveText(/^Strata/);
 }
 async function steer(page: Page, what: RegExp): Promise<void> {
+  await openPart(page, 'Sound');
   await panel(page).getByRole('button', { name: 'Let the sound steer' }).click();
   await page.getByRole('menuitem', { name: what }).click();
   await settled(page);
@@ -29,8 +30,11 @@ test('lets the sound steer a setting, and gives the setting back', async ({ stud
   const relief = panel(studio).getByRole('slider', { name: 'Relief', exact: true });
   await expect(relief).toBeVisible();
   await steer(studio, /^Relief/);
+  await openPart(studio, 'Drawing');
   await expect(relief).toBeHidden();
   await expect(panel(studio).getByText('Relief follows loudness')).toBeVisible();
+  await panel(studio).getByRole('button', { name: 'Change what relief follows' }).click();
+  await expect(panel(studio).getByRole('tab', { name: 'Sound' })).toBeFocused();
   await expect(
     panel(studio).getByText(/^Relief goes from \d+% to \d+% as loudness rises\.$/),
   ).toBeVisible();
@@ -40,7 +44,9 @@ test('lets the sound steer a setting, and gives the setting back', async ({ stud
   await panel(studio).getByRole('combobox', { name: 'Follow', exact: true }).first().click();
   await studio.getByRole('option', { name: 'Attacks', exact: true }).click();
   await settled(studio);
+  await openPart(studio, 'Drawing');
   await expect(panel(studio).getByText('Relief follows attacks')).toBeVisible();
+  await openPart(studio, 'Sound');
   const high = panel(studio).getByRole('textbox', { name: 'When high' });
   await high.fill('90');
   await high.press('Enter');
@@ -52,6 +58,7 @@ test('lets the sound steer a setting, and gives the setting back', async ({ stud
   expect(mappings[0]?.output[1]).toBeCloseTo(0.9, 6);
 
   await panel(studio).getByRole('button', { name: 'Stop steering relief' }).click();
+  await openPart(studio, 'Drawing');
   await settled(studio);
   await expect(relief).toBeVisible();
   expect(await picture(studio)).toBe(before);

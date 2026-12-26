@@ -229,6 +229,8 @@ export type Part =
 
 /** The one that is open. Null where all of them are shown. */
 export const OpenPart = createContext<Part | null>(null);
+/** Opens another part, where what belongs together lies in two of them. */
+export const GoToPart = createContext<(part: Part) => void>(() => {});
 
 interface SectionProps {
   title: string;

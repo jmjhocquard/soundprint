@@ -2,7 +2,9 @@ import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowC
 import { DiceFiveIcon } from '@phosphor-icons/react/dist/csr/DiceFive';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { ShuffleIcon } from '@phosphor-icons/react/dist/csr/Shuffle';
+import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
+import { useContext, useState } from 'react';
 import { familyOf } from '../../art/families.ts';
 import { FEATURE_IDS, FEATURES } from '../../art/features.ts';
 import type { InkMode } from '../../art/inks.ts';
@@ -16,7 +18,7 @@ import { startOf } from '../../editor/make.ts';
 import { mappingTo } from '../../editor/mappings.ts';
 import { Button, Choice, Fader, Toggle } from '../controls.tsx';
 import { FORMS, FormPicker } from '../FormPicker.tsx';
-import { Length, Pick, Section } from '../fields.tsx';
+import { GoToPart, Length, Pick, Section } from '../fields.tsx';
 import { InkField, StopsField } from '../PaintField.tsx';
 import type { Session } from '../session.ts';
 import type { PanelProps } from './Position.tsx';
@@ -34,6 +36,8 @@ const isSwitch = ({ min, max, step }: ParamSpec) => min === 0 && max === 1 && st
 export function Artwork({ session, editor, view, objects }: ArtworkProps) {
   const [first] = objects as readonly [ArtObject, ...ArtObject[]];
   const { family, form, params, reading } = first;
+  const goTo = useContext(GoToPart);
+  const [steering, setSteering] = useState<string | null>(null);
   const edit = (label: string, change: (object: ArtObject) => ArtObject, gesture?: string) =>
     editor.edit(
       label,
@@ -112,9 +116,20 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
             const steered = mappingTo(first, id);
             if (steered && !steered.off) {
               return (
-                <p key={id} className="follows">
-                  <span>{label}</span> follows {FEATURES[steered.from].name.toLowerCase()}
-                </p>
+                <div key={id} className="follows">
+                  <p>
+                    <span>{label}</span> follows {FEATURES[steered.from].name.toLowerCase()}
+                  </p>
+                  <Button
+                    bare
+                    label={`Change what ${label.toLowerCase()} follows`}
+                    icon={<SlidersHorizontalIcon size={16} />}
+                    onClick={() => {
+                      setSteering(id);
+                      goTo('Sound');
+                    }}
+                  />
+                </div>
               );
             }
             const set = (next: number, gesture?: string) =>
@@ -214,6 +229,8 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
       )}
       {alike && (
         <Steering
+          open={steering}
+          onOpen={setSteering}
           {...{ session, objects, edit }}
           usual={{ sound: view.doc.sound?.id, range: view.doc.range }}
         />

@@ -14,6 +14,7 @@ import {
   exportAs,
   middle,
   openDocument,
+  openPart,
   type Rect,
   saveDocument,
   settled,
@@ -73,6 +74,7 @@ test('draws another artwork, sets it, and undoes each step', async ({ studio }) 
   const least = Number(await bar.getAttribute('min'));
   expect(wave.params.reach).toBeCloseTo(least + 2, 6);
 
+  await openPart(studio, 'Colour');
   await panel(studio).getByRole('radio', { name: 'Gradient', exact: true }).click();
   await panel(studio).getByRole('button', { name: 'Add a colour' }).click();
   await settled(studio);
@@ -119,12 +121,14 @@ test('sets the words of a title in another font, colour and shape', async ({ stu
   const title = (from: Doc) => from.objects.find(({ id }) => id === 'title') as TextObject;
   expect(title(doc)).toMatchObject({ text: '{title}', auto: true, style: { font: 'gloock' } });
 
+  await openPart(studio, 'Colour');
   await panel(studio).getByRole('button', { name: /^Fill/ }).last().click();
   const popup = studio.getByRole('dialog', { name: 'Fill' });
   await popup.getByRole('radio', { name: 'Colour', exact: true }).click();
   await popup.getByRole('textbox', { name: 'Own colour, hex value' }).fill('#c81e5a');
   await studio.keyboard.press('Escape');
   await expect(popup).toBeHidden();
+  await openPart(studio, 'Place');
   await panel(studio).getByRole('radio', { name: 'Circle' }).click();
   await settled(studio);
   doc = await documentOf(studio);
@@ -143,6 +147,7 @@ test('changes a drawn shape', async ({ studio, isMobile }) => {
   const points = panel(studio).getByRole('textbox', { name: 'Points' });
   await points.fill('9');
   await points.press('Enter');
+  await openPart(studio, 'Colour');
   await panel(studio)
     .getByRole('button', { name: /^Outline/ })
     .click();

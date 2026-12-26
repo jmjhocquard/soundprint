@@ -1044,7 +1044,7 @@ interface SideProps {
 
 const SideBody = ({ part, tabs, children }: SideProps) =>
   tabs ? (
-    <Tabs.Panel key={part} value={part} className="side-body" tabIndex={-1}>
+    <Tabs.Panel key={part} value={part} className="side-body" tabIndex={undefined}>
       {children}
     </Tabs.Panel>
   ) : (

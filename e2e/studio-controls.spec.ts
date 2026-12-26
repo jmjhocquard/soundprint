@@ -1,7 +1,17 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import { drawFrom, toneFile } from './sound.ts';
-import { drag, expect, HOME, openPanel, type Rect, settled, stage, test } from './studio.ts';
+import {
+  drag,
+  expect,
+  HOME,
+  openPanel,
+  openPart,
+  type Rect,
+  settled,
+  stage,
+  test,
+} from './studio.ts';
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Settings' });
 const undo = (page: Page) => page.getByRole('button', { name: /^Undo/ });
@@ -99,6 +109,8 @@ test('explains controls, and takes a typed number without changing it', async ({
   await selectArt(studio);
   const { slider, fader } = barOf(studio, 'Relief');
   await expect(slider).toHaveAccessibleDescription(/\w+ \w+/);
+  // A preset can have set it to something else than it starts from.
+  await fader.locator('.fader-label').dblclick({ force: true });
   const before = await slider.inputValue();
   const field = studio.getByRole('textbox', { name: 'Relief, exact value' });
   await field.fill('40');
@@ -174,7 +186,10 @@ test('keeps drawing while a slider is dragged', async ({ studio, isMobile }) => 
   await expect(undo(studio)).toBeDisabled();
 });
 
-test('settings start at the top when another kind of thing is selected', async ({ studio }) => {
+test('settings start at the top when another kind of thing is selected', async ({
+  studio,
+  isMobile,
+}) => {
   const list = studio.locator('.inspector-body');
   const scrolled = () => list.evaluate((element) => element.scrollTop);
   const select = async (name: RegExp) => {
@@ -183,9 +198,17 @@ test('settings start at the top when another kind of thing is selected', async (
     await layers.getByRole('button', { name }).first().click();
     await openPanel(studio, 'Settings');
   };
+  // Low enough that the settings do not fit.
+  if (!isMobile) await studio.setViewportSize({ width: 1280, height: 560 });
+  const down = async () => {
+    await list.evaluate((element) => element.scrollTo(0, 90));
+    await expect.poll(scrolled).toBe(90);
+  };
   await select(/^Strata/);
-  await list.evaluate((element) => element.scrollTo(0, 200));
-  await expect.poll(scrolled).toBe(200);
+  await down();
+  await openPart(studio, 'Place');
+  await expect.poll(scrolled).toBe(0);
+  await down();
   await select(/^Ballast/i);
   await expect.poll(scrolled).toBe(0);
 });

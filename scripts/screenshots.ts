@@ -62,7 +62,15 @@ async function settled(page: Page): Promise<void> {
 
 const settings = (page: Page) => page.getByRole('complementary', { name: 'Settings' });
 
+const side = (page: Page, name: 'Presets' | 'Layers') =>
+  page.getByRole('tab', { name, exact: true }).click();
+const library = async (page: Page) => {
+  await side(page, 'Presets');
+  await page.getByRole('button', { name: 'See all' }).click();
+};
+
 async function write(page: Page, { title, artist, note }: Omit<Poster, 'preset' | 'sound'>) {
+  await settings(page).getByRole('tab', { name: 'Words' }).click();
   for (const [name, words] of [
     ['Title', title],
     ['Artist', artist],
@@ -75,7 +83,7 @@ async function write(page: Page, { title, artist, note }: Omit<Poster, 'preset' 
 }
 
 async function wear(page: Page, preset: string): Promise<void> {
-  await page.getByRole('button', { name: 'Presets', exact: true }).click();
+  await library(page);
   const card = page.locator(`[data-preset="${preset}"]`);
   await card.scrollIntoViewIfNeeded();
   await card.click();
@@ -175,6 +183,7 @@ if (wants('screens')) {
   const page = await open(1440, 900);
   await write(page, { title: 'Overnight Freight', artist: 'Dockyard Unit', note: 'Side A' });
   await wear(page, 'cool-side');
+  await side(page, 'Layers');
   const layers = page.getByRole('complementary', { name: 'Layers' });
   await layers
     .getByRole('button', { name: /^Ribbon/ })
@@ -185,11 +194,12 @@ if (wants('screens')) {
   await settled(page);
   await page.screenshot({ path: out('desktop') });
 
-  await page.getByRole('button', { name: 'Presets', exact: true }).click();
+  await library(page);
   await settled(page);
   await page.screenshot({ path: out('presets') });
   await page.keyboard.press('Escape');
 
+  await side(page, 'Layers');
   await layers
     .getByRole('button', { name: /^Overnight/i })
     .first()

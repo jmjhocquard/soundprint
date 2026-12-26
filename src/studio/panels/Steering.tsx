@@ -2,7 +2,7 @@ import { Menu } from '@base-ui/react/menu';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo } from 'react';
 import { FEATURE_IDS, FEATURES, type FeatureId } from '../../art/features.ts';
 import { type Combine, follow, type Mapping } from '../../art/mapping.ts';
 import { Passage } from '../../art/passage.ts';
@@ -17,13 +17,15 @@ interface SteeringProps {
   objects: readonly ArtObject[];
   /** What the document gives an artwork that has no sound or passage of its own. */
   usual: { sound: string | undefined; range: ArtObject['range'] };
+  /** The setting whose steering is unfolded. */
+  open: string | null;
+  onOpen(target: string | null): void;
   edit(label: string, change: (object: ArtObject) => ArtObject, gesture?: string): void;
 }
 
 /** Joins what is measured in the sound to what is drawn. */
-export function Steering({ session, objects, usual, edit }: SteeringProps) {
+export function Steering({ session, objects, usual, open, onOpen, edit }: SteeringProps) {
   const [first] = objects as readonly [ArtObject, ...ArtObject[]];
-  const [open, setOpen] = useState<string | null>(null);
   const targets = steer.targetsOf(first.family, first.form);
   const mapped = steer.mappingsOf(first);
   const free = targets.filter(({ id }) => !mapped.some(({ target }) => target.id === id));
@@ -49,7 +51,7 @@ export function Steering({ session, objects, usual, edit }: SteeringProps) {
           key={target.id}
           {...{ target, mapping, passage }}
           open={open === target.id}
-          onOpen={(on) => setOpen(on ? target.id : null)}
+          onOpen={(on) => onOpen(on ? target.id : null)}
           onDrop={() =>
             edit(`Stop steering ${target.name.toLowerCase()}`, (o) =>
               steer.dropMapping(o, target.id),
@@ -82,7 +84,7 @@ export function Steering({ session, objects, usual, edit }: SteeringProps) {
                         className="menu-item"
                         onClick={() => {
                           edit(`Steer ${called.toLowerCase()}`, (o) => steer.addMapping(o, id));
-                          setOpen(id);
+                          onOpen(id);
                         }}
                       >
                         <strong>{called}</strong>

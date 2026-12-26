@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { toneFile } from './sound.ts';
-import { expect, openPanel, stage, test } from './studio.ts';
+import { expect, openPanel, openPart, stage, test } from './studio.ts';
 
 /** Everything here is done without a pointer, on the desk with all its panels. */
 const layers = (page: Page) => page.getByRole('list', { name: 'Layers, front to back' });
@@ -8,13 +8,11 @@ const names = (page: Page) => layers(page).locator('.layer-name');
 const told = (page: Page) => page.getByRole('log');
 
 test('presses the button that has the focus, and plays nothing', async ({ studio }) => {
-  const name = names(studio).first();
-  await name.focus();
+  // Where a fact is hidden, the layout puts another in its place, so this is about the title.
+  await names(studio).filter({ hasText: 'BALLAST' }).focus();
   await studio.keyboard.press('ArrowRight');
   await studio.keyboard.press('ArrowRight');
-  const hide = layers(studio)
-    .getByRole('button', { name: /^Hide / })
-    .first();
+  const hide = layers(studio).getByRole('button', { name: 'Hide BALLAST' });
   await expect(hide).toBeFocused();
   for (const [key, on] of [
     ['Space', 'true'],
@@ -85,7 +83,8 @@ test('adds objects from the toolbar, by letter and from the menu', async ({ stud
 });
 
 test('has a place to go on from when what had the focus is gone', async ({ studio }) => {
-  await names(studio).first().focus();
+  // Another fact would take the place of one that is gone. Nothing takes that of the title.
+  await names(studio).filter({ hasText: 'BALLAST' }).focus();
   await studio.keyboard.press('Enter');
   const before = await names(studio).count();
   await studio.keyboard.press('Delete');
@@ -158,6 +157,7 @@ test('leaves single letters alone once they are turned off', async ({ studio }) 
 
 test('says what is wrong with the code of a colour', async ({ studio }) => {
   await openPanel(studio, 'Settings');
+  await openPart(studio, 'Colour');
   const code = studio.getByRole('textbox', { name: /hex value$/ }).first();
   const was = await code.inputValue();
   await code.fill('#12');

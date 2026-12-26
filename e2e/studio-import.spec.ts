@@ -12,7 +12,7 @@ import {
   type Upload,
   wavFile,
 } from './sound.ts';
-import { expect, HOME, openPanel, settled, test } from './studio.ts';
+import { expect, HOME, openPanel, openPart, settled, test } from './studio.ts';
 
 test.use({ panel: 'Sound' });
 
@@ -226,6 +226,7 @@ test('does not blame the file when measuring fails', async ({ page }) => {
 
 test('keeps words the person typed when the sound changes', async ({ studio }) => {
   await openPanel(studio, 'Settings');
+  await openPart(studio, 'Words');
   await studio.getByRole('textbox', { name: 'Title', exact: true }).fill('Mine');
   await studio.keyboard.press('Tab');
   await openPanel(studio, 'Sound');

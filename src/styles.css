@@ -386,7 +386,8 @@ button:disabled {
 /* The grab area is far wider than the bar that shows the value. */
 .fader-thumb::after {
   position: absolute;
-  inset: 0 -14px;
+  /* No further than the margin of a panel, or the panel could be pushed sideways. */
+  inset: 0 -12px;
   content: "";
 }
 .fader-slider:has(:focus-visible) {
