@@ -128,7 +128,7 @@ test('is as small as a window zoomed to 400%, and still reaches everything', asy
     );
   expect(await sideways()).toBe(0);
   await openPart(studio, 'Print');
-  await panels.Settings(studio).getByRole('button', { name: 'Print finish' }).click();
+  await panels.Settings(studio).getByRole('radio', { checked: true }).first().click();
   await openPanel(studio, 'Layers');
   await panels
     .Layers(studio)

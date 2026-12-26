@@ -15,6 +15,7 @@ import {
 } from 'react';
 import type { TextObject, TextStyle } from '../doc/types.ts';
 import * as type from '../editor/type.ts';
+import { wordsOf } from '../editor/words.ts';
 import { type CatalogueFamily, specimenOf } from '../fonts/catalogue.ts';
 import {
   COLLECTIONS,
@@ -97,6 +98,10 @@ function Browser({ session, like, onUse, onPair, search, onClose }: BrowserProps
   const [problem, setProblem] = useState('');
   const file = useRef<HTMLInputElement>(null);
   const field = useId();
+  /** What the text on the sheet says, on one line. */
+  const [says] = useState(() =>
+    (wordsOf(session.editor.doc, like.id)?.value ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
+  );
   const { ownFonts } = session;
   const all = useMemo(() => [...ownFonts, ...LISTED], [ownFonts]);
   const found = useMemo(() => choose(all, wish, taste), [all, wish, taste]);
@@ -143,16 +148,22 @@ function Browser({ session, like, onUse, onPair, search, onClose }: BrowserProps
         <label className="unseen" htmlFor={field}>
           Your own words
         </label>
-        <input
-          id={field}
-          type="text"
-          className="browser-words"
-          placeholder="Your own words"
-          maxLength={80}
-          spellCheck={false}
-          value={words}
-          onChange={({ target }) => setWords(target.value)}
-        />
+        <div className="browser-words">
+          <input
+            id={field}
+            type="text"
+            placeholder="Your own words"
+            maxLength={80}
+            spellCheck={false}
+            value={words}
+            onChange={({ target }) => setWords(target.value)}
+          />
+          {says !== '' && words === '' && (
+            <button type="button" className="text-button" onClick={() => setWords(says)}>
+              Use those on the sheet
+            </button>
+          )}
+        </div>
         <Fader
           label="Size"
           hint="How large the samples are."
@@ -261,7 +272,8 @@ function Browser({ session, like, onUse, onPair, search, onClose }: BrowserProps
       {chosen && (
         <Details
           key={chosen.id}
-          {...{ session, words, like }}
+          {...{ session, like }}
+          words={words || says}
           family={chosen}
           liked={taste.liked.includes(chosen.id)}
           onLike={(on) => mark(chosen.id, on)}

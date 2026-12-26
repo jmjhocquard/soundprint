@@ -106,6 +106,7 @@ export function Inspector(props: InspectorProps) {
                   {name}
                 </Tabs.Tab>
               ))}
+              <Tabs.Indicator className="tab-ink" />
             </Tabs.List>
           )}
           <GoToPart value={goTo}>

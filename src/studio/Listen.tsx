@@ -1,6 +1,6 @@
+import { MetronomeIcon } from '@phosphor-icons/react/dist/csr/Metronome';
 import { PauseIcon } from '@phosphor-icons/react/dist/csr/Pause';
 import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
-import { StampIcon } from '@phosphor-icons/react/dist/csr/Stamp';
 import { useRef } from 'react';
 import { formatClock } from './clock.ts';
 import { Button, useHint } from './controls.tsx';
@@ -56,14 +56,14 @@ export function Listen(props: ListenProps) {
       </p>
       <div className="listen-more">
         <Button
-          bare
+          className="listen-moves"
           label="Move with the sound"
           hint={
             canMove
               ? 'While the sound plays, the artwork goes along with it. How it moves is set under Motion.'
               : 'This device asks for less motion, so the artwork stays still while the sound plays.'
           }
-          icon={<StampIcon size={18} />}
+          icon={<MetronomeIcon size={18} />}
           pressed={moves && canMove}
           disabled={!canMove}
           onClick={() => onMoves(!moves)}

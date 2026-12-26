@@ -1,8 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { Doc } from '../doc/types.ts';
+
+/** What can be done about it, in the message itself. */
+export interface Way {
+  label: string;
+  run(): void;
+  /** The sheet that it is about. Once something else was done, the way is no longer offered. */
+  doc?: Doc;
+}
 
 export interface Said {
   tone: 'note' | 'alert';
   text: string;
+  way?: Way | undefined;
 }
 
 /** One message at a time. A note goes by itself, an alert waits to be read. */
@@ -22,8 +32,8 @@ export function useSaid() {
     wait(Math.max(6000, said.text.length * 90));
     return () => clearTimeout(timer);
   }, [said]);
-  const note = useCallback((text: string) => setSaid({ tone: 'note', text }), []);
-  const alert = useCallback((text: string) => setSaid({ tone: 'alert', text }), []);
+  const note = useCallback((text: string, way?: Way) => setSaid({ tone: 'note', text, way }), []);
+  const alert = useCallback((text: string, way?: Way) => setSaid({ tone: 'alert', text, way }), []);
   const hush = useCallback(() => setSaid(null), []);
   return { said, note, alert, hush };
 }

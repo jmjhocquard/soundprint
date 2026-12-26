@@ -45,6 +45,7 @@ for (const strategy of ['Lay out', 'Keep edges', 'Scale']) {
     if (isMobile) await studio.touchscreen.tap(...from);
     await drag(studio, from, [from[0] - 12, from[1] + 25], { touch: isMobile });
     const before = await objects(studio);
+    await studio.getByRole('button', { name: 'Print and resizing' }).click();
     await choose(studio, strategy);
     for (let i = 0; i < 3; i++) {
       await choose(studio, 'Landscape');
@@ -143,6 +144,7 @@ test('holds a title to the edge that was chosen, once it is out of the layout', 
   // From the settings, too, Escape goes back to the sheet. A list that is still closing keeps it.
   await expect(studio.getByRole('listbox')).toHaveCount(0);
   await studio.keyboard.press('Escape');
+  await studio.getByRole('button', { name: 'Print and resizing' }).click();
   await expect(studio.getByRole('radio', { name: 'Keep edges' })).toBeVisible();
   await choose(studio, 'Keep edges');
   const titleIn = async () => {

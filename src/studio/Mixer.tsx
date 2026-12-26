@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Triple } from '../doc/colour.ts';
 import { contrast, fromHsl, fromOklch, toHex, toHsl, toOklch, toRgb } from '../doc/colour.ts';
 import { Button, Choice, Fader } from './controls.tsx';
+import { plainOn } from './plates.ts';
 
 type Model = 'oklch' | 'hsl' | 'rgb';
 
@@ -114,6 +115,8 @@ export function Mixer({ value, paper, onChange }: MixerProps) {
    * strength, so without them a slider would forget where the others were.
    */
   const [held, setHeld] = useState<{ model: Model; hex: string; at: Triple } | null>(null);
+  /** The colour as it was when this was opened. */
+  const [was] = useState(value);
   const space = SPACES[model];
   const at = held?.model === model && held.hex === value ? held.at : space.from(value);
   const { clipped } = space.to(at);
@@ -144,6 +147,18 @@ export function Mixer({ value, paper, onChange }: MixerProps) {
             }
           />
         )}
+      </div>
+      <div className="mixer-pair">
+        <button
+          type="button"
+          style={{ color: plainOn(was), background: was }}
+          aria-label={`Back to ${was}, as it was`}
+          disabled={was === value}
+          onClick={() => onChange(was, false)}
+        >
+          {was === value ? '' : 'Before'}
+        </button>
+        <span style={{ color: plainOn(value), background: value }}>{value.toUpperCase()}</span>
       </div>
       {space.parts.map(({ name, hint, max, step, unit, by }, i) => (
         <Fader

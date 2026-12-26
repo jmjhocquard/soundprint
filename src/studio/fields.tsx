@@ -340,6 +340,22 @@ const Fold = ({ children }: { children: ReactNode }) => (
   </Collapsible.Panel>
 );
 
+interface MoreProps {
+  title: string;
+  children: ReactNode;
+}
+
+/** What few people need, folded away inside a group. */
+export const More = ({ title, children }: MoreProps) => (
+  <Collapsible.Root>
+    <Collapsible.Trigger className="more">
+      <CaretRightIcon size={11} weight="bold" />
+      {title}
+    </Collapsible.Trigger>
+    <Collapsible.Panel className="fold">{children}</Collapsible.Panel>
+  </Collapsible.Root>
+);
+
 interface NameFieldProps {
   label: string;
   value: string;

@@ -1,9 +1,31 @@
 # Changelog
 
-## Unreleased
+## 2.2.0
+
+The studio looks and feels different. What it draws, saves and exports is the same: sheets, links and presets of earlier versions keep their drawing.
+
+### Added
+
+- **Before and after in the colour mixer.** The colour as it was stands beside what it has become, and a press goes back to it.
+- **The preset in use is framed,** beside the sheet and in the library. Undo takes the frame off.
+- **Undo in the message** after a preset, and **Choose another** where a file could not be opened.
+- **The words on the sheet as a sample.** The font browser shows them in the font that is chosen, and in every font with one press.
+- **DESIGN.md** describes the design system of the studio.
 
 ### Changed
 
+- **What a control does shows in what it is made of.** What you type stands on a rule. What you pick from a list is plain words with an arrow. What does something has an outline. Before, all of them were the same grey box.
+- **The ink of the sheet marks what is chosen:** the open tab, the tool, the layer, the collection, the setting of a bar. Solid black is only for Play, Export and Save.
+- **The content is the control.** The font field shows the font in its own letters. The inks of the sheet are bars of colour with their names and codes on them. Presets, layouts and documents are the pictures alone, without a grey mat.
+- **More of the window belongs to the sheet.** The strip of the sound is lower, and hints and messages stand beside the sheet where there is room.
+- **The library of presets is laid out as a catalogue** and takes the whole window. Its filters are folded away until you want them.
+- **Documents and a series of one sheet** open in windows as large as what they hold.
+- **Everything is said once.** A group that is alone in its part has no heading, the panel of the sheet does not repeat the name of the document, and the line of hints is empty until you point at something.
+- **Rare settings of the sheet** (unit, bleed, safe area, what happens when the size changes) are folded under **Print and resizing**.
+- **"Settings that stay" is now "Keep when varying",** and the actions for colours have words instead of icons.
+- **One pace for everything that moves.** Folds, popups, windows, messages and the ink under the open tab share three short durations. What a key opens is there at once. With reduced motion set, nothing moves.
+- **On a phone** the name of what is selected and its parts share one line, and the paper of the folded sound runs into the sheet on both sides.
+- **The frame that shows that the sheet has the keyboard** lies around the sheet, not around the whole ground.
 - **The sound and the sheet are one piece of paper.** The sound is printed along the top, and the passage you choose runs down from it to the sheet. The line above it says which part of the sound is on the sheet.
 - **Listening is apart from editing.** Play, the time, the volume and the switch for motion are in the header. The strip is only for the recording and its passage.
 - **All panels are in one column** at the right: presets and layers above, the settings of what is chosen there below. The tools stand at the left edge of the sheet.

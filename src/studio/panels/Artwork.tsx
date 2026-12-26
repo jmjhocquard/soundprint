@@ -1,5 +1,4 @@
 import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
-import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { DiceFiveIcon } from '@phosphor-icons/react/dist/csr/DiceFive';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { ShuffleIcon } from '@phosphor-icons/react/dist/csr/Shuffle';
@@ -19,7 +18,7 @@ import { startOf } from '../../editor/make.ts';
 import { mappingTo } from '../../editor/mappings.ts';
 import { Button, Choice, Fader, Toggle } from '../controls.tsx';
 import { FORMS, FormPicker } from '../FormPicker.tsx';
-import { GoToPart, Length, Pick, Section } from '../fields.tsx';
+import { GoToPart, Length, More, Pick, Section } from '../fields.tsx';
 import { InkField, StopsField } from '../PaintField.tsx';
 import type { Session } from '../session.ts';
 import { groupsOf, isSwitch, summaryOf } from '../settingGroups.ts';
@@ -221,11 +220,7 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
             icon={<DiceFiveIcon size={16} />}
             onClick={() => edit('Vary the settings', art.vary)}
           />
-          <details className="steered-more">
-            <summary>
-              <CaretRightIcon size={11} weight="bold" />
-              Keep when varying{first.held?.length ? ` (${first.held.length})` : ''}
-            </summary>
+          <More title={`Keep when varying${first.held?.length ? ` (${first.held.length})` : ''}`}>
             {varying.map(({ id, label }) => (
               <Toggle
                 key={id}
@@ -237,7 +232,7 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
                 }
               />
             ))}
-          </details>
+          </More>
         </Section>
       )}
       {alike && reacts.floor && (

@@ -45,8 +45,10 @@ test('leaves everything where it is when nothing arranges it any more', async ({
   await openLayouts(studio);
   const byHand = layouts(studio).getByRole('button', { name: 'By hand' });
   await byHand.click();
-  // Chosen, it is the other way round from the rest, so its words have to change with its ground.
-  await expect(byHand).toHaveCSS('background-color', 'rgb(22, 22, 22)');
+  // Chosen, it is in the ink of the sheet, so its words have to change with its ground.
+  await expect(byHand).toHaveAttribute('aria-pressed', 'true');
+  await expect(byHand).toHaveCSS('background-color', 'rgb(74, 13, 20)');
+  await expect(byHand).toHaveCSS('color', 'rgb(255, 255, 255)');
   await studio.keyboard.press('Escape');
   await settled(studio);
   const doc = await documentOf(studio);

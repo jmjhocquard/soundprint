@@ -78,7 +78,7 @@ pnpm install
 pnpm dev        # http://localhost:4332/soundprint/
 ```
 
-`pnpm check` runs every check: lint, types, unit tests, build, and browser tests in Chromium, Firefox, WebKit and on an emulated phone. The build is a folder of static files. [Development](docs/development.md) explains the rest, [how it is built](docs/architecture.md) describes the code, and [the decisions](docs/decisions) say why it is so. [Contributions](CONTRIBUTING.md) are welcome.
+`pnpm check` runs every check: lint, types, unit tests, build, and browser tests in Chromium, Firefox, WebKit and on an emulated phone. The build is a folder of static files. [Development](docs/development.md) explains the rest, [how it is built](docs/architecture.md) describes the code, [the design system](DESIGN.md) describes the look of the studio, and [the decisions](docs/decisions) say why it is so. [Contributions](CONTRIBUTING.md) are welcome.
 
 ## Credits
 

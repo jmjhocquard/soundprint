@@ -93,9 +93,9 @@ test('draws another artwork, sets it, and undoes each step', async ({ studio }) 
 test('varies the settings, but not one that is held', async ({ studio }) => {
   await selectArt(studio);
   const before = await kept<ArtObject>(studio, 'art');
-  await panel(studio).getByText('Settings that stay').click();
+  await panel(studio).getByText('Keep when varying').click();
   await panel(studio).getByRole('switch', { name: 'Relief' }).click();
-  await expect(panel(studio).getByText('Settings that stay (1)')).toBeVisible();
+  await expect(panel(studio).getByText('Keep when varying (1)')).toBeVisible();
   const vary = panel(studio).getByRole('button', { name: 'Vary the settings' });
   for (let press = 0; press < 3; press++) await vary.click();
   await settled(studio);

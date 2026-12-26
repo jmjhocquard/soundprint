@@ -145,6 +145,12 @@ export function Stage(props: StageProps) {
   // A panel can take the room where the sheet was.
   const camera = chosen ? (ready ? held(chosen, size, page) : chosen) : fit;
   const { scale, x, y } = camera;
+  /** All of the sheet is in sight, with room for a frame around it. */
+  const framed =
+    x >= 4 &&
+    y >= 4 &&
+    x + page.width * scale <= size.width - 4 &&
+    y + page.height * scale <= size.height - 4;
 
   const place = (next: Camera) => setChosen(held(next, size, page));
   const middle = () => [size.width / 2, size.height / 2] as const;
@@ -331,6 +337,7 @@ export function Stage(props: StageProps) {
       // biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys move what is selected
       tabIndex={0}
       data-busy={marks.busy || undefined}
+      data-whole={framed || undefined}
       data-beside={camera.x >= HINTS || undefined}
       style={{ cursor, '--beside': `${Math.round(camera.x)}px` } as React.CSSProperties}
       onPointerDown={(event) => {

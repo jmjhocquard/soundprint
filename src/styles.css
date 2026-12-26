@@ -315,11 +315,11 @@ button:disabled {
   background: var(--ink);
   text-wrap: pretty;
   transition:
-    opacity 160ms var(--out),
-    transform 160ms var(--out);
+    opacity var(--enter) var(--out),
+    transform var(--enter) var(--out);
   @starting-style {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
 }
 .message-alert {
@@ -612,17 +612,21 @@ input[type="text"]:focus-visible {
   scroll-padding-bottom: 90px;
   transform-origin: var(--transform-origin);
   transition:
-    opacity 130ms var(--out),
-    transform 130ms var(--out);
+    opacity var(--move) var(--out),
+    transform var(--move) var(--out);
 }
 .popup[data-starting-style],
 .popup[data-ending-style] {
   opacity: 0;
-  transform: scale(0.98);
+  transform: scale(0.97);
+}
+/* From the keyboard, or from one menu to the next, there is no way to go. */
+.popup[data-instant] {
+  transition-duration: 0s;
 }
 .popup-title {
   margin-bottom: 8px;
-  font-size: 15px;
+  font-size: 14px;
   font-stretch: var(--wide);
   font-weight: 650;
 }
@@ -633,7 +637,7 @@ input[type="text"]:focus-visible {
 .menu-item {
   display: grid;
   padding: 7px 9px;
-  border-radius: 2px;
+  border-radius: var(--radius);
   cursor: pointer;
   outline: 0;
 }
@@ -735,7 +739,7 @@ input[type="text"]:focus-visible {
   place-items: center;
   border: 6px solid var(--ink);
   font-size: 28px;
-  font-weight: 600;
+  font-weight: 650;
   background: rgb(250 250 250 / 90%);
   pointer-events: none;
 }

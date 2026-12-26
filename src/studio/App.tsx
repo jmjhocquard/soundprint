@@ -92,7 +92,7 @@ import { useMotion } from './useMotion.ts';
 import { useParts } from './useParts.ts';
 import { usePlates } from './usePlates.ts';
 import { usePlayer } from './usePlayer.ts';
-import { useSaid } from './useSaid.ts';
+import { useSaid, type Way } from './useSaid.ts';
 import { useShape, useWindow } from './useShape.ts';
 import { useSights } from './useSights.ts';
 import { useSpoken } from './useSpoken.ts';
@@ -234,7 +234,11 @@ export function App({ session, keeper, shelf, came }: Studio) {
     setWriting(null);
     editor.edit('Use preset', apply);
     setWore({ id, doc: editor.doc });
-    note(`${name} is on the sheet. Undo brings the last one back.`);
+    note(`${name} is on the sheet.`, {
+      label: 'Undo',
+      doc: editor.doc,
+      run: () => editor.undo(),
+    });
   };
   // An undo takes it off, a redo puts it on again.
   const { states } = editor;
@@ -365,9 +369,10 @@ export function App({ session, keeper, shelf, came }: Studio) {
 
   const openFile = async (file: File) => {
     const unpacked = await readDocFile(file).catch(() => null);
-    if (!unpacked) return alert('That file could not be read.');
+    const again = { label: 'Choose another', run: () => picker.current?.click() };
+    if (!unpacked) return alert('That file could not be read.', again);
     const { read } = unpacked;
-    if (!read.ok) return alert(openFailure(read.reason));
+    if (!read.ok) return alert(openFailure(read.reason), again);
     await replace((force) => unpack(file.name, read, unpacked, force));
   };
   const unpack = async (
@@ -517,7 +522,12 @@ export function App({ session, keeper, shelf, came }: Studio) {
       if (preview) alert('Close the preview to put a picture on the sheet.');
       else show(file);
     } else if (isAudio(file)) loader.openFile(file);
-    else alert('That file is not a sound, a picture or a Soundprint document.');
+    else {
+      alert(
+        'That file is not a sound, a picture or a Soundprint document. MP3, WAV, FLAC, M4A and OGG hold sounds.',
+        { label: 'Choose a sound', run: chooseSound },
+      );
+    }
   });
   useKeys({
     editor,
@@ -731,6 +741,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
           {...{ session, shelf }}
           open={browsing}
           onOpen={setBrowsing}
+          worn={worn}
           onUse={wearPreset}
         />
         <div className="header-end">
@@ -915,6 +926,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
                     <p>
                       {activity.name}: {activity.message}
                     </p>
+                    <Button label="Choose another" onClick={chooseSound} />
                     <Button
                       bare
                       label="Close"
@@ -923,7 +935,9 @@ export function App({ session, keeper, shelf, came }: Studio) {
                     />
                   </div>
                 )}
-                {said?.tone === 'alert' && <Message text={said.text} alert onClose={hush} />}
+                {said?.tone === 'alert' && (
+                  <Message {...said} now={view.doc} alert onClose={hush} />
+                )}
               </div>
               <div role="status">
                 {activity.state === 'reading' && (
@@ -939,7 +953,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
                     <Button label="Cancel" onClick={loader.cancel} />
                   </div>
                 )}
-                {said?.tone === 'note' && <Message text={said.text} onClose={hush} />}
+                {said?.tone === 'note' && <Message {...said} now={view.doc} onClose={hush} />}
               </div>
             </div>
             {!compact && !preview && <InfoLine />}
@@ -999,6 +1013,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
                       <Tabs.Tab value="layers" className="tab">
                         Layers
                       </Tabs.Tab>
+                      <Tabs.Indicator className="tab-ink" />
                     </Tabs.List>
                     <Close
                       panel="side"
@@ -1108,13 +1123,25 @@ const sizesOf = (rooms: Rooms, open: Record<Docked, boolean>) =>
 
 interface MessageProps {
   text: string;
+  way?: Way | undefined;
+  /** The sheet as it is. */
+  now: Doc;
   alert?: boolean;
   onClose(): void;
 }
 
-const Message = ({ text, alert = false, onClose }: MessageProps) => (
+const Message = ({ text, way, now, alert = false, onClose }: MessageProps) => (
   <div className={`message${alert ? ' message-alert' : ''}`}>
     <p>{text}</p>
+    {way && (!way.doc || way.doc === now) && (
+      <Button
+        label={way.label}
+        onClick={() => {
+          onClose();
+          way.run();
+        }}
+      />
+    )}
     <Button bare label="Close" icon={<XIcon size={16} />} onClick={onClose} />
   </div>
 );
