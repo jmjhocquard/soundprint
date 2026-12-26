@@ -20,6 +20,7 @@
 
 - **The list of fonts never rests on a row that is cut through its name,** whether it is moved with a wheel, a finger or the keyboard, and its frame is whole when it has the keyboard.
 - **The list of layers shows that it goes on above,** where the window is too low for all of it.
+- **Nothing lags behind when a panel is opened, folded or resized:** for a moment the drawing was stretched to its new place. With reduced motion set, handles no longer trail the pointer by a frame.
 - **A passage is given in one unit, with its length:** tenths of a second count where it is short.
 - **The lists of drawings and fonts leave the sound in sight,** so that you can listen while you choose.
 - **Export leaves the sheet in sight on phones and tablets.** It opens beside the sheet or under it, where it lay over it.

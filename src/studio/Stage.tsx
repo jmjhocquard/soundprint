@@ -250,9 +250,16 @@ export function Stage(props: StageProps) {
     context.restore();
     element.dataset.drawn = 'true';
   });
+  const drawn = useRef(size);
   // biome-ignore lint/correctness/useExhaustiveDependencies: each of these changes what is seen
   useLayoutEffect(() => {
-    paint();
+    // In another size the drawing there is would be shown stretched until the next frame.
+    if (drawn.current !== size && canvas.current && ready) {
+      drawn.current = size;
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+      draw(canvas.current);
+    } else paint();
   }, [shown.scene, scale, x, y, size, ready, clean, pictures]);
   useEffect(
     () => () => {

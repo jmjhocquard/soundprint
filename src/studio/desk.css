@@ -2938,9 +2938,6 @@ input[aria-invalid="true"] {
   min-width: 0;
   color: var(--words);
   background: var(--paper);
-  transition:
-    color 160ms,
-    background-color 160ms;
 }
 .desk-sound .button {
   color: inherit;

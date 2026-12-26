@@ -790,7 +790,7 @@ input[type="text"]:focus-visible {
   *::before,
   *::after {
     /* biome-ignore lint/complexity/noImportantStyles: whoever asks for less motion gets it everywhere, whatever a rule for one part says */
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
   }
 }
 /* High contrast themes drop backgrounds and shadows, so edges and marks have to carry the shapes. */

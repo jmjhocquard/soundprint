@@ -430,3 +430,89 @@ test('has the tools, or a menu with all of them, on a phone held sideways', asyn
     await expect(item).toBeInViewport({ ratio: 0.99 });
   }
 });
+
+for (const motion of ['no-preference', 'reduce'] as const) {
+  test.describe(`one piece of paper (motion: ${motion})`, () => {
+    test.use({ contextOptions: { reducedMotion: motion } });
+
+    test('never comes apart, not even for a frame', async ({ studio, isMobile }) => {
+      /** Looks after each frame at what was painted in it, until it is asked what was wrong. */
+      const watch = () =>
+        studio.evaluate(() => {
+          const box = (one: string) => document.querySelector(one)?.getBoundingClientRect();
+          const colour = (one: string, name: string) => {
+            const element = document.querySelector(one);
+            return element && getComputedStyle(element).getPropertyValue(name);
+          };
+          const wrong = new Set<string>();
+          const near = (what: string, is = 0, wanted = 0) => {
+            if (Math.abs(is - wanted) > 1.5) wrong.add(`${what}: ${is}, not ${wanted}`);
+          };
+          let frames = 0;
+          const look = () => {
+            frames++;
+            const [stage, sheet, tape, wave] = [
+              ...['.desk-stage', '.desk-sheet', '.tape-window', '.wave'],
+            ].map(box);
+            const canvas = document.querySelector<HTMLCanvasElement>('.desk-canvas');
+            if (!stage || !sheet || !tape || !wave || !canvas) return;
+            const density = Math.min(3, devicePixelRatio || 1);
+            near('width of the drawing', canvas.width / density, stage.width);
+            near('height of the drawing', canvas.height / density, stage.height);
+            const path = document.querySelector('.neck path')?.getAttribute('d');
+            if (!path) return;
+            const [top, , , , foot] = (path.match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number);
+            near('top of the neck', top, Math.max(tape.left, wave.left) - stage.left);
+            near('foot of the neck', foot, sheet.left - stage.left);
+            const papers = [
+              colour('.desk-sound', 'background-color'),
+              colour('.neck-flat', 'stop-color'),
+            ];
+            if (papers[0] !== papers[1]) wrong.add(`papers: ${papers.join(' and ')}`);
+          };
+          const after = new MessageChannel();
+          let going = true;
+          after.port1.onmessage = () => {
+            look();
+            if (going) requestAnimationFrame(() => after.port2.postMessage(0));
+          };
+          after.port2.postMessage(0);
+          Object.assign(window, {
+            seen: () => {
+              going = false;
+              return { frames, wrong: [...wrong].slice(0, 6) };
+            },
+          });
+        });
+      const seen = () =>
+        studio.evaluate(() =>
+          (window as unknown as { seen(): { frames: number; wrong: string[] } }).seen(),
+        );
+      await openPanel(studio, 'Presets');
+      await settled(studio);
+      await watch();
+      if (isMobile) {
+        for (const name of ['Sound', 'Settings', 'Sound', 'Layers', 'Presets'] as const) {
+          await openPanel(studio, name);
+          await settled(studio);
+        }
+      } else {
+        const edge = studio.getByRole('separator', { name: 'Width of the panels' });
+        for (const key of ['ArrowLeft', 'ArrowLeft', 'ArrowRight']) {
+          await edge.press(key);
+          await settled(studio);
+        }
+      }
+      // A dark sheet after a light one.
+      await panels
+        .Presets(studio)
+        .getByRole('button', { name: /^Basement/ })
+        .click();
+      await settled(studio);
+      await studio.waitForTimeout(250);
+      const { frames, wrong } = await seen();
+      expect(wrong).toEqual([]);
+      expect(frames).toBeGreaterThan(5);
+    });
+  });
+}
