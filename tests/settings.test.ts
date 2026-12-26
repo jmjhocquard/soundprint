@@ -13,6 +13,10 @@ const pack = (value: unknown) =>
   Buffer.from(JSON.stringify(value)).toString('base64url').replace(/=+$/, '');
 const unpack = (text: string) => JSON.parse(Buffer.from(text, 'base64url').toString());
 
+/** What a form could be set to in 1.x. A setting that came later says what a sheet without it means. */
+const settingsOf = (family: Parameters<typeof familyOf>[0]) =>
+  familyOf(family).params.filter(({ absent }) => absent === undefined);
+
 describe('presets', () => {
   it('only holds values its own controls could have set', () => {
     for (const { id, look } of PRESETS) {
@@ -21,8 +25,9 @@ describe('presets', () => {
         family.forms.map((form) => form.id),
         id,
       ).toContain(look.form);
-      expect(Object.keys(look.params).sort(), id).toEqual(family.params.map((p) => p.id).sort());
-      for (const spec of family.params) {
+      const specs = settingsOf(look.family);
+      expect(Object.keys(look.params).sort(), id).toEqual(specs.map((p) => p.id).sort());
+      for (const spec of specs) {
         const value = look.params[spec.id] as number;
         expect(snap(spec, value), `${id} ${spec.id}`).toBe(value);
       }
@@ -56,7 +61,7 @@ describe('variations', () => {
 
   it('stays inside every control, on its steps, and moves counts in proportion', () => {
     for (const { id, look } of PRESETS) {
-      const specs = familyOf(look.family).params;
+      const specs = settingsOf(look.family);
       const seen = new Set<string>();
       for (const seed of [1, 2, 3, 50, 500, SEED_MAX]) {
         const { params } = applyVariation(open(id), seed);
