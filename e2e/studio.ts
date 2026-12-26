@@ -71,8 +71,22 @@ export const test = base.extend<Fixtures>({
       if (['error', 'warning'].includes(message.type())) add(message.text());
     });
     page.on('pageerror', (error) => add(error.message));
+    // A reload breaks off what is still on its way, which counts as a failure. Nothing else may.
+    let reloading = false;
+    const reload = page.reload.bind(page);
+    page.reload = async (options) => {
+      reloading = true;
+      try {
+        return await reload(options);
+      } finally {
+        reloading = false;
+      }
+    };
     page.on('requestfailed', (request) => {
-      if (!request.url().startsWith('blob:')) add(`Failed request: ${request.url()}`);
+      const brokenOff = reloading && /ABORTED/.test(request.failure()?.errorText ?? '');
+      if (!brokenOff && !request.url().startsWith('blob:')) {
+        add(`Failed request: ${request.url()}`);
+      }
     });
     await page.goto(HOME);
     await settled(page);
@@ -226,6 +240,12 @@ export async function openDocument(page: Page, name: string, bytes: Buffer): Pro
   await page
     .getByLabel('Document file')
     .setInputFiles({ name, mimeType: 'application/json', buffer: bytes });
+}
+
+/** The file has been read and its sheet is there. Until then the sheet before it looks settled. */
+export async function opened(page: Page, name: string): Promise<void> {
+  await expect(page.getByText(`Opened ${name}.`)).toBeVisible({ timeout: 30_000 });
+  await settled(page);
 }
 
 export const has = (program: string): boolean => {
