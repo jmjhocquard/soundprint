@@ -2566,7 +2566,7 @@ input[aria-invalid="true"] {
   display: grid;
   height: 118px;
   container-type: size;
-  place-items: center;
+  place-items: center start;
 }
 .preset-tile .preset-sample {
   width: min(100cqw, 100cqh * var(--ratio));
@@ -2599,6 +2599,13 @@ input[aria-invalid="true"] {
 }
 .layers[data-moving] {
   cursor: grabbing;
+}
+/* A shade at the top says that there are rows above. The first one scrolls along and covers it. */
+.desk-side .layers,
+.side-body:has(> .layer-sheet) {
+  background:
+    linear-gradient(var(--panel) 16px, transparent) 0 0 / 100% 28px no-repeat local,
+    linear-gradient(rgb(0 0 0 / 18%), transparent) 0 0 / 100% 9px no-repeat scroll;
 }
 .layers-left {
   display: flex;

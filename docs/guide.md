@@ -10,7 +10,7 @@ On the right are **Presets** and **Layers**, and under them the settings of what
 
 The tools stand at the left edge. In the header you listen: play, the time, whether the artwork moves with the sound, and how loud it is. None of that changes the sheet.
 
-On a phone the sound is one line above the sheet, with the button that plays it. A row of buttons at the foot opens Presets, Settings and Layers, and **Sound** unfolds that line to choose another recording or passage. **Add** puts something new on the sheet.
+On a phone the sound is one line above the sheet, with the button that plays it. A row of buttons at the foot opens Presets, Settings and Layers, and **Sound** unfolds that line to choose another recording or passage. **Add** puts something new on the sheet. Where the screen is wide enough, as on a tablet, the tools stand in the header and there is no **Add**.
 
 ## Start with your own sound
 

@@ -13,11 +13,13 @@
 - **Longshore** is redrawn. Its lower third stood as two flat shelves with a piece that has one quiet break. Sheets and links made with it keep the drawing they had.
 - **The settings of a drawing are in groups** named after what they do there, such as Stack and Ridges for Strata. A folded group says what it is set to, and one press puts a group back to where the drawing starts.
 - **An arrow beside the number** puts a single setting back, wherever a bar is not at its usual place. A double click on the bar still does the same.
+- **Reading** in the settings of an artwork has a reset for all of it, as the groups of its drawing have.
 - **The list of layers has an order to read it in.** The artwork and the title stand out, the figures of the sound step back, and each text says what it shows, such as Artist or Length. The sheet itself lies under them: press it for the settings of the paper.
 
 ### Fixed
 
 - **The list of fonts never rests on a row that is cut through its name,** whether it is moved with a wheel, a finger or the keyboard, and its frame is whole when it has the keyboard.
+- **The list of layers shows that it goes on above,** where the window is too low for all of it.
 - **A passage is given in one unit, with its length:** tenths of a second count where it is short.
 - **The lists of drawings and fonts leave the sound in sight,** so that you can listen while you choose.
 - **Export leaves the sheet in sight on phones and tablets.** It opens beside the sheet or under it, where it lay over it.

@@ -14,5 +14,7 @@ test('says from when to when a passage goes, in one unit, and how long it is', (
 
 test('counts the tenths of a short passage', () => {
   expect(passageWords(14.2, 14.7)).toEqual({ span: '0:14.2–0:14.7', long: '0.5 s' });
+  // The clock stands at 0:13.8 there.
+  expect(passageWords(13.86, 14.37)).toEqual({ span: '0:13.8–0:14.3', long: '0.5 s' });
   expect(passageWords(0, 0.3)).toEqual({ span: '0:00.0–0:00.3', long: '0.3 s' });
 });

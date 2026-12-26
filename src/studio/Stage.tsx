@@ -98,7 +98,7 @@ export interface StageProps {
 }
 
 /** Around the sheet when all of it is seen. The paper of the sound comes down to its top edge. */
-const INSETS: Insets = { top: 48, foot: 32, sides: 24, hang: 88 };
+const INSETS: Insets = { top: 48, foot: 40, sides: 24, hang: 88 };
 const SMALL: Insets = { top: 24, foot: 8, sides: 12, hang: 64 };
 /** Around a part of it, and around the sheet in a preview. */
 const INSET = 32;

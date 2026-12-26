@@ -163,6 +163,26 @@ test('keeps the settings of a drawing in groups, and puts back one or all of the
   await expect(relief).toHaveValue(start);
 });
 
+test('puts back how the sound is read, and nothing else', async ({ studio }) => {
+  await selectArt(studio);
+  const settings = panel(studio);
+  const relief = settings.getByRole('textbox', { name: 'Relief, exact value' });
+  await relief.fill('41');
+  await relief.press('Tab');
+  await settings.getByRole('tab', { name: 'Sound', exact: true }).click();
+  const group = settings.getByRole('region', { name: 'Reading' });
+  const all = group.getByRole('button', { name: 'Reset Reading' });
+  const contrast = group.getByRole('textbox', { name: 'Contrast, exact value' });
+  await contrast.fill('3');
+  await contrast.press('Tab');
+  await all.click();
+  await expect(all).toBeHidden();
+  await expect(group.getByRole('button', { name: /^Reset / })).toHaveCount(0);
+  await expect(group.getByRole('button', { name: 'Reading', exact: true })).toBeFocused();
+  await settings.getByRole('tab', { name: 'Drawing', exact: true }).click();
+  await expect(relief).toHaveValue('41%');
+});
+
 test('lists every shortcut, and leads to the guide and the source', async ({
   studio,
   isMobile,

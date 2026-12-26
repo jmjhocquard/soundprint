@@ -73,6 +73,11 @@ export function resetForm(object: ArtObject): ArtObject {
   return { ...object, params, reading };
 }
 
+/** How the sound is read, back to where the form starts. */
+export function resetReading(object: ArtObject): ArtObject {
+  return { ...object, reading: startOf(object.family, object.form).reading };
+}
+
 /** What a setting follows in the sound, if it does. The number it was set to counts for nothing then. */
 export const followed = ({ mappings }: Pick<ArtObject, 'mappings'>, id: string) =>
   mappings.find(({ to, off }) => to === id && !off)?.from;

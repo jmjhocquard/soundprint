@@ -197,22 +197,13 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
             summary={summaryOf(specs, first)}
             always={
               objects.some((object) => art.movedIn(object, specs).length > 0) && (
-                <button
-                  type="button"
-                  className="section-reset"
-                  aria-label={`Reset ${name}`}
-                  data-hint={`Puts back ${specs.map(({ label }) => label.toLowerCase()).join(', ')}.`}
-                  onClick={({ currentTarget }) => {
-                    edit(`Reset ${name.toLowerCase()}`, (o) => art.resetParams(o, specs));
-                    // It goes away with nothing left to put back, and hands the focus to its group.
-                    currentTarget
-                      .closest('.section')
-                      ?.querySelector<HTMLElement>('[aria-expanded]')
-                      ?.focus();
-                  }}
-                >
-                  Reset
-                </button>
+                <ResetGroup
+                  name={name}
+                  labels={specs.map(({ label }) => label)}
+                  onReset={() =>
+                    edit(`Reset ${name.toLowerCase()}`, (o) => art.resetParams(o, specs))
+                  }
+                />
               )
             }
           >
@@ -248,7 +239,23 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
         </Section>
       )}
       {alike && reacts.floor && (
-        <Section part="Sound" title="Reading">
+        <Section
+          part="Sound"
+          title="Reading"
+          always={
+            objects.some((object) => !same(object.reading, start.reading)) && (
+              <ResetGroup
+                name="Reading"
+                labels={[
+                  'Threshold',
+                  reacts.contrast && 'Contrast',
+                  reacts.even && 'Evenness',
+                ].filter((label) => label !== false)}
+                onReset={() => edit('Reset reading', art.resetReading)}
+              />
+            )
+          }
+        >
           <Fader
             label="Threshold"
             hint="Sound quieter than this leaves no mark."
@@ -295,6 +302,33 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
       )}
       <Colours {...{ view, objects, edit }} />
     </>
+  );
+}
+
+/** Puts back what a group holds. */
+function ResetGroup({
+  name,
+  labels,
+  onReset,
+}: {
+  name: string;
+  labels: readonly string[];
+  onReset(): void;
+}) {
+  return (
+    <button
+      type="button"
+      className="section-reset"
+      aria-label={`Reset ${name}`}
+      data-hint={`Puts back ${labels.map((label) => label.toLowerCase()).join(', ')}.`}
+      onClick={({ currentTarget }) => {
+        onReset();
+        // It goes away with nothing left to put back, and hands the focus to its group.
+        currentTarget.closest('.section')?.querySelector<HTMLElement>('[aria-expanded]')?.focus();
+      }}
+    >
+      Reset
+    </button>
   );
 }
 
