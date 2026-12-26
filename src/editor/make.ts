@@ -30,9 +30,9 @@ export function startOf(family: FamilyId, form: string): { params: Params; readi
   const { forms, params } = familyOf(family);
   const { start } = forms.find(({ id }) => id === form) ?? {};
   const middle = Object.fromEntries(
-    params.map(({ id, min, max, step }) => [
+    params.map(({ id, min, max, step, absent }) => [
       id,
-      Math.round((min + (max - min) * 0.4) / step) * step,
+      absent ?? Math.round((min + (max - min) * 0.4) / step) * step,
     ]),
   );
   if (start) return { params: { ...middle, ...start.params }, reading: start.reading };

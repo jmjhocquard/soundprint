@@ -716,9 +716,9 @@ class DocReader {
     form: (typeof ALL_FAMILIES)[number]['forms'][number],
   ): Params {
     const params: Record<string, number> = {};
-    for (const { id, min, max, step, forms } of specs) {
+    for (const { id, min, max, step, forms, absent } of specs) {
       const wanted = forms?.includes(form.id) ?? true;
-      if (!wanted && !fields.has(id)) continue;
+      if (!(wanted && absent === undefined) && !fields.has(id)) continue;
       const middle = min + Math.round((max - min) / 2 / step) * step;
       params[id] = fields.number(id, min, max, form.start?.params[id] ?? middle);
     }
@@ -776,6 +776,7 @@ class DocReader {
     const reading: Reading = {
       floor: fields.number('floor', 0, 0.9, 0),
       contrast: fields.number('contrast', 0.2, 4, 1),
+      ...present({ even: fields.maybe('even', () => fields.number('even', 0, 1, 0)) }),
     };
     fields.done();
     return reading;

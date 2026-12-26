@@ -288,11 +288,11 @@ function heard(
   passage: Passage,
   moments: number,
   rings: number,
-  { floor, contrast }: Reading,
+  { floor, contrast, even = 0 }: Reading,
   share: number,
   blur: number,
 ): Heard {
-  const fine = passage.whole.grid(moments, BANDS, { floor: 0, contrast: 1 }, blur).values;
+  const fine = passage.whole.grid(moments, BANDS, { floor: 0, contrast: 1, even }, blur).values;
   const strong = Float32Array.from({ length: BANDS }, (_, band) =>
     fine
       .subarray(band * moments, (band + 1) * moments)

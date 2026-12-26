@@ -27,10 +27,11 @@ describe('the settings a form reacts to', () => {
     const tries: Record<keyof Reacts, readonly Partial<ArtRequest>[]> = {
       floor: [{ reading: { ...reading, floor: 0.5 } }],
       contrast: [{ reading: { ...reading, contrast: 3 } }],
+      even: [{ reading: { ...reading, even: 1 } }],
       ink: [{ inks: inks('level') }, { inks: inks('section') }],
       seed: [{ seed: 5 }],
     };
-    const found: Reacts = { floor: false, contrast: false, ink: false, seed: false };
+    const found: Reacts = { floor: false, contrast: false, even: false, ink: false, seed: false };
     for (const demo of DEMO_IDS) {
       const plain = draw(demo, {});
       for (const key of Object.keys(tries) as (keyof Reacts)[]) {

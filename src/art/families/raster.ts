@@ -6,7 +6,7 @@ import { type ArtInput, ease, type Family, reader } from '../types.ts';
 export const raster: Family = {
   id: 'raster',
   name: 'Raster',
-  hint: 'The spectrogram as a print: time across, pitch up.',
+  hint: 'The spectrogram as a print: level, pitch and time in dots, lines or cells.',
   forms: [
     {
       id: 'halftone',
@@ -114,6 +114,17 @@ export const raster: Family = {
       forms: ['contour'],
       live: ['contour'],
     },
+    {
+      id: 'way',
+      label: 'Time runs',
+      min: 0,
+      max: 2,
+      step: 1,
+      names: ['Across', 'Up', 'Round'],
+      absent: 0,
+      hint: 'Across the sheet, up the sheet, or round a disc.',
+      forms: ['halftone', 'engraving'],
+    },
   ],
   draw(input) {
     const { form } = input;
@@ -139,6 +150,34 @@ function layStrips(box: Box, count: number, unit: number) {
   };
 }
 
+/**
+ * The same rows, laid another way: up the sheet with pitch across it, or round
+ * a disc, one turn for each row with its lows towards the middle.
+ */
+function layWay(way: number, box: Box, count: number, unit: number) {
+  if (way === 1) {
+    const turned = { x: 0, y: 0, width: box.height, height: box.width };
+    const strips = layStrips(turned, count, unit);
+    return (x: number, y: number) =>
+      y < box.y || y > box.y + box.height
+        ? null
+        : strips.find(box.y + box.height - y, box.x + box.width - x);
+  }
+  if (way === 2) {
+    const [mx, my] = [box.x + box.width / 2, box.y + box.height / 2];
+    const most = Math.min(box.width, box.height) / 2;
+    const ring = { x: 0, y: 0, width: 1, height: most * (1 - HOLE) };
+    const strips = layStrips(ring, count, unit);
+    return (x: number, y: number) => {
+      const turn = Math.atan2(x - mx, my - y) / (Math.PI * 2);
+      return strips.find(turn < 0 ? turn + 1 : turn, most - Math.hypot(x - mx, y - my));
+    };
+  }
+  return layStrips(box, count, unit).find;
+}
+/** Bare middle of a disc, as a share of its radius. */
+const HOLE = 0.14;
+
 function drawScreen({
   passage,
   box,
@@ -151,7 +190,7 @@ function drawScreen({
   unit,
 }: ArtInput) {
   const get = reader(params);
-  const strips = layStrips(box, Math.round(get('strips')), unit);
+  const find = layWay(params.way ?? 0, box, Math.round(get('strips')), unit);
   const soften = get('soften') / 100;
   const grid = passage.grid(720, 96, reading, 0.0008 + soften * 0.012, 0.004 + soften * 0.05);
   const step = box.width / get('pitch');
@@ -198,7 +237,7 @@ function drawScreen({
           const x = mx + along * cos - across * sin;
           const y = my + along * sin + across * cos;
           if (x < box.x || x > box.x + box.width) continue;
-          const place = strips.find(x, y);
+          const place = find(x, y);
           if (!place) continue;
           const level = grid.at(place.u, place.v);
           const radius = step * 0.62 * gain(place.u) * Math.sqrt(level * share(place.v));
@@ -221,7 +260,7 @@ function drawScreen({
       for (let along = -reach; along <= reach; along += fine) {
         const x = mx + along * cos - across * sin;
         const y = my + along * sin + across * cos;
-        const place = x >= box.x && x <= box.x + box.width ? strips.find(x, y) : null;
+        const place = x >= box.x && x <= box.x + box.width ? find(x, y) : null;
         const level = place ? grid.at(place.u, place.v) * share(place.v) : 0;
         const width = place ? step * 0.98 * gain(place.u) * level : 0;
         if (!place || width < 0.35 * unit) {

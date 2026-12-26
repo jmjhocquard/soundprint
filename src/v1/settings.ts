@@ -70,10 +70,9 @@ function readSettings(raw: unknown): Settings {
     family: family.id as Settings['family'],
     form: form.id,
     params: Object.fromEntries(
-      family.params.map((spec) => [
-        spec.id,
-        snap(spec, number(given[spec.id], spec.min, spec.max)),
-      ]),
+      family.params
+        .filter(({ absent }) => absent === undefined)
+        .map((spec) => [spec.id, snap(spec, number(given[spec.id], spec.min, spec.max))]),
     ),
     inks: pick(INK_MODES, data.inks).id,
     reading: {

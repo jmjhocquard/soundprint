@@ -7,7 +7,7 @@ import { familyOf } from '../../art/families.ts';
 import { FEATURE_IDS, FEATURES } from '../../art/features.ts';
 import type { InkMode } from '../../art/inks.ts';
 import { reactsTo } from '../../art/reacts.ts';
-import type { ParamSpec } from '../../art/types.ts';
+import { type ParamSpec, settingOf } from '../../art/types.ts';
 import { same } from '../../doc/page.ts';
 import type { ArtColours, ArtObject, Leaf } from '../../doc/types.ts';
 import { adjust } from '../../editor/adjust.ts';
@@ -48,6 +48,7 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
   const { forms, hint } = familyOf(family);
   const start = startOf(family, form);
   const reacts = reactsTo(family, form);
+  const varying = art.paramsOf(family, form).filter(({ names }) => !names);
   const changed = !same(params, start.params) || !same(reading, start.reading);
   return (
     <>
@@ -106,7 +107,7 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
         {alike &&
           art.paramsOf(family, form).map((spec) => {
             const { id, label, hint: says, min, max, step, unit } = spec;
-            const value = params[id] ?? min;
+            const value = settingOf(params, spec);
             const steered = mappingTo(first, id);
             if (steered && !steered.off) {
               return (
@@ -117,6 +118,17 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
             }
             const set = (next: number, gesture?: string) =>
               edit(`Change ${label.toLowerCase()}`, (o) => art.setParam(o, id, next), gesture);
+            if (spec.names) {
+              return (
+                <Choice<string>
+                  key={id}
+                  {...{ label, hint: says }}
+                  value={String(value)}
+                  options={spec.names.map((name, i) => ({ id: String(min + i), name }))}
+                  onChange={(next) => set(Number(next))}
+                />
+              );
+            }
             return isSwitch(spec) ? (
               <Toggle
                 key={id}
@@ -147,7 +159,7 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
             <summary>
               Settings that stay{first.held?.length ? ` (${first.held.length})` : ''}
             </summary>
-            {art.paramsOf(family, form).map(({ id, label }) => (
+            {varying.map(({ id, label }) => (
               <Toggle
                 key={id}
                 label={label}
@@ -182,6 +194,18 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
               {...{ min: 0.2, max: 4, step: 0.1 }}
               onChange={(contrast) =>
                 edit('Change contrast', (o) => art.setReading(o, { contrast }), 'contrast')
+              }
+            />
+          )}
+          {reacts.even && (
+            <Fader
+              label="Evenness"
+              hint="Lifts quiet stretches towards loud ones, so that a break shows what is played in it."
+              value={Math.round((reading.even ?? 0) * 100)}
+              rest={Math.round((start.reading.even ?? 0) * 100)}
+              {...{ min: 0, max: 100, step: 1, unit: '%' }}
+              onChange={(value) =>
+                edit('Change evenness', (o) => art.setReading(o, { even: value / 100 }), 'even')
               }
             />
           )}

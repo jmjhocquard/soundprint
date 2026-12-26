@@ -14,7 +14,7 @@ export function varied(
   for (const spec of specs) {
     // Two draws make small moves likelier than large ones.
     const pull = random() + random() - 1;
-    if (spec.forms && !spec.forms.includes(form)) continue;
+    if (spec.names || (spec.forms && !spec.forms.includes(form))) continue;
     const from = params[spec.id] as number;
     const reach = (spec.max - spec.min) * (spec.vary ?? 0.14) * 1.6;
     // Counts and weights move in proportion: four figures may become five, never ten.
