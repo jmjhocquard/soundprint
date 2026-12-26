@@ -30,6 +30,7 @@ import {
   toFile,
 } from './files.ts';
 import { NotReadyError, type Session } from './session.ts';
+import { Unprinted } from './Unprinted.tsx';
 
 interface ExportProps {
   session: Session;
@@ -288,6 +289,7 @@ export function Export({ session, view, open, onOpen, onEnd, onFilm }: ExportPro
                 {facts}
                 {about && <span>{about}</span>}
               </p>
+              <Unprinted view={view} />
             </Choices>
             <div className="export-foot">
               {busy ? (

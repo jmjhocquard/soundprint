@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { CATALOGUE } from '../src/fonts/catalogue.ts';
 import { type FontFamily, FontLibrary, nearestFace } from '../src/fonts/library.ts';
+import { standInsFor } from '../src/fonts/stand-ins.ts';
+import { shapeLine } from '../src/text/shape.ts';
+import { fontFile } from './support/typefaces.ts';
 
 const file = (name: string, weight: number, subset = 'latin') =>
   `@fontsource/${name}/files/${name}-${subset}-${weight}-normal.woff`;
@@ -91,5 +95,92 @@ describe('the font library', () => {
     expect(pick({})).toBe('regular');
     expect(pick({ axes: { wght: 700 } })).toBe('heavy');
     expect(pick({ italic: true, axes: { wght: 700 } })).toBe('italic');
+  });
+});
+
+describe('letters that a font lacks', () => {
+  const own: Pick<FontFamily, 'id' | 'name'> = { id: 'serif', name: 'Serif' };
+  const face = (file: string) => ({ files: [`fonts/${file}`] });
+  const families: readonly [FontFamily, ...FontFamily[]] = [
+    { ...own, faces: [{ weight: 400, files: [file('gloock', 400)] }] },
+    {
+      ...{ id: 'noto-sans-thai', name: 'Thai' },
+      faces: [face('noto-sans-thai/NotoSansThai-wdth-wght.woff2')],
+    },
+    { id: 'noto-sans-jp', name: 'JP', faces: [face('noto-sans-jp/NotoSansJP-wght.woff2')] },
+    { id: 'noto-sans', name: 'Noto', faces: [face('noto-sans/NotoSans-wdth-wght.woff2')] },
+  ];
+  function lending(offline = false) {
+    const asked: string[] = [];
+    const net = { offline };
+    const fonts = new FontLibrary(families, async (url) => {
+      asked.push(url);
+      if (!url.startsWith('fonts/')) return read(url);
+      if (net.offline) throw new Error('offline');
+      return fontFile(url.slice(6));
+    });
+    return { fonts, asked, net };
+  }
+  const look = style('serif');
+
+  it('come from a font for their script, and nothing is set until it is there', async () => {
+    const { fonts, asked } = lending();
+    await fonts.load([look]);
+    expect(fonts.faces.cuts(look, 'Plain words')).toHaveLength(1);
+    expect(asked).toHaveLength(1);
+    expect(fonts.faces.cuts(look, 'Sea ทะเล')).toEqual([]);
+    expect(fonts.lending).toBe(true);
+    await fonts.load([look]);
+    expect(fonts.lending).toBe(false);
+    const cuts = fonts.faces.cuts(look, 'Sea ทะเล');
+    expect(cuts).toHaveLength(2);
+    expect(shapeLine('Sea ทะเล', cuts, { tracking: 0, features: {} }).missing).toBe('');
+    // Other texts stay with the one font.
+    expect(fonts.faces.cuts(look, 'Plain words')).toHaveLength(1);
+  });
+
+  it('are left out for good only when no font has them', async () => {
+    const { fonts } = lending();
+    await fonts.load([look]);
+    const text = 'A \u{13000}';
+    for (let i = 0; i < 3; i++) {
+      fonts.faces.cuts(look, text);
+      await fonts.load([look]);
+    }
+    const cuts = fonts.faces.cuts(look, text);
+    expect(cuts.length).toBeGreaterThan(0);
+    expect(shapeLine(text, cuts, { tracking: 0, features: {} }).missing).toBe('\u{13000}');
+    expect(fonts.short).toBe(false);
+  });
+
+  it('are asked for again after a connection was lost', async () => {
+    const { fonts, net } = lending(true);
+    await fonts.load([look]);
+    fonts.faces.cuts(look, '海の夜');
+    await fonts.load([look]);
+    // The words can be set, with signs for what is missing, and the library says why.
+    expect(fonts.faces.cuts(look, '海の夜')).toHaveLength(1);
+    expect(fonts.short).toBe(true);
+    net.offline = false;
+    fonts.retry();
+    expect(fonts.short).toBe(false);
+    await fonts.load([look]);
+    fonts.faces.cuts(look, '海の夜');
+    await fonts.load([look]);
+    expect(fonts.faces.cuts(look, '海の夜')).toHaveLength(2);
+  });
+
+  it('are looked for where they are drawn as the language draws them', () => {
+    expect(standInsFor('海', '海の夜')[0]).toBe('noto-sans-jp');
+    expect(standInsFor('海', '海 바다')[0]).toBe('noto-sans-kr');
+    expect(standInsFor('海', '静海')[0]).toBe('noto-sans-sc');
+    expect(standInsFor('、', '海、の')[0]).toBe('noto-sans-jp');
+    expect(standInsFor('🌊', 'Sea 🌊')[0]).toBe('noto-emoji');
+    expect(standInsFor('ő', 'Eső')).toEqual(['noto-sans']);
+    const known = new Set(CATALOGUE.map(({ id }) => id));
+    const asked = ['海の', '바', 'ש', 'ع', 'ก', 'க', 'ক', 'अ', 'ა', 'Ա', '♪', 'ő'].flatMap(
+      (one) => [...standInsFor([...one][0] as string, one)],
+    );
+    expect(asked.filter((id) => !known.has(id))).toEqual([]);
   });
 });

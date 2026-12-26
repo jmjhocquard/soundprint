@@ -5,6 +5,8 @@ import { Slider } from '@base-ui/react/slider';
 import { Switch } from '@base-ui/react/switch';
 import {
   createContext,
+  type FocusEvent,
+  type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
   type Ref,
@@ -106,6 +108,63 @@ function useTouchGuard(value: number, onChange: (value: number) => void) {
   };
 }
 
+/** In half the world a comma is what comes before the tenths. */
+const pointed = (text: string) => text.replace(/^([^.,]*),([^.,]*)$/, '$1.$2');
+
+/** Puts a text in place of what is marked, as if it was typed. */
+const type = (text: string) =>
+  document.execCommand(text ? 'insertText' : 'delete', false, text || undefined);
+
+/**
+ * The input of a number field. A comma counts as a point, and Escape gives back
+ * the number there was before one began to type.
+ */
+export function NumberInput({
+  onGiveUp,
+  onKeyDown,
+  onFocus,
+  ...input
+}: Omit<NumberField.Input.Props, 'onFocus' | 'onKeyDown'> & {
+  onGiveUp?(): void;
+  onFocus?(event: FocusEvent<HTMLInputElement>): void;
+  onKeyDown?(event: KeyboardEvent<HTMLInputElement>): void;
+}) {
+  const before = useRef('');
+  return (
+    <NumberField.Input
+      {...input}
+      onFocus={(event) => {
+        before.current = event.currentTarget.value;
+        onFocus?.(event);
+      }}
+      onChange={({ currentTarget: field }) => {
+        const text = pointed(field.value);
+        if (text === field.value) return;
+        const { selectionStart: at } = field;
+        field.value = text;
+        field.setSelectionRange(at, at);
+      }}
+      onPaste={(event) => {
+        const text = event.clipboardData.getData('text/plain').trim();
+        if (pointed(text) === text) return;
+        event.preventDefault();
+        event.preventBaseUIHandler();
+        type(pointed(text));
+      }}
+      onKeyDown={(event) => {
+        const field = event.currentTarget;
+        if (event.key !== 'Escape' || field.value === before.current) return onKeyDown?.(event);
+        event.preventDefault();
+        event.stopPropagation();
+        field.select();
+        type(before.current);
+        field.select();
+        onGiveUp?.();
+      }}
+    />
+  );
+}
+
 interface FaderProps {
   label: string;
   hint: string;
@@ -136,6 +195,8 @@ export function Fader(props: FaderProps) {
   const share = (rest - min) / (max - min);
   const about = useHint(hint);
   const touch = useTouchGuard(value, onChange);
+  /** What the number was when someone began to type, or null while nobody does. */
+  const before = useRef<number | null>(null);
   const waiting = useContext(Waiting);
   return (
     <div className="fader" data-hint={hint}>
@@ -183,9 +244,24 @@ export function Fader(props: FaderProps) {
         step={step}
         locale="en"
         format={format}
-        onValueChange={(next) => next !== null && onChange(next)}
+        onValueChange={(next, { reason }) => {
+          // Leaving the field would round a number that nobody touched.
+          if (next === null || (reason === 'input-blur' && before.current === null)) return;
+          if (reason === 'input-change') before.current ??= value;
+          onChange(next);
+        }}
+        onValueCommitted={() => {
+          before.current = null;
+        }}
       >
-        <NumberField.Input className="number" aria-label={`${label}, exact value`} />
+        <NumberInput
+          className="number"
+          aria-label={`${label}, exact value`}
+          onGiveUp={() => {
+            if (before.current !== null) onChange(before.current);
+            before.current = null;
+          }}
+        />
       </NumberField.Root>
     </div>
   );

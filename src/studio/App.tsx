@@ -516,9 +516,9 @@ export function App({ session, keeper, shelf, came }: Studio) {
     export: () => setExporting(true),
     help: () => setHelping(true),
   });
-  useClipboard(
+  const clipboard = useClipboard({
     editor,
-    (text) => {
+    onWords: (text) => {
       const { doc } = editor;
       const { width, height, margin } = doc.page;
       const object = newText(doc, margin, height / 2, {
@@ -527,8 +527,9 @@ export function App({ session, keeper, shelf, came }: Studio) {
       });
       editor.put('Paste', { doc: insert(doc, [object]), ids: [object.id] });
     },
-    show,
-  );
+    onPicture: show,
+    onRefused: note,
+  });
 
   const { undo, redo } = COMMANDS;
   const { steps } = view;
@@ -800,7 +801,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
           />
         </div>
       </header>
-      <ObjectMenu editor={editor}>
+      <ObjectMenu {...{ editor, clipboard }} disabled={open.presets}>
         <aside
           className="desk-side"
           aria-label={open.presets ? 'Presets' : 'Layers'}
@@ -848,7 +849,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
           </Tabs.Root>
         </aside>
       </ObjectMenu>
-      <ObjectMenu editor={editor} onOpen={() => stage.current?.cancel()}>
+      <ObjectMenu {...{ editor, clipboard }} onOpen={() => stage.current?.cancel()}>
         <div className="desk-middle">
           <Stage
             ref={stage}

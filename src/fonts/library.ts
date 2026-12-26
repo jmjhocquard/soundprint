@@ -1,7 +1,9 @@
 import type { TextStyle } from '../doc/types.ts';
 import { type Cut, OpenFont } from '../text/engine.ts';
 import type { Typefaces } from '../text/layout.ts';
+import { hasAll, splitGraphemes } from '../text/shape.ts';
 import { unpackFont } from './container.ts';
+import { standInsFor } from './stand-ins.ts';
 
 /** One upright or italic drawing of a family. Its files share out the characters. */
 export interface FontFace {
@@ -31,6 +33,9 @@ type Entry =
   | { state: 'ready'; fonts: readonly OpenFont[] }
   | { state: 'failed' };
 
+/** Breaks and tabs are not printed. */
+const isBlank = (character: string) => /^[\n\r\t]+$/.test(character);
+
 /** The face of a family that comes nearest: slope first, then width, then weight. */
 export function nearestFace(family: FontFamily, { italic, axes }: Wanted): FontFace {
   const weight = axes.wght ?? 400;
@@ -52,6 +57,8 @@ export class FontLibrary {
   readonly #standIn: FontFamily;
   readonly #fetch: (url: string) => Promise<ArrayBuffer>;
   readonly #entries = new Map<FontFace, Entry>();
+  /** Faces that were asked for letters other fonts lack. */
+  readonly #lent = new Set<FontFace>();
   readonly #listeners = new Set<() => void>();
   #faces: Typefaces;
 
@@ -104,7 +111,25 @@ export class FontLibrary {
           return entry?.state === 'loading' ? entry.done : undefined;
         }),
       );
+      await Promise.all(this.#lending('loading').map((entry) => 'done' in entry && entry.done));
     }
+  }
+
+  /** Whether a font with letters that others lack is on its way. */
+  get lending(): boolean {
+    return this.#lending('loading').length > 0;
+  }
+
+  /** Whether one of them could not be had, so that letters may be missing that need not be. */
+  get short(): boolean {
+    return this.#lending('failed').length > 0;
+  }
+
+  #lending(state: Entry['state']): Entry[] {
+    return [...this.#lent].flatMap((face) => {
+      const entry = this.#entries.get(face);
+      return entry?.state === state ? [entry] : [];
+    });
   }
 
   /** Tries the ones that failed again. */
@@ -117,7 +142,7 @@ export class FontLibrary {
 
   #snapshot(): Typefaces {
     return {
-      cuts: (style) => this.#cuts(style),
+      cuts: (style, text) => this.#cuts(style, text),
       notes: (font) => {
         const family = this.#families.get(font);
         const failed = family?.faces.some((face) => this.#entries.get(face)?.state === 'failed');
@@ -134,11 +159,38 @@ export class FontLibrary {
     return nearestFace(this.#standIn, style);
   }
 
-  #cuts(style: Wanted): readonly Cut[] {
+  /** Nothing at all while a font is on its way, whether that is the chosen one or one it borrows from. */
+  #cuts(style: Wanted, text = ''): readonly Cut[] {
     const face = this.#faceOf(style);
     const entry = this.#entries.get(face);
     if (!entry) this.#open(face);
-    return entry?.state === 'ready' ? entry.fonts.map((font) => font.at(style.axes)) : [];
+    if (entry?.state !== 'ready') return [];
+    const fonts = [...entry.fonts];
+    const axes = face.weight === undefined ? style.axes : { wght: face.weight, ...style.axes };
+    let waits = false;
+    for (const character of new Set(splitGraphemes(text))) {
+      if (isBlank(character) || fonts.some((font) => hasAll(font, character))) continue;
+      for (const id of standInsFor(character, text)) {
+        const lender = this.#families.get(id);
+        if (!lender) continue;
+        const lent = nearestFace(lender, { ...style, axes });
+        this.#lent.add(lent);
+        const there = this.#entries.get(lent);
+        if (!there) this.#open(lent);
+        if (!there || there.state === 'loading') {
+          waits = true;
+          break;
+        }
+        if (there.state !== 'ready') continue;
+        const found = there.fonts.find((font) => hasAll(font, character));
+        if (!found) continue;
+        fonts.push(found);
+        break;
+      }
+    }
+    if (waits) return [];
+    const own = entry.fonts.length;
+    return fonts.map((font, i) => font.at(i < own ? style.axes : axes));
   }
 
   #open(face: FontFace): void {

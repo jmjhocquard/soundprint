@@ -1,5 +1,5 @@
 import bidiFactory from 'bidi-js';
-import type { Cut, Glyph } from './engine.ts';
+import type { Cut, Glyph, OpenFont } from './engine.ts';
 
 const bidi = bidiFactory();
 
@@ -32,6 +32,12 @@ const JOINED: ReadonlySet<string> = new Set(['Arab', 'Deva', 'Beng', 'Taml']);
 export const runsOn = (text: string): boolean =>
   SCRIPTS.some(([pattern, code]) => JOINED.has(code) && pattern.test(text));
 const IGNORABLE = /^\p{Default_Ignorable_Code_Point}$/u;
+
+/** Whether a font can print a character with everything on it. */
+export const hasAll = (font: OpenFont, character: string): boolean =>
+  [...character].every(
+    (char) => font.covers(char.codePointAt(0) as number) || IGNORABLE.test(char),
+  );
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
@@ -79,10 +85,7 @@ function itemise(text: string, cuts: readonly Cut[], direction: 'auto' | 'ltr' |
   const { levels, paragraphs } = bidi.getEmbeddingLevels(text, direction);
   const runs: Run[] = [];
   for (const { segment, index } of graphemes.segment(text)) {
-    const chars = [...segment];
-    const found = cuts.find(({ font }) =>
-      chars.every((char) => font.covers(char.codePointAt(0) as number) || IGNORABLE.test(char)),
-    );
+    const found = cuts.find(({ font }) => hasAll(font, segment));
     const cut = found ?? (cuts[0] as Cut);
     const level = levels[index] as number;
     const script = scriptOf(segment);
@@ -190,6 +193,8 @@ export function shapeLine(text: string, cuts: readonly Cut[], options: ShapeOpti
 const IDEOGRAPH =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303f\uff00-\uffef]/u;
 const SPACELESS = /[\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+/** Whether words of it stand together without spaces. */
+export const isDense = (text: string): boolean => IDEOGRAPH.test(text) || SPACELESS.test(text);
 /** May not start a line, or end one. After Unicode Line Breaking, classes CL, EX, NS and OP. */
 const NOT_FIRST =
   /^[\u3001\u3002\uff0c\uff0e\u30fb\uff1a\uff1b\uff1f\uff01\u3009\u300b\u300d\u300f\u3011\u3015\u30fc\u3041\u3043\u3045\u3047\u3049\u3063\u3083\u3085\u3087\u30a1\u30a3\u30a5\u30a7\u30a9\u30c3\u30e3\u30e5\u30e7\uff09\])}.,;:!?%\u2019\u201d]/u;

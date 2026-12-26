@@ -238,11 +238,9 @@ export function evaluate(doc: Doc, resources: Resources): Evaluated {
   const unmeasured = new Set<string>();
   const set: SetText = (object, { text, style, sizing, width, height }) => {
     const look = { ...object.style, ...style };
-    const block = setText(
-      { text: filled(text ?? object.text), style: look, sizing, width, height },
-      faces,
-    );
-    if (block.lines.length === 0 && faces.cuts(look).length === 0) unmeasured.add(object.id);
+    const words = filled(text ?? object.text);
+    const block = setText({ text: words, style: look, sizing, width, height }, faces);
+    if (block.lines.length === 0 && faces.cuts(look, words).length === 0) unmeasured.add(object.id);
     return block;
   };
 

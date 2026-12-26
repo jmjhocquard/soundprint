@@ -73,6 +73,13 @@ describe('shortcuts', () => {
     expect(pressed('Shift+]', { key: '}', code: 'BracketRight' })).toBe(true);
   });
 
+  it('take brackets however a keyboard writes them', () => {
+    // AltGr counts as Control and Alt in some browsers, and Option as Alt on a Mac.
+    expect(isPressed(']', { ...press('Mod+Alt+]'), code: 'Minus' })).toBe(true);
+    expect(isPressed('[', { ...press('Shift+Alt+['), code: 'Digit5' })).toBe(true);
+    expect(isPressed('Shift+[', { ...press('Shift+Alt+['), code: 'Digit5' })).toBe(false);
+  });
+
   it('need exactly their own modifiers', () => {
     expect(isPressed('Mod+Z', press('Mod+Shift+z'))).toBe(false);
     expect(isPressed('Shift+H', press('h'))).toBe(false);
@@ -267,6 +274,17 @@ describe('keys', () => {
     }
     expect(down('Mod+d', 'control')).toBe(true);
     expect(editor.doc.objects).toHaveLength(3);
+  });
+
+  it('work on a keyboard that writes no Latin letters', () => {
+    const cyrillic = (name: string, code: string) => down(name, 'sheet', { code });
+    expect(cyrillic('Mod+ы', 'KeyS')).toBe(true);
+    expect(cyrillic('Mod+щ', 'KeyO')).toBe(true);
+    expect(cyrillic('Mod+Shift+У', 'KeyE')).toBe(true);
+    for (const done of [host.save, host.open, host.export]) expect(done).toHaveBeenCalledOnce();
+    previewing = true;
+    expect(cyrillic('з', 'KeyP')).toBe(true);
+    expect(host.toggle).toHaveBeenCalledWith('preview');
   });
 
   it('hold down only what makes sense to repeat', () => {
@@ -837,7 +855,9 @@ describe('an export', () => {
     expect(seen.state).toBe('done');
     const { doc, shown } = await result;
     expect(shown.missing).toHaveLength(0);
-    expect(shown.notices.filter(({ kind }) => kind !== 'outside')).toHaveLength(0);
+    expect(shown.notices.filter(({ kind }) => kind !== 'outside' && kind !== 'empty')).toHaveLength(
+      0,
+    );
     expect(doc).toBe(session.editor.doc);
   });
 
@@ -964,7 +984,9 @@ describe('an export', () => {
     await settle('ready');
     expect(seen.state).toBe('done');
     const shown = await session.sample(sheet(), signal);
-    expect(shown?.notices.filter(({ kind }) => kind !== 'outside')).toHaveLength(0);
+    expect(
+      shown?.notices.filter(({ kind }) => kind !== 'outside' && kind !== 'empty'),
+    ).toHaveLength(0);
     expect(shown?.missing).toHaveLength(0);
     expect(samples()).toHaveLength(1);
   });
@@ -1006,7 +1028,9 @@ describe('an export', () => {
         session.completeOf(other('a'), signal),
       ]);
       for (const shown of [one, two, file]) {
-        expect(shown?.notices.filter(({ kind }) => kind !== 'outside')).toHaveLength(0);
+        expect(
+          shown?.notices.filter(({ kind }) => kind !== 'outside' && kind !== 'empty'),
+        ).toHaveLength(0);
         expect(shown?.missing).toHaveLength(0);
       }
       await session.bring(['a', 'b', 'gone']);

@@ -35,6 +35,7 @@ import { Mixer } from '../Mixer.tsx';
 import { PalettePicker } from '../PalettePicker.tsx';
 import { PopupTop } from '../PopupTop.tsx';
 import type { Session } from '../session.ts';
+import { Unprinted } from '../Unprinted.tsx';
 import { useInPlace } from '../useBeside.ts';
 import type { PanelProps } from './Position.tsx';
 
@@ -609,6 +610,7 @@ function Details({ editor, view }: PanelProps) {
           />
         ))}
       </div>
+      <Unprinted view={view} />
     </Section>
   );
 }

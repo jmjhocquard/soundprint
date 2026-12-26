@@ -253,3 +253,45 @@ for (const [width, height] of [
     expect([...stops].filter(([, seen]) => !seen).map(([name]) => name)).toEqual([]);
   });
 }
+
+test('copies, cuts and pastes from the menu', async ({ studio, browserName }) => {
+  if (browserName === 'chromium') {
+    await studio.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  }
+  const count = () => names(studio).count();
+  const before = await count();
+  const choose = async (item: string) => {
+    await stage(studio).focus();
+    await stage(studio).evaluate((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      const [clientX, clientY] = [x + width / 2, y + height / 2];
+      element.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY }),
+      );
+    });
+    await studio.getByRole('menuitem', { name: new RegExp(`^${item}`) }).click();
+    await expect(studio.getByRole('menu')).toHaveCount(0);
+  };
+  await names(studio).last().focus();
+  await studio.keyboard.press('Enter');
+  await choose('Cut');
+  await expect.poll(count).toBe(before - 1);
+  await choose('Paste');
+  await expect.poll(count).toBe(before);
+  await choose('Copy');
+  await choose('Paste');
+  await expect.poll(count).toBe(before + 1);
+});
+
+test('copies the object that is selected after a drag strayed over the page', async ({
+  studio,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'a finger marks no text');
+  const { width, height } = studio.viewportSize() as { width: number; height: number };
+  await studio.mouse.move(width - 60, 80);
+  await studio.mouse.down();
+  await studio.mouse.move(40, height - 40, { steps: 5 });
+  await studio.mouse.up();
+  expect(await studio.evaluate(() => document.getSelection()?.toString())).toBe('');
+});

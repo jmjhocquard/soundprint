@@ -402,6 +402,34 @@ describe('lining up', () => {
   });
 });
 
+describe('locked objects', () => {
+  const locked = (doc: Doc, id: string) => act.lock(doc, [id], true);
+  const place = (doc: Doc, id: string) => get(doc, id).place;
+
+  it('stay where they are while the others line up with them', () => {
+    const doc = locked(plain(box('a', 20, 20), box('b', 50, 60), box('c', 110, 90, 40)), 'a');
+    const all = ['a', 'b', 'c'];
+    const right = act.align(doc, see(doc), all, 'right', 'selection');
+    expect(place(right, 'a')).toEqual(place(doc, 'a'));
+    expect(edgesOf(place(right, 'b')).right).toBeCloseTo(130, 9);
+    const across = act.distribute(locked(doc, 'b'), see(locked(doc, 'b')), all, 'x');
+    expect(place(across, 'b')).toEqual(place(doc, 'b'));
+    const flipped = act.flip(doc, see(doc), ['a', 'c'], 'x');
+    expect(place(flipped, 'a')).toEqual(place(doc, 'a'));
+    expect(place(flipped, 'c').flipX).toBe(true);
+    const typed = act.measure(doc, see(doc), ['a', 'b'], 'x', 0, true);
+    expect(place(typed, 'a')).toEqual(place(doc, 'a'));
+    expect(edgesOf(place(typed, 'b')).left).toBeCloseTo(0, 9);
+  });
+
+  it('are left alone when they are in a locked group', () => {
+    const { doc: grouped, id } = tree.group(plain(box('a', 20, 20), box('b', 50, 60)), ['a', 'b']);
+    const doc = locked(grouped, id as string);
+    expect(act.align(doc, see(doc), ['a'], 'right', 'sheet')).toEqual(doc);
+    expect(act.flip(doc, see(doc), [id as string], 'y')).toEqual(doc);
+  });
+});
+
 const { place: NOWHERE } = box('nowhere', 0, 0);
 /** Where the layout puts an object is not stored, so whatever is written there means nothing. */
 const settled = (doc: Doc): Doc => ({

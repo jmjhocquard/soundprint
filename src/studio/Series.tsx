@@ -506,7 +506,7 @@ function Differ({ count, children }: { count: number; children: React.ReactNode 
   return (
     <details className="steered-more">
       <summary>
-        <CaretRightIcon size={14} weight="bold" />
+        <CaretRightIcon size={11} weight="bold" />
         May differ{count > 0 ? ` (${count})` : ''}
       </summary>
       {children}

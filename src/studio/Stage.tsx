@@ -297,6 +297,8 @@ export function Stage(props: StageProps) {
       onPointerDown={(event) => {
         if (event.target instanceof Element && event.target.closest('[data-over]')) return;
         event.currentTarget.focus({ preventScroll: true });
+        // Marked words elsewhere would be what the next Copy takes.
+        document.getSelection()?.removeAllRanges();
         // The middle button would start the browser's own scrolling.
         if (event.button === 1) event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -308,7 +310,11 @@ export function Stage(props: StageProps) {
         if (event.target instanceof Element && event.target.closest('[data-over]')) return;
         event.preventDefault();
       }}
-      onPointerMove={(event) => hand.move(touch(event))}
+      onPointerMove={(event) => {
+        // A button let go over another window is never heard of here.
+        if (event.pointerType === 'mouse' && event.buttons === 0) hand.up(touch(event));
+        hand.move(touch(event));
+      }}
       onPointerUp={(event) => hand.up(touch(event))}
       onPointerCancel={(event) => hand.cancel(event.pointerId)}
       onPointerLeave={() => hand.leave()}

@@ -14,7 +14,7 @@ import {
 } from 'react';
 import { UNITS } from '../doc/formats.ts';
 import type { LengthUnit } from '../doc/types.ts';
-import { useHint } from './controls.tsx';
+import { NumberInput, useHint } from './controls.tsx';
 
 interface NumProps {
   label: string;
@@ -75,21 +75,24 @@ export function Num({
         onValueChange={(next, { reason }) => {
           if (reason === 'input-change' || reason === 'input-clear' || reason === 'input-paste') {
             setDraft(next);
-          } else {
+          } else if (reason !== 'input-blur') {
             setDraft(undefined);
             if (next !== null) onCommit(next);
           }
         }}
-        onValueCommitted={(next) => {
+        onValueCommitted={(next, { reason }) => {
           setDraft(undefined);
-          if (next !== null && next !== value) onCommit(next);
+          // A field that was only visited shows a rounded number, which is not a change.
+          if (draft === undefined || reason !== 'input-blur' || next === null) return;
+          if (value === null || next !== Number(value.toFixed(digits))) onCommit(next);
         }}
       >
-        <NumberField.Input
+        <NumberInput
           className="number"
           aria-describedby={about.id}
           placeholder={value === null ? 'Mixed' : ''}
           onFocus={({ target }) => target.select()}
+          onGiveUp={() => setDraft(undefined)}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
             // Leaving the field is what finishes a number.

@@ -29,6 +29,7 @@ import { Length, Num, Pick, Section } from '../fields.tsx';
 import { PaintField } from '../PaintField.tsx';
 import type { Session } from '../session.ts';
 import { shared } from '../shared.ts';
+import { Unprinted } from '../Unprinted.tsx';
 import { noteUsed } from '../useTaste.ts';
 import type { PanelProps } from './Position.tsx';
 
@@ -121,6 +122,7 @@ function Content({ editor, view, objects }: TextProps) {
           />
         </div>
       )}
+      <Unprinted view={view} id={id} />
     </Section>
   );
 }

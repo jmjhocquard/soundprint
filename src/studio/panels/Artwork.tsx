@@ -1,4 +1,5 @@
 import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { DiceFiveIcon } from '@phosphor-icons/react/dist/csr/DiceFive';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { ShuffleIcon } from '@phosphor-icons/react/dist/csr/Shuffle';
@@ -199,6 +200,7 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
           />
           <details className="steered-more">
             <summary>
+              <CaretRightIcon size={11} weight="bold" />
               Settings that stay{first.held?.length ? ` (${first.held.length})` : ''}
             </summary>
             {varying.map(({ id, label }) => (

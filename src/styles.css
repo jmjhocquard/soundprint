@@ -775,6 +775,15 @@ input[type="text"]:focus-visible {
   padding: 7px 9px 2px;
   border-top: 1px solid var(--line);
 }
+/* A drag that strays over the interface marks none of it, or Copy would take that. */
+.desk {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.desk :is(input, textarea, .messages) {
+  user-select: text;
+  -webkit-user-select: text;
+}
 /* A finger that rests on a control reads its hint. It does not select the label. */
 [data-hint] {
   -webkit-touch-callout: none;

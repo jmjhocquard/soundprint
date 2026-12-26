@@ -232,6 +232,23 @@ describe('flowing text', () => {
     expect(loose.width - plain.width).toBeCloseTo(2, 5);
   });
 
+  it('breaks a long title in the way of its script', () => {
+    const fit: Sizing = { mode: 'fit', lines: 4 };
+    const title = (text: string) => shown(set(text, fit, {}, 100, 60));
+    const night = '夜の長い音楽と静かな海の記憶について';
+    const lines = title(night);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.join('')).toBe(night);
+    // No line begins with a sign that belongs to the one before.
+    for (const line of title('海、海、海、海、海、海、海、海、')) expect(line).not.toMatch(/^、/);
+    const thai = 'ความทรงจำของทะเลที่เงียบสงบ';
+    expect(title(thai).join('')).toBe(thai);
+    // Letters that join are never parted, and Hangul takes no hyphen.
+    expect(title('والموسيقىالطويلةجدا')).toHaveLength(1);
+    expect(title('조용한바다의기억에대하여그리고밤').join('')).not.toContain('-');
+    expect(title('Donaudampfschifffahrtsgesellschaft').join('')).toContain('-');
+  });
+
   it('changes case without breaking letters', () => {
     expect(shown(set('stra\u00dfe \u00e9t\u00e9', { mode: 'natural' }, { case: 'upper' }))).toEqual(
       ['STRASSE \u00c9T\u00c9'],

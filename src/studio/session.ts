@@ -190,7 +190,12 @@ export class Session {
       const text = 'Fonts could not be loaded, so words are missing. Check the connection.';
       return { text, again: true };
     }
-    return null;
+    return this.#lettersLost(shown) ? { text: LETTERS, again: true } : null;
+  }
+
+  /** Characters are missing that a font would have which could not be loaded. */
+  #lettersLost({ notices }: Evaluated): boolean {
+    return this.library.short && notices.some(({ kind }) => kind === 'characters');
   }
 
   #wordless(shown: Evaluated): boolean {
@@ -310,7 +315,10 @@ export class Session {
         art: (key) => drawn.get(key) ?? art.get(key),
       });
       const styles = shownStyles(shown);
-      if (styles.some((style) => ['idle', 'loading'].includes(library.state(style)))) {
+      if (
+        library.lending ||
+        styles.some((style) => ['idle', 'loading'].includes(library.state(style)))
+      ) {
         await abortable(library.load(styles), signal);
         continue;
       }
@@ -357,7 +365,7 @@ export class Session {
       return `The font ${name} is not here. Add its file under “Browse all fonts”, or choose another font.`;
     }
     const failed = styles.find((style) => this.library.state(style) === 'failed');
-    if (!failed) return null;
+    if (!failed) return this.#lettersLost(shown) ? LETTERS : null;
     const name = this.family(failed.font)?.name ?? failed.font;
     return `The typeface ${name} could not be loaded. Check the connection and try again.`;
   }
@@ -381,8 +389,12 @@ export class Session {
    */
   async complete(signal?: AbortSignal): Promise<{ doc: Doc; shown: Evaluated }> {
     const { editor, library, art } = this;
-    if (shownStyles(editor.shown).some((style) => library.state(style) === 'failed')) {
+    if (
+      this.#lettersLost(editor.shown) ||
+      shownStyles(editor.shown).some((style) => library.state(style) === 'failed')
+    ) {
       library.retry();
+      editor.refresh();
     }
     let rounds = 0;
     for (;;) {
@@ -427,6 +439,8 @@ export class Session {
 }
 
 const UNSET = 'The words could not be set in their font.';
+const LETTERS =
+  'Some characters need another font, which could not be loaded. Check the connection and try again.';
 const UNDRAWN = 'An artwork could not be drawn. Change one of its settings.';
 
 /** Sounds that an artwork is drawn from and that are not here. Empty for one that was never given any. */
