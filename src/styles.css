@@ -1,7 +1,7 @@
 /*
- * A light table, true grey so that colours are judged as they print. The only
- * colour in it comes from the open sheet: its paper and inks print the sound
- * along the foot, and one ink marks what a control is set to (`plates.ts`
+ * The panels are a true grey. All colour comes from the open sheet: its paper
+ * and inks print the sound along the top, the ground under it leans a little
+ * towards that paper, and one ink marks what a control is set to (`plates.ts`
  * keeps them legible). Anything chosen is solid ink.
  */
 :root {

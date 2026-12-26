@@ -311,6 +311,40 @@ function Rows({ session, found, words, size, id, liked, onChoose }: RowsProps) {
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: `reveal` is made anew each time
   useLayoutEffect(() => reveal(at), [at]);
+  /** Room under the last row, so that the end of the list lies on a whole row too. */
+  const rest = found.length * tall > height && height > 0 ? height % tall : 0;
+  // A wheel or a finger can leave a row cut through its name. Once it rests, it goes to the nearest whole one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another list is another end
+  useEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const settle = () => {
+      const whole = Math.round(element.scrollTop / tall) * tall;
+      if (Math.abs(whole - element.scrollTop) > 0.5) element.scrollTo({ top: whole });
+    };
+    const heeded = new AbortController();
+    const options = { signal: heeded.signal, passive: true };
+    if ('onscrollend' in window) element.addEventListener('scrollend', settle, options);
+    else {
+      // Safari says when a scroll ends only in its latest versions.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let held = false;
+      const wait = () => {
+        clearTimeout(timer);
+        if (!held) timer = setTimeout(settle, 160);
+      };
+      const hold = (on: boolean) => () => {
+        held = on;
+        wait();
+      };
+      element.addEventListener('scroll', wait, options);
+      element.addEventListener('touchstart', hold(true), options);
+      element.addEventListener('touchend', hold(false), options);
+      element.addEventListener('touchcancel', hold(false), options);
+      heeded.signal.addEventListener('abort', () => clearTimeout(timer));
+    }
+    return () => heeded.abort();
+  }, [tall, found]);
   // Another list or another size begins with the chosen font in the middle.
   // biome-ignore lint/correctness/useExhaustiveDependencies: moving through the list is no reason
   useLayoutEffect(() => {
@@ -346,7 +380,7 @@ function Rows({ session, found, words, size, id, liked, onChoose }: RowsProps) {
       onScroll={({ currentTarget }) => setTop(currentTarget.scrollTop)}
       onKeyDown={press}
     >
-      <div style={{ height: found.length * tall }} role="presentation">
+      <div style={{ height: found.length * tall + rest }} role="presentation">
         {shown.map((index) => {
           const family = found[index] as CatalogueFamily;
           const by = [...new Set([...family.designers, family.foundry])].filter(Boolean).join(', ');

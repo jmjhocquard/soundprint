@@ -4,17 +4,19 @@ Soundprint opens on a finished sheet, drawn from a built-in piece. Everything on
 
 ## The window
 
-The sheet is in the middle. On the left are **Presets** and **Layers**. On the right are the settings of whatever is selected, divided into parts such as Drawing, Sound, Colour and Place. With nothing selected they are those of the sheet itself: Sheet, Words, Colour, Print and Motion. The settings of a drawing come in groups. A folded group says what it is set to, and **Reset** puts it back to where the drawing starts. The arrow beside a number does the same for that one setting. The line at the foot of the settings explains the control you point at.
+The sound runs along the top, printed on the paper of the open sheet and in its inks: highs, middles and lows, one above the other. That is what the drawing hears. Below it hangs the sheet, and the paper between the two shows which passage it is made of: move a handle, and the paper moves with it.
 
-Along the bottom runs the sound, printed in the inks of the open sheet: highs, middles and lows, one above the other. That is what the drawing hears.
+On the right are **Presets** and **Layers**, and under them the settings of whatever is selected, divided into parts such as Drawing, Sound, Colour and Place. With nothing selected they are those of the sheet itself: Sheet, Words, Colour, Print and Motion. The settings of a drawing come in groups. A folded group says what it is set to, and **Reset** puts it back to where the drawing starts. The arrow beside a number does the same for that one setting. The line at the foot of the sheet explains the control you point at. Drag the edges of the panels to make them larger, or close them to give the sheet their room.
 
-On a phone the sheet stays at the top, and a row of buttons below it opens Presets, Settings, Layers and Sound. **Add** puts something new on the sheet.
+The tools stand at the left edge. In the header you listen: play, the time, whether the artwork moves with the sound, and how loud it is. None of that changes the sheet.
+
+On a phone the sound is one line above the sheet, with the button that plays it. A row of buttons at the foot opens Presets, Settings and Layers, and **Sound** unfolds that line to choose another recording or passage. **Add** puts something new on the sheet.
 
 ## Start with your own sound
 
-Drop an audio file anywhere on the page, or open one from the menu beside the play button. WAV, AIFF and MP3 work everywhere. FLAC, Ogg, Opus, AAC and M4A depend on the browser. A file can be up to 120 MB and 10 minutes long. If the end of a file is missing, what is there is drawn, and you are told how much is not.
+Drop an audio file anywhere on the page, or open one from the menu with the name of the sound, at the start of its strip. WAV, AIFF and MP3 work everywhere. FLAC, Ogg, Opus, AAC and M4A depend on the browser. A file can be up to 120 MB and 10 minutes long. If the end of a file is missing, what is there is drawn, and you are told how much is not.
 
-Drag the two handles over the sound to choose the passage that is drawn. **Look closer at the sound** makes it up to eight times as long, to set them exactly. **Play** lets you hear the passage, and **Listening** has its volume and decides whether it plays once or again and again. Three built-in pieces, _Ballast_, _Tidewater_ and _Glasswork_, are there to try things with.
+Drag the two handles under the sound to choose the passage that is drawn. **Look closer at the sound** makes it up to eight times as long, to set them exactly. **Play** lets you hear the passage, and **Listening** has its volume and decides whether it plays once or again and again. Three built-in pieces, _Ballast_, _Tidewater_ and _Glasswork_, are there to try things with.
 
 ## Start from a preset
 

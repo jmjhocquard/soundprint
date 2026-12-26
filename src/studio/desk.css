@@ -1299,8 +1299,13 @@ input[aria-invalid="true"] {
 .browser-list:focus-visible {
   outline-offset: -2px;
 }
+/* Under the frame of the list, which shows that it has the keyboard. */
+.browser-list {
+  isolation: isolate;
+}
 .browser-list > div {
   position: relative;
+  z-index: -1;
 }
 .browser-row {
   position: absolute;

@@ -381,7 +381,7 @@ function standing(
   return {
     rank: shows === 'title' ? 'lead' : figure ? 'small' : undefined,
     // "Attacks 192" says it already.
-    role: role && !name.toLowerCase().includes(role.toLowerCase()) ? role : null,
+    role: role && !(figure && name.toLowerCase().startsWith(role.toLowerCase())) ? role : null,
   };
 }
 

@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import type { Doc, TextObject } from '../src/doc/types.ts';
 import {
   asSomebodyElse,
+  drag,
   expect,
   exportAs,
   LEFT_EARLY,
@@ -42,6 +43,17 @@ async function open(page: Page): Promise<void> {
 async function shown(page: Page): Promise<void> {
   await expect(page.locator('.browser-sample[data-state="loading"]')).toHaveCount(0);
 }
+
+/** How much of the row at the top of the list is out of sight, in pixels. */
+const cut = (page: Page) =>
+  list(page).evaluate((element) => {
+    const { top } = element.getBoundingClientRect();
+    const rows = [...element.querySelectorAll('[role=option]')].map((row) =>
+      row.getBoundingClientRect(),
+    );
+    const first = rows.find((row) => row.top < top - 1 && row.bottom > top + 1);
+    return first ? Math.round(top - first.top) : 0;
+  });
 
 test('finds a font, keeps it, and sets a text in the cut that was tried', async ({ studio }) => {
   await open(studio);
@@ -110,17 +122,7 @@ test('looks through hundreds of fonts without fetching them', async ({ studio })
   });
   await expect(chosen(studio)).toHaveAttribute('aria-posinset', '26');
   await expect(chosen(studio)).toBeInViewport();
-  // The row at the top is whole, and so is the name above its sample.
-  const cut = () =>
-    list(studio).evaluate((element) => {
-      const { top } = element.getBoundingClientRect();
-      const rows = [...element.querySelectorAll('[role=option]')];
-      return rows.some((row) => {
-        const box = row.getBoundingClientRect();
-        return box.top < top - 1 && box.bottom > top + 1;
-      });
-    });
-  expect(await cut()).toBe(false);
+  expect(await cut(studio)).toBe(0);
   await shown(studio);
   // Only the font that the keyboard rests on.
   expect(asked.size).toBeLessThan(5);
@@ -129,6 +131,45 @@ test('looks through hundreds of fonts without fetching them', async ({ studio })
   await expect(chosen(studio)).toBeInViewport();
   // Few of the rows exist at once.
   expect(await list(studio).getByRole('option').count()).toBeLessThan(40);
+  await shown(studio);
+});
+
+test('never rests on a row that is cut through its name', async ({ studio, isMobile }) => {
+  await open(studio);
+  await shown(studio);
+  await list(studio).focus();
+  await studio.keyboard.press('Home');
+  const top = () => list(studio).evaluate((element) => element.scrollTop);
+  /** Where it has come to rest: the same place, three looks in a row. */
+  const rest = async () => {
+    const seen: number[] = [];
+    await expect
+      .poll(async () => {
+        seen.push(await top());
+        return new Set(seen.slice(-3)).size === 1 && seen.length > 2;
+      })
+      .toBe(true);
+  };
+  const { x, y, width, height } = (await list(studio).boundingBox()) as Rect;
+  const [cx, cy] = [x + width / 2, y + height / 2] as const;
+  if (isMobile) await drag(studio, [cx, cy + 40], [cx, cy - 57], { touch: true, steps: 12 });
+  else {
+    await studio.mouse.move(cx, cy);
+    await studio.mouse.wheel(0, 137);
+  }
+  await expect.poll(top).toBeGreaterThan(20);
+  await rest();
+  await expect.poll(() => cut(studio)).toBe(0);
+  for (const key of ['PageDown', 'PageDown', 'End', 'PageUp']) {
+    await studio.keyboard.press(key);
+    await rest();
+    expect(await cut(studio), key).toBe(0);
+    await expect(chosen(studio)).toBeInViewport({ ratio: 0.99 });
+  }
+  // As far down as it goes, with a pointer too.
+  await list(studio).evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+  await rest();
+  expect(await cut(studio)).toBe(0);
   await shown(studio);
 });
 
