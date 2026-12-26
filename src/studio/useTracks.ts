@@ -39,14 +39,15 @@ export function useTracks(session: Session, keeper: Keeper) {
     const { signal } = stop;
     const { id: into } = keeper;
     const gesture = `tracks ${newId()}`;
+    const waiting = queue.current;
     const trouble = (text: string) => setTroubles((now) => [...now, text]);
     setTroubles([]);
     let number = 0;
     for (;;) {
-      const file = queue.current.shift();
+      const file = waiting.shift();
       if (!file) break;
       const { name } = file;
-      const all = ++number + queue.current.length;
+      const all = ++number + waiting.length;
       setReading({ name, number, all, progress: 0 });
       if (!isAudio(file)) {
         trouble(`${name} is not a sound.`);
@@ -81,14 +82,18 @@ export function useTracks(session: Session, keeper: Keeper) {
       }
     }
     editor.settle();
+    // After a stop, others may be coming in already.
+    if (running.current !== stop) return;
     queue.current = [];
-    if (running.current === stop) running.current = null;
+    running.current = null;
     setReading(null);
   };
 
   const cancel = useCallback(() => {
     queue.current = [];
     running.current?.abort();
+    running.current = null;
+    setReading(null);
   }, []);
   const dismiss = useCallback(() => setTroubles([]), []);
   return { reading, troubles, add, cancel, dismiss };

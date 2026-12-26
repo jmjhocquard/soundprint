@@ -1,3 +1,4 @@
+import { abortable } from '../audio/abortable.ts';
 import type { Scene } from '../scene/types.ts';
 import { withDensity } from './jpeg.ts';
 import { pauses } from './pause.ts';
@@ -58,8 +59,9 @@ export async function toPhoto(scene: Scene, options: PhotoOptions): Promise<Blob
     }
     await breathe();
     onStep?.(1);
-    const file = await canvas.convertToBlob({ type, quality });
-    signal?.throwIfAborted();
+    // Packing a large WebP takes the browser half a minute, and it cannot be told to stop.
+    const packing = canvas.convertToBlob({ type, quality });
+    const file = await (signal ? abortable(packing, signal) : packing);
     if (file.type !== type) {
       throw new CanvasError(`This browser cannot write ${kind === 'jpeg' ? 'JPEG' : 'WebP'}.`);
     }

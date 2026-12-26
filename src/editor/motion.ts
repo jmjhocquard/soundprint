@@ -8,6 +8,9 @@ export const setMotion = (doc: Doc, part: Partial<Motion>): Doc => ({
   motion: { ...motionOf(doc), ...part },
 });
 
-/** The document as it is at one moment of its passage, 0 to 1. */
-export const stillAt = (doc: Doc, at: number): Doc =>
-  setMotion(doc, { still: Math.max(0, Math.min(1, at)) });
+/**
+ * The document as it is at one moment of its passage, 0 to 1. While it moves, it
+ * is also told how many seconds the passage takes.
+ */
+export const stillAt = (doc: Doc, at: number, seconds?: number): Doc =>
+  setMotion(doc, { still: Math.max(0, Math.min(1, at)), ...(seconds && { seconds }) });

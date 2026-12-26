@@ -38,6 +38,14 @@
 - Samples in the font window say when a font lacks the letters of your words or could not be loaded, and show accents whole.
 - The keyboard stays in the preset window after a preset was deleted. Tabs, fields and font names can be seen in high contrast themes.
 - Tabs and headings of the settings are large enough for a finger on touch screens.
+- **A pulse saved as a short film** is evened out for the length of the film. With the slider near its end, parts of a sheet could flash more than three times a second.
+- Stop works while a large JPEG or WebP is being packed.
+- Tracks of a series no longer stay in the memory after another document was opened.
+- Copying a link says when it leaves out fonts of your own or the other sheets of a series.
+- Delete leaves alone what is in a locked group, and Cut copies only what it takes away. Nothing is pasted while the preview is shown.
+- A picture that is pasted after “Replace” was given up is added, and replaces nothing.
+- Palettes saved in two windows are all kept, and you are told when the browser cannot keep one.
+- A preset file from a newer version says so.
 - A drag that ends outside the window no longer leaves the object at the pointer.
 - On phones, palettes, layouts and the colour mixer take the place of the settings, so the sheet stays in sight. On larger screens the palettes are a narrow list, open at the present one.
 - The hue of a dark colour can be aimed at again: its bar shows the hues, not near-black.

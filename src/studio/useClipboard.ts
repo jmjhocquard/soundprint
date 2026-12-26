@@ -8,6 +8,8 @@ import { isPicture } from './pictures.ts';
 
 interface ClipboardHost {
   editor: Editor;
+  /** While the sheet is only shown, nothing can be put on it. */
+  previewing(): boolean;
   /** Words that were copied elsewhere. */
   onWords(text: string): void;
   onPicture(file: File): void;
@@ -26,9 +28,10 @@ export function useClipboard(host: ClipboardHost): readonly Command[] {
 
   const take = (cut: boolean): string => {
     const { doc, shown, view } = editor;
-    const text = act.toClipboard(doc, shown, view.selection);
-    last.current = { text, times: cut ? 0 : 1 };
+    // What cannot be taken away is not copied either, or it would be there twice.
     const free = view.selection.filter((id) => !isHeld(doc, id));
+    const text = act.toClipboard(doc, shown, cut ? free : view.selection);
+    last.current = { text, times: cut ? 0 : 1 };
     if (cut) editor.edit('Cut', (now) => remove(now, free));
     return text;
   };
@@ -46,13 +49,15 @@ export function useClipboard(host: ClipboardHost): readonly Command[] {
   const onTake = useEffectEvent((event: ClipboardEvent, cut: boolean) => {
     // Somebody who has marked words on the page wants those.
     if (focusOf(event.target) === 'typing' || !document.getSelection()?.isCollapsed) return;
-    if (editor.view.selection.length === 0 || !event.clipboardData) return;
+    const { doc, selection } = editor.view;
+    if (selection.length === 0 || !event.clipboardData) return;
+    if (cut && (host.previewing() || selection.every((id) => isHeld(doc, id)))) return;
     event.preventDefault();
     event.clipboardData.setData('text/plain', take(cut));
   });
 
   const onPaste = useEffectEvent((event: ClipboardEvent) => {
-    if (focusOf(event.target) === 'typing') return;
+    if (focusOf(event.target) === 'typing' || host.previewing()) return;
     const text = event.clipboardData?.getData('text/plain') ?? '';
     const picture = [...(event.clipboardData?.files ?? [])].find(isPicture);
     if (!text.trim() && !picture) return;

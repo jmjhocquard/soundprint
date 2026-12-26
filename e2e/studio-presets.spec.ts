@@ -1,6 +1,11 @@
 import type { Page } from '@playwright/test';
 import type { ArtObject, Doc } from '../src/doc/types.ts';
+import { COLLECTIONS } from '../src/presets/library.ts';
+import { PRESETS as FIRST } from '../src/v1/presets.ts';
 import { expect, openPanel, saveDocument, settled, stage, test } from './studio.ts';
+
+const every = COLLECTIONS.reduce((sum, { recipes }) => sum + recipes.length, FIRST.length);
+const gallery = COLLECTIONS.find(({ name }) => name === 'Minimal Gallery')?.recipes.length ?? 0;
 
 const browser = (page: Page) => page.getByRole('dialog', { name: 'Presets' });
 const cards = (page: Page) => browser(page).locator('.preset-card');
@@ -30,14 +35,14 @@ const shown = (page: Page) =>
 test('finds presets by words and by what they are made of', async ({ studio }) => {
   await open(studio);
   const count = browser(studio).locator('.browser-count');
-  await expect(count).toHaveText('99 presets');
+  await expect(count).toHaveText(`${every} presets`);
   await search(studio).fill('departure');
   await expect(count).toHaveText('1 preset');
   await expect(cards(studio)).toHaveCount(1);
   await expect(card(studio, 'phosphor-room')).toBeVisible();
   await search(studio).fill('');
   await browser(studio).getByRole('button', { name: 'Minimal Gallery' }).click();
-  await expect(cards(studio)).toHaveCount(4);
+  await expect(cards(studio)).toHaveCount(gallery);
   await browser(studio).getByRole('combobox', { name: 'Colour' }).click();
   await studio.getByRole('option', { name: 'Dark paper' }).click();
   await expect(cards(studio)).toHaveCount(1);
@@ -45,7 +50,7 @@ test('finds presets by words and by what they are made of', async ({ studio }) =
   await search(studio).fill('no such thing');
   await expect(browser(studio).getByText('No preset fits all of this.')).toBeVisible();
   await browser(studio).getByRole('button', { name: 'Show all presets' }).click();
-  await expect(cards(studio)).toHaveCount(99);
+  await expect(cards(studio)).toHaveCount(every);
   await shown(studio);
 });
 

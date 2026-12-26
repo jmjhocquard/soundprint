@@ -3,7 +3,7 @@ import { ALL_FAMILIES, type FamilyId } from '../src/art/families.ts';
 import { generate } from '../src/art/generate.ts';
 import type { Layer } from '../src/art/geometry.ts';
 import { threeInks } from '../src/art/inks.ts';
-import { EASINGS, gainAt, MOTIONS, type Moment } from '../src/art/moment.ts';
+import { EASINGS, flashesIn, gainAt, MOTIONS, type Moment } from '../src/art/moment.ts';
 import { Passage } from '../src/art/passage.ts';
 import { extract } from '../src/audio/extract.ts';
 import { fromClassic } from '../src/doc/classic.ts';
@@ -88,6 +88,21 @@ describe('how much is heard of each moment', () => {
         // Calm enough not to harm, and still a pulse.
         if (sound === map) expect(Math.max(...levels) - Math.min(...levels)).toBeGreaterThan(0.3);
       }
+    }
+  });
+  it('stays as calm when a film shows the passage in less time', () => {
+    for (const seconds of [4, 6, 10]) {
+      const second = Math.ceil(1024 / seconds);
+      const levels = (told: boolean) =>
+        Float32Array.from({ length: 1024 }, (_, i) =>
+          gainAt(
+            moment({ how: 'pulse', at: i / 1024, length: 0.01, ...(told && { seconds }) }),
+            whole,
+          )(0.5),
+        );
+      // Without being told, it is evened out for the forty-six seconds of the sound.
+      expect(flashesIn(levels(false), second)).toBeGreaterThan(3);
+      expect(flashesIn(levels(true), second)).toBeLessThanOrEqual(3);
     }
   });
   it('leaves as much as the depth says', () => {
@@ -197,6 +212,19 @@ describe('a document in motion', () => {
     const own = { ...(art as ArtObject), range: { from: 0.5, to: 1 } };
     expect(requestOf(own, stillAt(doc, 0.75)).moment?.at).toBeCloseTo(0.5, 9);
     expect(requestOf(own, stillAt(doc, 0.25)).moment?.at).toBe(0);
+  });
+  it('tells a pulse how long it lasts, and keeps that out of files', () => {
+    const pulse = setMotion(doc, { how: 'pulse' });
+    const seconds = (one: Doc, more: Partial<ArtObject> = {}) =>
+      requestOf({ ...(art as ArtObject), ...more }, stillAt(one, 0.25, 6)).moment?.seconds;
+    expect(seconds(pulse)).toBe(6);
+    expect(seconds(setMotion(pulse, { direction: 'both' }))).toBe(3);
+    expect(seconds(pulse, { range: { from: 0.5, to: 1 } })).toBe(3);
+    // A moment that was kept, and everything that is not a pulse, is drawn as it always was.
+    expect(requestOf(art as ArtObject, stillAt(pulse, 0.25)).moment).not.toHaveProperty('seconds');
+    expect(requestOf(art as ArtObject, stillAt(doc, 0.25, 6)).moment).not.toHaveProperty('seconds');
+    const read = readDoc(JSON.parse(JSON.stringify(stillAt(pulse, 0.25, 6))));
+    expect(read.ok && read.doc.motion).toEqual(stillAt(pulse, 0.25).motion);
   });
   it('gives a preset neither its motion nor its moment', () => {
     expect(presetFrom(stillAt(doc, 0.4), 'Mine')).not.toHaveProperty('motion');

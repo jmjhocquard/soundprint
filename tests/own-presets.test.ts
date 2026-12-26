@@ -4,7 +4,14 @@ import { readDoc } from '../src/doc/read.ts';
 import type { ArtObject, Doc, DocObject } from '../src/doc/types.ts';
 import { finishOf, setFinish } from '../src/editor/finish.ts';
 import { newImage, newShape, newText } from '../src/editor/make.ts';
-import { asPreset, presetFrom, readPresets, wear, writePresets } from '../src/editor/ownPresets.ts';
+import {
+  asPreset,
+  hasNewer,
+  presetFrom,
+  readPresets,
+  wear,
+  writePresets,
+} from '../src/editor/ownPresets.ts';
 import * as pages from '../src/editor/page.ts';
 import { PRESETS } from '../src/editor/presets.ts';
 import { insert, walk } from '../src/editor/tree.ts';
@@ -159,7 +166,11 @@ describe('a file of presets', () => {
   it('gives nothing when it is something else', () => {
     for (const odd of ['', 'x', 'null', '7', '[]', '{}', '{"presets":[null,1,{"document":{}}]}']) {
       expect(readPresets(odd), odd).toEqual([]);
+      expect(hasNewer(odd), odd).toBe(false);
     }
+    const later = JSON.stringify({ presets: [{ document: { ...worked(), version: 99 } }] });
+    expect(readPresets(later)).toEqual([]);
+    expect(hasNewer(later)).toBe(true);
   });
 });
 

@@ -364,6 +364,12 @@ export interface Motion {
   phase: number;
   /** A moment that was kept, 0 to 1 through the passage. Null shows the whole drawing. */
   still: number | null;
+  /**
+   * How many seconds the whole passage takes to go by, where that is not its own
+   * length, as in a film that is shorter. It belongs to a showing, not to the
+   * document, and is never read from a file.
+   */
+  seconds?: number;
 }
 
 export interface Doc {

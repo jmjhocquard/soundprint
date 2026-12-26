@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { COLLECTIONS } from '../src/presets/library.ts';
 import { documentOf } from './sound.ts';
 import { expect, openPanel, openPart, settled, stage, test } from './studio.ts';
 
@@ -28,7 +29,8 @@ test('shows presets drawn from the open sound, and uses one in one step', async 
   await drawn(studio);
   await studio.getByRole('combobox', { name: 'Show' }).click();
   await studio.getByRole('option', { name: 'Minimal Gallery' }).click();
-  await expect(presets(studio).getByRole('listitem')).toHaveCount(4);
+  const { recipes } = COLLECTIONS.find(({ name }) => name === 'Minimal Gallery') ?? {};
+  await expect(presets(studio).getByRole('listitem')).toHaveCount(recipes?.length ?? 0);
   await drawn(studio);
   await presets(studio).getByRole('button', { name: 'Black room' }).click();
   await expect(studio.getByText('Black room is on the sheet.')).toBeVisible();

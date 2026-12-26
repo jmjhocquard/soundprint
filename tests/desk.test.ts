@@ -81,6 +81,9 @@ describe('shortcuts', () => {
   });
 
   it('need exactly their own modifiers', () => {
+    // On Dvorak the place of Z holds a semicolon. On a Mac, Option writes signs that no key shows.
+    expect(isPressed('Mod+Z', { ...press('Mod+;'), code: 'KeyZ' })).toBe(false);
+    expect(isPressed('Mod+Alt+L', { ...press('Mod+Alt+@'), code: 'KeyL' })).toBe(true);
     expect(isPressed('Mod+Z', press('Mod+Shift+z'))).toBe(false);
     expect(isPressed('Shift+H', press('h'))).toBe(false);
     expect(isPressed('Delete', press('Backspace'))).toBe(true);
@@ -158,6 +161,16 @@ describe('commands', () => {
     expect(ids(editor)).toStrictEqual(['a']);
     editor.select(['a']);
     expect(runKey(editor, press('Delete'))).toBe(false);
+    // The lock of a group holds what is in it.
+    const inside = start({ ...box('a', 20, 20) }, box('b', 60, 60));
+    inside.select(['a', 'b']);
+    COMMANDS.group.run(inside);
+    const [group] = ids(inside);
+    inside.edit('Lock', (doc) =>
+      tree.update(doc, [group as string], (o) => ({ ...o, locked: true })),
+    );
+    inside.select(['a'], group as string);
+    expect(runKey(inside, press('Delete'))).toBe(false);
   });
 
   it('keep the browser from undoing something of its own when there is nothing to undo', () => {
@@ -896,6 +909,11 @@ describe('an export', () => {
     expect(revoke.mock.calls).toEqual([['blob:s-1']]);
     // It is not kept yet, so nobody could bring it back.
     expect(session.sound('s-own')).not.toBeNull();
+    // Once it is kept, it goes like the others.
+    session.keptSounds(['s-own', 's-2']);
+    session.forgetSounds();
+    expect(session.sound('s-own')).toBeNull();
+    expect(session.sound('s-2')).not.toBeNull();
     session.editor.open(own('s-1'));
     await tick();
     expect(session.sound('s-1')?.url).toBe('blob:s-1');

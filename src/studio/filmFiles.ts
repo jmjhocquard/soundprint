@@ -98,7 +98,7 @@ export async function filmOf(
   session.retry();
   const sceneAt = async (frame: number) => {
     onStep(frame, frames);
-    const now = stillAt(doc, timeOfFrame(doc, frame, frames));
+    const now = stillAt(doc, timeOfFrame(doc, frame, frames), frames / plan.fps);
     return (await session.completeOf(now, signal, false)).scene;
   };
 

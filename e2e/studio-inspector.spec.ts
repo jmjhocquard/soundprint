@@ -323,6 +323,28 @@ test('takes a number as it is typed, and changes nothing without one', async ({
     await expect(opacity).toHaveValue('100%');
     await expect(panel(studio).getByRole('slider', { name: 'Opacity' })).toHaveValue('100');
   });
+
+  await test.step('and keeps one that an arrow or Enter has settled', async () => {
+    const opacity = panel(studio).getByRole('textbox', { name: 'Opacity, exact value' });
+    const slider = panel(studio).getByRole('slider', { name: 'Opacity' });
+    await opacity.click();
+    for (let i = 0; i < 3; i++) await opacity.press('ArrowDown');
+    await opacity.press('Escape');
+    await expect(opacity).toHaveValue('97%');
+    await expect(slider).toHaveValue('97');
+    await opacity.press('ControlOrMeta+a');
+    await opacity.pressSequentially('40');
+    await opacity.press('Enter');
+    await opacity.press('Escape');
+    await expect(slider).toHaveValue('40');
+    await openPart(studio, 'Place');
+    await left.click();
+    await left.press('ArrowUp');
+    const stepped = await left.inputValue();
+    await left.pressSequentially('5');
+    await left.press('Escape');
+    await expect(left).toHaveValue(stepped);
+  });
 });
 
 test('prints letters that a font lacks from another one', async ({ studio }) => {

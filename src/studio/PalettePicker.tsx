@@ -38,6 +38,9 @@ interface PalettePickerProps {
   onChange(palette: Palette, held: boolean): void;
 }
 
+/** Said where the browser has no room or is told to keep nothing. */
+const PASSING = 'This browser will forget it when the page closes. Save it as a file.';
+
 /** The colours of the whole sheet: ready-made, saved, or found in a picture or a sound. */
 export function PalettePicker({ palette, sound, onChange }: PalettePickerProps) {
   const id = useId();
@@ -78,9 +81,9 @@ export function PalettePicker({ palette, sound, onChange }: PalettePickerProps) 
     const read = readPaletteFile(bytes, chosen.name.replace(/\.[^.]+$/, ''));
     const [first] = read;
     if (!first) return fail(`There are no colours in ${chosen.name}.`);
-    const left = save(read);
+    const { left, lasting } = save(read);
     const added = read.length - left;
-    const words = added === 1 ? 'One palette added.' : `${added} palettes added.`;
+    const words = `${added === 1 ? 'One palette added.' : `${added} palettes added.`}${lasting ? '' : ` ${PASSING}`}`;
     take(
       first,
       left ? `${words} ${left} did not fit beside yours, which can be ${MOST_SAVED}.` : words,
@@ -140,11 +143,14 @@ export function PalettePicker({ palette, sound, onChange }: PalettePickerProps) 
                             let count = 1;
                             while (names.has(`My palette ${count}`)) count++;
                             const own = { ...palette, id: 'custom', name: `My palette ${count}` };
-                            if (save([own])) {
+                            const { left, lasting } = save([own]);
+                            if (left) {
                               fail(`${MOST_SAVED} palettes are kept already. Remove one first.`);
                             } else {
                               setProblem('');
-                              setSaid(`Kept as My palette ${count}.`);
+                              setSaid(
+                                `Kept as My palette ${count}.${lasting ? '' : ` ${PASSING}`}`,
+                              );
                             }
                           }}
                         />

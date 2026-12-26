@@ -62,6 +62,10 @@ export function isHeld(doc: Doc, id: string): boolean {
   return [object, ...groupsAround(doc, id)].some((item) => item?.locked || item?.hidden);
 }
 
+/** Whether it is locked, by itself or by a group around it. */
+export const isLocked = (doc: Doc, id: string): boolean =>
+  [find(doc, id), ...groupsAround(doc, id)].some((item) => item?.locked);
+
 /** The leaves of these objects, each once, however the objects overlap. */
 export function leavesIn(doc: Doc, ids: Iterable<string>): Leaf[] {
   const wanted = new Set(ids);

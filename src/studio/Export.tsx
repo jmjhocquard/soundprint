@@ -133,7 +133,10 @@ export function Export({ session, view, open, onOpen, onEnd, onFilm }: ExportPro
             // Reading out every step would help nobody.
             if (Math.floor(share * 10) <= tenths) return;
             tenths = Math.floor(share * 10);
-            setSaid({ tone: 'busy', text: `Making ${fileName}, ${tenths * 10}%` });
+            // A browser can pack a large picture for half a minute, and says nothing of it.
+            const text =
+              tenths < 10 ? `Making ${fileName}, ${tenths * 10}%` : `Packing ${fileName}…`;
+            setSaid({ tone: 'busy', text });
           },
         },
       );

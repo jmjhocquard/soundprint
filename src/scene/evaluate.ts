@@ -221,7 +221,13 @@ function momentOf({ range, motion }: Pick<Doc, 'range' | 'motion'>, own: Range):
   const at = (range.from + drawnAt(motion, still) * span - own.from) / (own.to - own.from);
   // The end of a build-up is the whole drawing.
   if (how === 'build' && at >= 1) return null;
-  return { how, at: Math.max(0, Math.min(1, at)), length, depth, easing };
+  // There and back, the drawing goes by twice as fast.
+  const rate = motion.direction === 'both' ? 2 : 1;
+  const seconds = ((motion.seconds ?? 0) * (own.to - own.from)) / span / rate;
+  return {
+    ...{ how, at: Math.max(0, Math.min(1, at)), length, depth, easing },
+    ...(how === 'pulse' && seconds > 0 && { seconds }),
+  };
 }
 
 /**

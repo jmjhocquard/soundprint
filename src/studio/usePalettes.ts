@@ -5,8 +5,9 @@ import { readPalettes, writePalettes } from '../editor/palettes.ts';
 const KEY = 'soundprint-palettes';
 export const MOST_SAVED = 60;
 
-const same = (a: NamedPalette, b: NamedPalette) =>
-  a.paper === b.paper && a.inks.join() === b.inks.join();
+/** A document can hold its colours in capitals. Those that are kept are in small letters. */
+const keyOf = ({ paper, inks }: NamedPalette) => [paper, ...inks].join().toLowerCase();
+const same = (a: NamedPalette, b: NamedPalette) => keyOf(a) === keyOf(b);
 
 /**
  * Puts palettes in front of those that are kept. Colours that are there already
@@ -25,6 +26,8 @@ export function withPalettes(
 }
 
 let now: readonly NamedPalette[] | null = null;
+/** Whether the browser took the last ones. */
+let lasting = true;
 const listeners = new Set<() => void>();
 
 function current(): readonly NamedPalette[] {
@@ -39,31 +42,48 @@ function current(): readonly NamedPalette[] {
   return now;
 }
 
+/** Another window may have kept or removed some since they were read. */
+function latest(): readonly NamedPalette[] {
+  if (lasting) now = null;
+  return current();
+}
+
 function keep(next: readonly NamedPalette[]): void {
   now = next;
   try {
     localStorage.setItem(KEY, writePalettes(next));
+    lasting = true;
   } catch {
     // They last until the page closes.
+    lasting = false;
   }
   for (const listener of listeners) listener();
 }
 
 const subscribe = (listener: () => void) => {
+  const elsewhere = ({ key }: StorageEvent) => {
+    if (key !== KEY && key !== null) return;
+    latest();
+    listener();
+  };
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  window.addEventListener('storage', elsewhere);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener('storage', elsewhere);
+  };
 };
 
 /** The palettes that a person saved. They belong to the person, not to the document. */
 export function usePalettes() {
   return {
     saved: useSyncExternalStore(subscribe, current),
-    /** Says how many did not fit. */
-    save: (more: readonly NamedPalette[]): number => {
-      const { all, left } = withPalettes(current(), more);
+    /** Says how many did not fit, and whether they will be there after the page is closed. */
+    save: (more: readonly NamedPalette[]): { left: number; lasting: boolean } => {
+      const { all, left } = withPalettes(latest(), more);
       keep(all);
-      return left;
+      return { left, lasting };
     },
-    forget: (one: NamedPalette) => keep(current().filter((other) => !same(other, one))),
+    forget: (one: NamedPalette) => keep(latest().filter((other) => !same(other, one))),
   };
 }

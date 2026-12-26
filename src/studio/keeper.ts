@@ -365,6 +365,12 @@ export class Keeper {
       }
       this.#revision = head.revision;
       this.#safe = doc;
+      this.#session.keptSounds(
+        soundsOf(doc).filter((key) => {
+          const sound = this.#session.sound(key);
+          return sound && (sound.file ? sound.file.size <= MOST_AUDIO : !sound.url);
+        }),
+      );
       this.#settleRescue();
       if (!this.unsafe) this.#say({ state: 'kept' });
       else if (this.#keeping.state === 'failed') this.#say({ state: 'waiting' });

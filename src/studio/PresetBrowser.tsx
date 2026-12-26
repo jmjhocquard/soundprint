@@ -15,7 +15,7 @@ import { ALL_FAMILIES } from '../art/families.ts';
 import { LAYOUT_GROUPS } from '../doc/layouts.ts';
 import type { Doc } from '../doc/types.ts';
 import { KEEP_NOTHING, type Keeping, keeping } from '../editor/keeping.ts';
-import { type OwnPreset, writePresets } from '../editor/ownPresets.ts';
+import { hasNewer, type OwnPreset, writePresets } from '../editor/ownPresets.ts';
 import { PRESET_GROUPS, type Preset } from '../editor/presets.ts';
 import { USES, type Use } from '../presets/library.ts';
 import {
@@ -134,9 +134,12 @@ function Browser({ session, shelf, onUse, search, keep, onKeep, onClose }: Brows
     let last: OwnPreset | undefined;
     let count = 0;
     let broken = 0;
+    let newer = false;
     for (const one of files) {
       if (one.size > 100_000_000) continue;
-      const { presets, partly } = await shelf.bring(await one.text());
+      const text = await one.text();
+      const { presets, partly } = await shelf.bring(text);
+      newer ||= presets.length === 0 && hasNewer(text);
       count += presets.length;
       broken += partly;
       last = presets[0] ?? last;
@@ -144,7 +147,9 @@ function Browser({ session, shelf, onUse, search, keep, onKeep, onClose }: Brows
     if (last) showOwn(last);
     say(
       count === 0
-        ? 'There is no preset in that file.'
+        ? newer
+          ? 'That file comes from a newer Soundprint. Reload the page to get it.'
+          : 'There is no preset in that file.'
         : `${count === 1 ? 'One preset' : `${count} presets`} added.${broken ? ` ${count === 1 ? 'Parts of it' : `Parts of ${broken}`} could not be read and were left out.` : ''}`,
     );
   };

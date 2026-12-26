@@ -89,6 +89,7 @@ export function Num({
       >
         <NumberInput
           className="number"
+          whole={digits === 0}
           aria-describedby={about.id}
           placeholder={value === null ? 'Mixed' : ''}
           onFocus={({ target }) => target.select()}

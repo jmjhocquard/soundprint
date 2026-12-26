@@ -48,6 +48,8 @@ async function visit(first = doc(), more: Partial<KeeperParts> = {}) {
   if (store) stores.push(store);
   const files = new Map<string, Blob>();
   const sounds = new Map<string, Sound>();
+  /** Sounds that the session was told it can have again. */
+  const again: string[] = [];
   const editor = new Editor(first, {
     faces: { cuts: () => [] },
     sound: () => null,
@@ -57,6 +59,7 @@ async function visit(first = doc(), more: Partial<KeeperParts> = {}) {
     editor,
     sound: (id: string) => sounds.get(id) ?? null,
     forgetSounds: () => {},
+    keptSounds: (ids: Iterable<string>) => again.push(...ids),
     pictures: {
       tidy: () => {},
       file: (key: string) => files.get(key),
@@ -73,7 +76,7 @@ async function visit(first = doc(), more: Partial<KeeperParts> = {}) {
     ...more,
   });
   const rename = (name: string) => editor.edit('Rename', (one) => ({ ...one, name }));
-  return { keeper, editor, store: store as Store, files, sounds, rename };
+  return { keeper, editor, store: store as Store, files, sounds, again, rename };
 }
 const namesIn = async (store: Store) => (await store.heads()).map(({ name }) => name).sort();
 
@@ -197,6 +200,7 @@ describe('keeping the open document', () => {
       objects: [image],
     }));
     await one.keeper.flush();
+    expect(one.again).toEqual(['s-1']);
     const two = await visit();
     expect(await two.keeper.resume(one.keeper.id)).toBe('opened');
     expect((two.editor.doc.objects[0] as ImageObject).asset).toBe('p-1');

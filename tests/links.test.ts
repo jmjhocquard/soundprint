@@ -1,9 +1,10 @@
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { fromClassic } from '../src/doc/classic.ts';
-import type { Doc } from '../src/doc/types.ts';
+import type { Doc, TextObject } from '../src/doc/types.ts';
 import { newImage } from '../src/editor/make.ts';
 import { PRESETS } from '../src/editor/presets.ts';
+import { addSounds } from '../src/editor/series.ts';
 import { insert } from '../src/editor/tree.ts';
 import { linkTo, readLink, sameInLink } from '../src/studio/links.ts';
 import { openingDoc } from '../src/studio/start.ts';
@@ -36,6 +37,11 @@ describe('a link', () => {
     const picture = newImage(doc, 'p-1234', { width: 10, height: 10 });
     const mine = { ...insert(doc, [picture]), sound: { id: 'f-1234', name: 'Mine' } };
     expect(await linkTo(mine)).toMatchObject({ without: ['pictures', 'sound'] });
+    const [title] = doc.objects.filter((one): one is TextObject => one.kind === 'text');
+    if (!title) throw new Error('There are no words.');
+    const own = { ...title, style: { ...title.style, font: 'local:mine' } };
+    const lettered = addSounds({ ...doc, objects: [own] }, [{ id: 'ballast', name: 'Ballast' }]);
+    expect(await linkTo(lettered)).toMatchObject({ without: ['fonts', 'series'] });
   });
 
   it('is not made when it would be cut short on its way', async () => {

@@ -281,6 +281,18 @@ test('copies, cuts and pastes from the menu', async ({ studio, browserName }) =>
   await choose('Copy');
   await choose('Paste');
   await expect.poll(count).toBe(before + 1);
+
+  // The preview only shows the sheet.
+  await stage(studio).focus();
+  await studio.keyboard.press('p');
+  await expect(studio.locator('.preview-end')).toBeVisible();
+  await studio.evaluate(() => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', 'Not here');
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData, cancelable: true }));
+  });
+  await studio.keyboard.press('Escape');
+  await expect.poll(count).toBe(before + 1);
 });
 
 test('copies the object that is selected after a drag strayed over the page', async ({

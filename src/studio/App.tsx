@@ -55,7 +55,7 @@ import { Inspector } from './Inspector.tsx';
 import { Wordmark } from './icons.tsx';
 import type { Keeper } from './keeper.ts';
 import type { Sight } from './keys.ts';
-import { followLink, linkTo, putInAddress, readLink } from './links.ts';
+import { followLink, type Left, linkTo, putInAddress, readLink } from './links.ts';
 import { missingMessage } from './messages.ts';
 import { ObjectMenu } from './ObjectMenu.tsx';
 import { PresetBrowser } from './PresetBrowser.tsx';
@@ -86,6 +86,14 @@ import { useSights } from './useSights.ts';
 import { useSpoken } from './useSpoken.ts';
 
 /** What a drag can line up with. */
+/** What a link cannot carry. */
+const LEFT: Record<Left, string> = {
+  pictures: 'your pictures',
+  sound: 'your sound',
+  fonts: 'your own fonts',
+  series: 'the other sheets of the series',
+};
+
 const SNAPS = [
   ['sheet', 'Sheet and margins'],
   ['guides', 'Guides'],
@@ -307,7 +315,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
     }
     const { origin, pathname } = window.location;
     const left = 'without' in link ? link.without : [];
-    const more = left.length ? `, but not your ${left.join(' or your ')}` : '';
+    const more = left.length ? `, but not ${left.map((one) => LEFT[one]).join(' or ')}` : '';
     try {
       await navigator.clipboard.writeText(origin + pathname + hash);
       note(`Link copied. The whole sheet is in it${more}.`);
@@ -351,11 +359,12 @@ export function App({ session, keeper, shelf, came }: Studio) {
   };
 
   /** Puts a picture on the sheet, or in the place of one that is there. */
-  const show = async (file: File) => {
-    const instead = replacing.current;
-    replacing.current = null;
+  const show = async (file: File, instead: string | null = null) => {
+    const { id: into } = keeper;
     try {
       const { asset, natural } = await session.pictures.add(file);
+      // It was meant for the document that was open.
+      if (keeper.id !== into) return;
       if (instead !== null && find(editor.doc, instead)?.kind === 'image') {
         editor.edit('Replace picture', (now) =>
           update(now, [instead], (object) => ({ ...(object as ImageObject), asset, natural })),
@@ -472,8 +481,10 @@ export function App({ session, keeper, shelf, came }: Studio) {
     const [file] = files;
     if (lining) tracks.current?.(files);
     else if (isDocFile(file)) openFile(file);
-    else if (file.type.startsWith('image/')) show(file);
-    else if (isAudio(file)) loader.openFile(file);
+    else if (file.type.startsWith('image/')) {
+      if (preview) alert('Close the preview to put a picture on the sheet.');
+      else show(file);
+    } else if (isAudio(file)) loader.openFile(file);
     else alert('That file is not a sound, a picture or a Soundprint document.');
   });
   useKeys({
@@ -518,6 +529,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
   });
   const clipboard = useClipboard({
     editor,
+    previewing: () => preview,
     onWords: (text) => {
       const { doc } = editor;
       const { width, height, margin } = doc.page;
@@ -527,7 +539,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
       });
       editor.put('Paste', { doc: insert(doc, [object]), ids: [object.id] });
     },
-    onPicture: show,
+    onPicture: (file) => show(file),
     onRefused: note,
   });
 
@@ -656,7 +668,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
           onChange={({ target }) => {
             const [file] = target.files ?? [];
             target.value = '';
-            if (file) show(file);
+            if (file) show(file, replacing.current);
           }}
         />
         <div className="header-tools">

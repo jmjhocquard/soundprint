@@ -70,7 +70,7 @@ export class Session {
   readonly #sounds = new Map<string, Sound>();
   readonly #loading = new Map<string, Promise<void>>();
   readonly #failed = new Set<string>();
-  /** Sounds whose audio came from the store, which can give it again. */
+  /** Sounds that came from the store or are kept there, so that it can give them again. */
   readonly #fetched = new Set<string>();
   /** Sounds that were looked for and are not here. */
   readonly #gone = new Set<string>();
@@ -152,11 +152,16 @@ export class Session {
     this.#refresh();
   }
 
-  /** Lets go of audio that no state of the document names and that can be had again. */
+  /** Told which sounds the browser holds whole, so that they can be had again. */
+  keptSounds(ids: Iterable<string>): void {
+    for (const id of ids) this.#fetched.add(id);
+  }
+
+  /** Lets go of sounds that no state of the document names and that can be had again. */
   forgetSounds(): void {
     const named = new Set(this.editor.states.flatMap(soundsOf));
     for (const id of this.#fetched) {
-      if (named.has(id)) continue;
+      if (named.has(id) || !this.#sounds.has(id)) continue;
       const { url } = this.#sounds.get(id) ?? {};
       if (url) URL.revokeObjectURL(url);
       this.#sounds.delete(id);
@@ -272,7 +277,9 @@ export class Session {
    */
   async momentOf(doc: Doc, at: number, signal: AbortSignal): Promise<Evaluated | null> {
     try {
-      return await this.#look(stillAt(doc, at), signal, () => null, false);
+      const { from, to } = doc.range;
+      const seconds = (this.sound(doc.sound?.id)?.map.duration ?? 0) * (to - from);
+      return await this.#look(stillAt(doc, at, seconds), signal, () => null, false);
     } catch (error) {
       if (signal.aborted || error instanceof NotReadyError) return null;
       throw error;

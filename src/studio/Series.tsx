@@ -86,7 +86,7 @@ type BoardProps = Omit<SeriesProps, 'open' | 'onOpen' | 'tracks'> & {
   onClose(): void;
 };
 
-type Said = { tone: 'busy' | 'done' | 'failed'; text: string; undo?: boolean };
+type Said = { tone: 'busy' | 'done' | 'failed'; text: string; after?: Doc | null };
 type Part = 'back' | 'on' | 'more';
 
 function Board(props: BoardProps) {
@@ -157,7 +157,7 @@ function Board(props: BoardProps) {
 
   const change = (label: string, how: (now: Doc) => Doc, text = '', undo = false) => {
     editor.edit(label, how);
-    if (!busy) setSaid(text ? { tone: 'done', text, undo } : null);
+    if (!busy) setSaid(text ? { tone: 'done', text, after: undo ? editor.doc : null } : null);
   };
   const move = (sheet: SeriesSheet, by: number, part: Part) => {
     const at = sheets.indexOf(sheet) + by;
@@ -424,7 +424,8 @@ function Board(props: BoardProps) {
       <footer className="series-foot">
         <div className="series-said" role="status" data-tone={said?.tone}>
           {said?.text}
-          {said?.undo && (
+          {/* Once something else was done, it would undo that. */}
+          {said?.after === doc && (
             <Button
               label="Undo"
               onClick={() => {

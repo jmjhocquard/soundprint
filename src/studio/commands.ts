@@ -82,9 +82,9 @@ export const COMMANDS = {
   },
   remove: {
     ...{ id: 'delete', name: 'Delete', keys: 'Delete' },
-    can: (editor) => objects(editor).some(({ locked }) => !locked),
+    can: (editor) => objects(editor).some(({ id }) => !tree.isLocked(editor.doc, id)),
     run: (editor) => {
-      const ids = objects(editor).flatMap(({ id, locked }) => (locked ? [] : [id]));
+      const ids = objects(editor).flatMap(({ id }) => (tree.isLocked(editor.doc, id) ? [] : [id]));
       editor.edit('Delete', (doc) => tree.remove(doc, ids));
     },
   },
@@ -231,8 +231,12 @@ export interface Press {
  * place is only for keyboards that write no Latin letters, and for a Mac's
  * Option key, which turns them into signs.
  */
-export const letterOf = ({ key, code }: Pick<Press, 'key' | 'code'>): string =>
-  (/^[a-z]$/i.test(key) ? key : (/^Key([A-Z])$/.exec(code)?.[1] ?? '')).toLowerCase();
+export const letterOf = ({ key, code, alt }: Pick<Press, 'key' | 'code' | 'alt'>): string => {
+  if (/^[a-z]$/i.test(key)) return key.toLowerCase();
+  // On Dvorak a semicolon is where others have their Z, and is a semicolon all the same.
+  if (/^[!-~]$/.test(key) && !alt) return '';
+  return (/^Key([A-Z])$/.exec(code)?.[1] ?? '').toLowerCase();
+};
 
 /** Whether a shortcut such as `Mod+Shift+G` was pressed. */
 export function isPressed(keys: string, press: Press): boolean {

@@ -326,7 +326,15 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
             type="button"
             className="layers-left"
             aria-expanded={seeLeft}
-            onClick={() => setApart(!seeLeft)}
+            onClick={() => {
+              setApart(!seeLeft);
+              // What is selected would hold the list open.
+              if (seeLeft) {
+                editor.select(
+                  selection.filter((id) => !left.some(({ object }) => object.id === id)),
+                );
+              }
+            }}
           >
             <CaretRightIcon size={11} weight="bold" />
             Not in this layout
