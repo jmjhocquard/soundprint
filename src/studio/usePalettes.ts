@@ -8,15 +8,21 @@ export const MOST_SAVED = 60;
 const same = (a: NamedPalette, b: NamedPalette) =>
   a.paper === b.paper && a.inks.join() === b.inks.join();
 
-/** Puts palettes in front of those that are kept. Colours that are there already keep the new name. */
-export const withPalettes = (
+/**
+ * Puts palettes in front of those that are kept. Colours that are there already
+ * keep the new name. Nothing that is kept makes room: new ones are left out.
+ */
+export function withPalettes(
   kept: readonly NamedPalette[],
   more: readonly NamedPalette[],
-): NamedPalette[] => {
-  const all: NamedPalette[] = [];
-  for (const one of [...more, ...kept]) if (!all.some((own) => same(own, one))) all.push(one);
-  return all.slice(0, MOST_SAVED);
-};
+): { all: NamedPalette[]; left: number } {
+  const fresh: NamedPalette[] = [];
+  for (const one of more) if (!fresh.some((own) => same(own, one))) fresh.push(one);
+  const rest = kept.filter((one) => !fresh.some((own) => same(own, one)));
+  let room = MOST_SAVED - kept.length;
+  const fitting = fresh.filter((one) => kept.some((own) => same(own, one)) || room-- > 0);
+  return { all: [...fitting, ...rest], left: fresh.length - fitting.length };
+}
 
 let now: readonly NamedPalette[] | null = null;
 const listeners = new Set<() => void>();
@@ -52,7 +58,12 @@ const subscribe = (listener: () => void) => {
 export function usePalettes() {
   return {
     saved: useSyncExternalStore(subscribe, current),
-    save: (more: readonly NamedPalette[]) => keep(withPalettes(current(), more)),
+    /** Says how many did not fit. */
+    save: (more: readonly NamedPalette[]): number => {
+      const { all, left } = withPalettes(current(), more);
+      keep(all);
+      return left;
+    },
     forget: (one: NamedPalette) => keep(current().filter((other) => !same(other, one))),
   };
 }

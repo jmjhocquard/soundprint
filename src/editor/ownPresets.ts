@@ -93,6 +93,11 @@ export const writePresets = (presets: readonly Pick<OwnPreset, 'name' | 'group' 
     presets: presets.map(({ name, group, doc }) => ({ name, group, document: doc })),
   });
 
+export interface ReadPreset extends Pick<OwnPreset, 'name' | 'group' | 'doc'> {
+  /** Some of it could not be read, and was left out. */
+  partly?: true;
+}
+
 const asText = (value: unknown, otherwise = ''): string =>
   (typeof value === 'string' ? value.trim().slice(0, 200) : '') || otherwise;
 
@@ -100,7 +105,7 @@ const asText = (value: unknown, otherwise = ''): string =>
  * Presets from a file: some that were saved, or the look of a whole document.
  * Nothing in it is trusted. Throws nothing, and leaves out what cannot be read.
  */
-export function readPresets(text: string): Pick<OwnPreset, 'name' | 'group' | 'doc'>[] {
+export function readPresets(text: string): ReadPreset[] {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -117,6 +122,13 @@ export function readPresets(text: string): Pick<OwnPreset, 'name' | 'group' | 'd
     // The browser would not read it back.
     if (JSON.stringify(read.doc).length > LIMITS.json) return [];
     const name = asText(one?.name, asText(read.doc.name, 'Preset'));
-    return [{ name, group: asText(one?.group), doc: presetFrom(read.doc, name) }];
+    return [
+      {
+        name,
+        group: asText(one?.group),
+        doc: presetFrom(read.doc, name),
+        ...(read.notes.length > 0 && { partly: true as const }),
+      },
+    ];
   });
 }

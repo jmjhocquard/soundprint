@@ -4,9 +4,9 @@ import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { useId, useRef, useState } from 'react';
-import { NAMED_PALETTES, type NamedPalette, PALETTE_GROUPS } from '../doc/palettes.ts';
+import { NAMED_PALETTES, PALETTE_GROUPS } from '../doc/palettes.ts';
 import type { Palette } from '../doc/types.ts';
-import { fromPicture, fromSound, readPalettes, writePalettes } from '../editor/palettes.ts';
+import { fromPicture, fromSound, readPaletteFile, writePalettes } from '../editor/palettes.ts';
 import { Button, Choice, useHint } from './controls.tsx';
 import { download } from './download.ts';
 import { Item } from './MenuItem.tsx';
@@ -14,7 +14,7 @@ import { PopupTop } from './PopupTop.tsx';
 import { PictureError, readPicture } from './pictures.ts';
 import type { Sound } from './session.ts';
 import { atChosen, useInPlace } from './useBeside.ts';
-import { usePalettes } from './usePalettes.ts';
+import { MOST_SAVED, usePalettes } from './usePalettes.ts';
 
 const keyOf = ({ paper, inks }: Omit<Palette, 'id'>) => [paper, ...inks].join(' ').toLowerCase();
 
@@ -55,6 +55,10 @@ export function PalettePicker({ palette, sound, onChange }: PalettePickerProps) 
   const named = [...saved, ...NAMED_PALETTES].find((one) => keyOf(one) === now);
   const kept = saved.some((one) => keyOf(one) === now);
 
+  const fail = (why: string) => {
+    setSaid('');
+    setProblem(why);
+  };
   const take = (next: Omit<Palette, 'id'>, words: string) => {
     setProblem('');
     setSaid(words);
@@ -64,17 +68,23 @@ export function PalettePicker({ palette, sound, onChange }: PalettePickerProps) 
     try {
       const found = fromPicture(await readPicture(chosen));
       if (found) take(found, `Colours taken from ${chosen.name}.`);
-      else setProblem('Nothing can be seen in that picture.');
+      else fail('Nothing can be seen in that picture.');
     } catch (error) {
-      setProblem(error instanceof PictureError ? error.message : 'That picture could not be read.');
+      fail(error instanceof PictureError ? error.message : 'That picture could not be read.');
     }
   };
   const load = async (chosen: File) => {
-    const text = chosen.size > 2_000_000 ? '' : await chosen.text().catch(() => '');
-    const read = readPalettes(text, chosen.name.replace(/\.[^.]+$/, ''));
-    if (read.length === 0) return setProblem(`There are no colours in ${chosen.name}.`);
-    save(read);
-    take(read[0] as NamedPalette, read.length > 1 ? `${read.length} palettes added.` : 'Added.');
+    const bytes = await chosen.arrayBuffer().catch(() => new ArrayBuffer(0));
+    const read = readPaletteFile(bytes, chosen.name.replace(/\.[^.]+$/, ''));
+    const [first] = read;
+    if (!first) return fail(`There are no colours in ${chosen.name}.`);
+    const left = save(read);
+    const added = read.length - left;
+    const words = added === 1 ? 'One palette added.' : `${added} palettes added.`;
+    take(
+      first,
+      left ? `${words} ${left} did not fit beside yours, which can be ${MOST_SAVED}.` : words,
+    );
   };
   const groups = [
     ...(saved.length ? [{ name: 'Mine', says: 'Kept in this browser.', palettes: saved }] : []),
@@ -129,8 +139,13 @@ export function PalettePicker({ palette, sound, onChange }: PalettePickerProps) 
                             const names = new Set(saved.map(({ name }) => name));
                             let count = 1;
                             while (names.has(`My palette ${count}`)) count++;
-                            save([{ ...palette, id: 'custom', name: `My palette ${count}` }]);
-                            setSaid(`Kept as My palette ${count}.`);
+                            const own = { ...palette, id: 'custom', name: `My palette ${count}` };
+                            if (save([own])) {
+                              fail(`${MOST_SAVED} palettes are kept already. Remove one first.`);
+                            } else {
+                              setProblem('');
+                              setSaid(`Kept as My palette ${count}.`);
+                            }
                           }}
                         />
                         <Menu.Separator className="menu-separator" />
@@ -185,7 +200,7 @@ export function PalettePicker({ palette, sound, onChange }: PalettePickerProps) 
                   ref={file}
                   type="file"
                   hidden
-                  accept=".json,.gpl,.css,.txt,application/json,text/*"
+                  accept=".json,.ase,.gpl,.css,.txt,application/json,text/*"
                   aria-label="Palette file"
                   onChange={({ target }) => {
                     const [chosen] = target.files ?? [];

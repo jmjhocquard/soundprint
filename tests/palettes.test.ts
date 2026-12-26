@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { FEATURE_IDS } from '../src/art/features.ts';
 import { contrast, isColour, toOklab, toOklch } from '../src/doc/colour.ts';
-import { NAMED_PALETTES, PALETTE_GROUPS } from '../src/doc/palettes.ts';
+import { NAMED_PALETTES, type NamedPalette, PALETTE_GROUPS } from '../src/doc/palettes.ts';
 import { readDoc } from '../src/doc/read.ts';
 import type { Palette } from '../src/doc/types.ts';
 import * as edit from '../src/editor/palettes.ts';
+import { readSwatches } from '../src/editor/swatches.ts';
 import { openingDoc } from '../src/studio/start.ts';
+import { MOST_SAVED, withPalettes } from '../src/studio/usePalettes.ts';
 import { PALETTES } from '../src/v1/options.ts';
 import { DEMO_IDS, demoMap, silentMap } from './support/sounds.ts';
 
@@ -20,6 +22,44 @@ const expectSound = ({ paper, inks }: Omit<Palette, 'id'>) => {
   expect(contrast(inks[0] as string, paper)).toBeGreaterThanOrEqual(edit.LEAST_CONTRAST);
 };
 const PLAIN: Palette = { id: 'custom', paper: '#ffffff', inks: ['#112233', '#cc3311', '#2255cc'] };
+
+/** An Adobe Swatch Exchange file. A name alone opens a group. */
+function swatches(blocks: readonly (string | [string, string, readonly number[]])[]): ArrayBuffer {
+  const bytes: number[] = [];
+  const u16 = (value: number) => bytes.push(value >> 8, value & 255);
+  const u32 = (value: number) => {
+    u16(value >>> 16);
+    u16(value & 0xffff);
+  };
+  const name = (text: string) => {
+    u16(text.length + 1);
+    for (const char of `${text}\0`) u16(char.charCodeAt(0));
+  };
+  bytes.push(...Buffer.from('ASEF'));
+  u16(1);
+  u16(0);
+  u32(blocks.length);
+  for (const block of blocks) {
+    if (typeof block === 'string') {
+      u16(0xc001);
+      u32(2 + (block.length + 1) * 2);
+      name(block);
+      continue;
+    }
+    const [model, called, values] = block;
+    u16(1);
+    u32(2 + (called.length + 1) * 2 + 4 + values.length * 4 + 2);
+    name(called);
+    bytes.push(...Buffer.from(model));
+    for (const value of values) {
+      const four = Buffer.alloc(4);
+      four.writeFloatBE(value);
+      bytes.push(...four);
+    }
+    u16(2);
+  }
+  return new Uint8Array(bytes).buffer;
+}
 
 describe('the palettes to start from', () => {
   it('have names of their own, and words can be read in each', () => {
@@ -187,6 +227,59 @@ describe('palettes from files', () => {
       paper: '#ffffff',
       inks: ['#112233'],
     });
+  });
+
+  it('may be written short in JSON too', () => {
+    expect(edit.readPalettes('["#fff","#000","#f00"]')[0]).toMatchObject({ paper: '#ffffff' });
+    expect(edit.readPalettes('{"paper":"#FFF","inks":["#123"]}')[0]).toMatchObject({
+      ...{ paper: '#ffffff', inks: ['#112233'] },
+    });
+  });
+
+  it('come from Adobe swatches, a palette for each group', () => {
+    const file = swatches([
+      ['RGB ', 'Night', [38 / 255, 70 / 255, 83 / 255]],
+      ['Gray', 'White', [1]],
+      'Print shop',
+      ['CMYK', 'Paper', [0, 0, 0, 0]],
+      ['CMYK', 'Red', [0, 1, 1, 0]],
+      ['LAB ', 'Middle', [0.5, 0, 0]],
+    ]);
+    const [loose, group, ...others] = edit.readPaletteFile(file, 'Shore');
+    expect(others).toEqual([]);
+    expect(loose).toMatchObject({ name: 'Shore', paper: '#ffffff', inks: ['#264653'] });
+    expect(group).toMatchObject({ name: 'Print shop', paper: '#ffffff' });
+    expect(group?.inks).toContain('#ff0000');
+    expect(readSwatches(file)).toEqual([
+      { name: '', colours: ['#264653', '#ffffff'] },
+      { name: 'Print shop', colours: ['#ffffff', '#ff0000', '#777777'] },
+    ]);
+    // One that was cut off gives what it has, and never throws.
+    for (let end = 0; end < file.byteLength; end += 3) {
+      expect(() => edit.readPaletteFile(file.slice(0, end), 'Cut')).not.toThrow();
+    }
+    const words = new TextEncoder().encode('#fff #123');
+    expect(edit.readPaletteFile(words.buffer as ArrayBuffer, 'Words')).toHaveLength(1);
+  });
+
+  it('never push out what somebody has saved', () => {
+    const one = (i: number): NamedPalette => ({
+      ...{ id: 'custom', name: `P${i}`, paper: '#ffffff' },
+      inks: [`#${i.toString(16).padStart(6, '0')}`],
+    });
+    const mine = [one(1), one(2)];
+    const { all, left } = withPalettes(
+      mine,
+      Array.from({ length: 80 }, (_, i) => one(i + 2)),
+    );
+    expect(all).toHaveLength(MOST_SAVED);
+    expect(left).toBe(21);
+    expect(all).toContainEqual(one(1));
+    // Colours that are there already take no room, only the new name.
+    const again = withPalettes(all, [{ ...one(2), name: 'Again' }]);
+    expect(again.left).toBe(0);
+    expect(again.all).toHaveLength(MOST_SAVED);
+    expect(again.all[0]?.name).toBe('Again');
   });
 
   it('are none in anything else', () => {

@@ -85,9 +85,11 @@ export class PresetShelf {
     return fresh;
   }
 
-  /** From a file. How many there were. */
-  async bring(text: string): Promise<OwnPreset[]> {
-    return this.add(readPresets(text));
+  /** From a file. `partly` is how many of them could not be read whole. */
+  async bring(text: string): Promise<{ presets: OwnPreset[]; partly: number }> {
+    const read = readPresets(text);
+    const presets = await this.add(read.map(({ partly: _, ...one }) => one));
+    return { presets, partly: read.filter(({ partly }) => partly).length };
   }
 
   async change(id: string, change: Partial<Pick<OwnPreset, 'name' | 'group'>>): Promise<void> {

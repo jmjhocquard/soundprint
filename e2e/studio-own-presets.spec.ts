@@ -52,8 +52,11 @@ test('makes a preset of a sheet, and keeps, groups, uses and passes it on', asyn
   expect(file.name).toBe('boat-trip.soundprint-preset.json');
   await choose(studio, 'Boat trip', 'Delete');
   await expect(browser(studio).getByText('Boat trip was deleted.')).toBeVisible();
-  await browser(studio).getByRole('button', { name: 'Undo', exact: true }).click();
+  // The keyboard goes on in the window, not behind it.
+  await expect(browser(studio).getByRole('button', { name: 'Undo', exact: true })).toBeFocused();
+  await studio.keyboard.press('Enter');
   await expect(card(studio, 'Boat trip')).toHaveCount(1);
+  await expect(card(studio, 'Boat trip').locator('.preset-card')).toBeFocused();
 
   // Another sheet after a reload.
   await browser(studio).getByRole('button', { name: 'Close' }).click();

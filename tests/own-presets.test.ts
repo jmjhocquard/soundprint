@@ -143,6 +143,9 @@ describe('a file of presets', () => {
     const doc = presetFrom(worked(), 'Mine');
     const list = [{ name: 'Mine', group: 'Label work', doc }];
     expect(readPresets(writePresets(list))).toEqual(list);
+    // One with a drawing nobody knows is read in part, and says so.
+    const odd = writePresets(list).replace(/"family":"[a-z]+"/, '"family":"nothing"');
+    expect(readPresets(odd)[0]?.partly).toBe(true);
   });
 
   it('can also be a document, of which only the look is taken', () => {

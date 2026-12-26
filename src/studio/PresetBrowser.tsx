@@ -107,7 +107,10 @@ function Browser({ session, shelf, onUse, search, keep, onKeep, onClose }: Brows
   const [said, setSaid] = useState('');
   const [gone, setGone] = useState<OwnPreset | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  const undo = useRef<HTMLButtonElement>(null);
   useEffect(() => void shelf.load(), [shelf]);
+  // What had the focus went with the preset, and Tab would go on behind the window.
+  useEffect(() => void (gone && undo.current?.focus()), [gone]);
   const groups = useMemo(() => presetsFor(wish, mine), [wish, mine]);
   const found = groups.flatMap(({ presets }) => presets);
   const tab = found.some(({ id }) => id === stop) ? stop : found[0]?.id;
@@ -130,16 +133,19 @@ function Browser({ session, shelf, onUse, search, keep, onKeep, onClose }: Brows
   const bring = async (files: readonly File[]) => {
     let last: OwnPreset | undefined;
     let count = 0;
+    let broken = 0;
     for (const one of files) {
-      const come = one.size > 100_000_000 ? [] : await shelf.bring(await one.text());
-      count += come.length;
-      last = come[0] ?? last;
+      if (one.size > 100_000_000) continue;
+      const { presets, partly } = await shelf.bring(await one.text());
+      count += presets.length;
+      broken += partly;
+      last = presets[0] ?? last;
     }
     if (last) showOwn(last);
     say(
       count === 0
         ? 'There is no preset in that file.'
-        : `${count === 1 ? 'One preset' : `${count} presets`} added.`,
+        : `${count === 1 ? 'One preset' : `${count} presets`} added.${broken ? ` ${count === 1 ? 'Parts of it' : `Parts of ${broken}`} could not be read and were left out.` : ''}`,
     );
   };
   const rename = async (own: OwnPreset, text: string) => {
@@ -283,10 +289,16 @@ function Browser({ session, shelf, onUse, search, keep, onKeep, onClose }: Brows
               {said}
               {gone && (
                 <Button
+                  ref={undo}
                   label="Undo"
                   onClick={async () => {
                     await shelf.restore(gone);
                     say('');
+                    requestAnimationFrame(() =>
+                      list.current
+                        ?.querySelector<HTMLElement>(`[data-preset="${CSS.escape(gone.id)}"]`)
+                        ?.focus(),
+                    );
                   }}
                 />
               )}

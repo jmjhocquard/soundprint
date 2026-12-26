@@ -9,6 +9,7 @@ import * as type from '../src/editor/type.ts';
 import { CATALOGUE, FAMILIES } from '../src/fonts/catalogue.ts';
 import {
   COLLECTIONS,
+  canWrite,
   choose,
   foundriesOf,
   NO_WISH,
@@ -313,5 +314,18 @@ describe('a font on the sheet', () => {
     );
     const { shown } = await session.complete();
     expect(shown.notices.filter(({ kind }) => kind === 'font')).toEqual([]);
+  });
+});
+
+describe('the samples of the fonts', () => {
+  it('know which words a font has no letters for', () => {
+    expect(canWrite(known('anton'), 'Night, 1984!')).toBe(true);
+    expect(canWrite(known('anton'), 'ليلة')).toBe(false);
+    expect(canWrite(known('anton'), 'Night ночь')).toBe(
+      known('anton').scripts.includes('cyrillic'),
+    );
+    expect(canWrite(known('noto-sans-sc'), '夜')).toBe(true);
+    // A file of one's own says nothing about its scripts, so it is tried.
+    expect(canWrite({ scripts: [] }, 'ليلة')).toBe(true);
   });
 });

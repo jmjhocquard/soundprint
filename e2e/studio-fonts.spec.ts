@@ -221,3 +221,30 @@ test.describe('in the browser of somebody else', () => {
     await stage(studio).focus();
   });
 });
+
+test('says which fonts lack the letters of somebody’s words', async ({ studio }) => {
+  await open(studio);
+  await browser(studio).getByRole('searchbox', { name: 'Search fonts' }).fill('anton');
+  await browser(studio).getByLabel('Your own words').fill('ليلة');
+  await expect(samples(studio).first()).toHaveText(/^Lacks these letters\./);
+  await browser(studio).getByLabel('Your own words').fill('Night');
+  await expect(samples(studio).first()).toHaveText('Night');
+  await shown(studio);
+});
+
+test.describe('without a connection', () => {
+  test.use({ expected: [/Failed request|Failed to load|ERR_|NetworkError|downloadable font/] });
+
+  test('fetches a font for its sample again once there is one', async ({ studio }) => {
+    await open(studio);
+    await browser(studio).getByRole('searchbox', { name: 'Search fonts' }).fill('fraunces');
+    await studio.route(/fraunces/, (route) => route.abort());
+    const words = browser(studio).getByLabel('Your own words');
+    await words.fill('Night');
+    await expect(samples(studio).first()).toHaveText('This font could not be loaded.');
+    await studio.unroute(/fraunces/);
+    await studio.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(samples(studio).first()).toHaveText('Night');
+    await expect(samples(studio).first()).toHaveAttribute('data-state', 'ready');
+  });
+});

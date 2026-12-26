@@ -1297,7 +1297,8 @@ input[aria-invalid="true"] {
   object-position: left;
 }
 .browser-sample {
-  overflow: hidden;
+  /* Accents and tails may reach out of the line. */
+  overflow-x: clip;
   line-height: 1.4;
   white-space: nowrap;
   overflow-wrap: anywhere;
@@ -1349,7 +1350,7 @@ input[aria-invalid="true"] {
   gap: 12px;
   min-height: 176px;
   padding-block: 4px;
-  overflow: hidden;
+  overflow-x: clip;
 }
 .browser-large .browser-sample {
   line-height: 1.25;
@@ -2477,10 +2478,8 @@ input[aria-invalid="true"] {
 }
 .preset-tile-name {
   margin-top: 4px;
-  overflow: hidden;
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .preset-tile:focus-visible {
   outline-offset: 3px;
@@ -3212,7 +3211,30 @@ input[aria-invalid="true"] {
 /* Without their patch of colour, lists would look like plain words. */
 @media (forced-colors: active) {
   .pick-field,
-  .sound-choice {
+  .sound-choice,
+  .words-field textarea,
+  .browser-words,
+  .browser-search,
+  .num {
     border: 1px solid ButtonBorder;
+  }
+  .tab {
+    border-bottom: 3px solid Canvas;
+  }
+  .tab[data-active] {
+    border-bottom-color: Highlight;
+  }
+  .dock button[aria-pressed="true"],
+  .browser-shelf[aria-pressed="true"],
+  .browser-row[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+/* The names of the fonts are drawings in black. */
+@media (forced-colors: active) and (prefers-color-scheme: dark) {
+  .fonts-item img,
+  .browser-name {
+    filter: invert(1);
   }
 }
