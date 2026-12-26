@@ -90,28 +90,26 @@ test('puts a preset on the sheet in one step, and keeps the words and what was a
 });
 
 test('offers to undo a preset only where it changed the sheet', async ({ studio }) => {
-  const wear = async () => {
+  const message = studio.locator('.message').filter({ hasText: 'Quartet is on the sheet.' });
+  /** Reads the message at once, since it goes by itself, and closes it. */
+  const wear = async (): Promise<number> => {
     await open(studio);
     await search(studio).fill('quartet');
     await card(studio, 'quartet').click();
-    await expect(browser(studio)).toBeHidden();
+    await expect(message).toBeVisible();
+    const ways = await message.getByRole('button', { name: 'Undo', exact: true }).count();
+    await message.getByRole('button', { name: 'Close' }).click();
+    await expect(message).toBeHidden();
     await settled(studio);
+    return ways;
   };
-  const message = studio.locator('.message').filter({ hasText: 'Quartet is on the sheet.' });
-  const undo = message.getByRole('button', { name: 'Undo', exact: true });
-  await wear();
-  await expect(undo).toBeVisible();
+  expect(await wear()).toBe(1);
   await openPanel(studio, 'Settings');
   await openPart(studio, 'Words');
   await studio.getByRole('textbox', { name: 'Title', exact: true }).fill('Kept');
   await settled(studio);
-  await expect(undo).toBeHidden();
-  await message.getByRole('button', { name: 'Close' }).click();
-  // The sheet has it already, so an undo would take the title. The message is read
-  // once: it goes by itself, and nothing would be left to find in it.
-  await wear();
-  await expect(message).toBeVisible();
-  expect(await undo.count()).toBe(0);
+  // The sheet has it already, so an undo would take the title.
+  expect(await wear()).toBe(0);
   expect((await documentOf(studio)).details.title).toBe('Kept');
 });
 
