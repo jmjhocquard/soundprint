@@ -2,7 +2,10 @@ import { useEffect } from 'react';
 import { ALONE } from './keys.ts';
 
 /** The parts of the window, in the order F6 goes through them. */
-const PARTS = ['.header', '.desk-side', '.desk-stage', '.desk-sound', '.desk-inspector', '.dock'];
+const PARTS = [
+  ...['.header', '.desk-sound', '.desk-tools', '.desk-stage'],
+  ...['.desk-side', '.desk-inspector', '.dock'],
+];
 const STOPS =
   'button:not(:disabled):not([tabindex="-1"]), input:not(:disabled), textarea, [tabindex="0"]';
 

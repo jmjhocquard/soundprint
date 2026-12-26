@@ -9,7 +9,7 @@ import { Passage } from '../../art/passage.ts';
 import type { ArtObject } from '../../doc/types.ts';
 import * as steer from '../../editor/mappings.ts';
 import { Button, Fader, Toggle } from '../controls.tsx';
-import { Num, Pick, Section } from '../fields.tsx';
+import { More, Num, Pick, Section } from '../fields.tsx';
 import type { Session } from '../session.ts';
 
 interface SteeringProps {
@@ -226,11 +226,7 @@ function Steered(props: SteeredProps) {
             {...{ min: -1, max: 1, step: 0.05 }}
             onChange={(curve) => onChange({ curve }, 'curve')}
           />
-          <details className="steered-more">
-            <summary>
-              <CaretRightIcon size={11} weight="bold" />
-              Finer control
-            </summary>
+          <More title="Finer control">
             <div className="steered-body">
               <div className="nums">
                 {percent('Starts at', 'Below this nothing changes any more.', 0)}
@@ -280,7 +276,7 @@ function Steered(props: SteeredProps) {
                 onChange={(on) => onChange({ off: on ? undefined : true })}
               />
             </div>
-          </details>
+          </More>
           <Button
             className="hold"
             label="Start over"

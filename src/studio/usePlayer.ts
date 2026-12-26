@@ -9,6 +9,8 @@ export interface Player {
   /** Share of the whole sound, 0 to 1. */
   seek(time: number): void;
   now(): number;
+  /** Tells when somebody moves the playhead. Returns what ends that. */
+  onSeek(listener: () => void): () => void;
 }
 
 /** How a person listens. It belongs to them, not to the document. */
@@ -41,6 +43,7 @@ export function usePlayer(
   /** Play was pressed and nothing has stopped it since. Loading may still be under way. */
   const wanted = useRef(false);
   const retries = useRef(0);
+  const [listeners] = useState(() => new Set<() => void>());
 
   useEffect(() => {
     if (!url) return;
@@ -52,8 +55,8 @@ export function usePlayer(
     audio.current = element;
     position.current = bounds.current.from;
     setFailed(false);
-    const listeners = new AbortController();
-    const { signal } = listeners;
+    const heeded = new AbortController();
+    const { signal } = heeded;
     element.addEventListener(
       'pause',
       () => {
@@ -108,7 +111,7 @@ export function usePlayer(
       { signal },
     );
     return () => {
-      listeners.abort();
+      heeded.abort();
       clearTimeout(timer);
       element.pause();
       element.removeAttribute('src');
@@ -165,8 +168,16 @@ export function usePlayer(
       const target = Math.min(to - 0.001, Math.max(from, time));
       position.current = target;
       if (audio.current) audio.current.currentTime = target * duration;
+      for (const listener of listeners) listener();
     },
-    [duration],
+    [duration, listeners],
+  );
+  const onSeek = useCallback(
+    (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    [listeners],
   );
 
   const toggle = useCallback(() => {
@@ -198,5 +209,5 @@ export function usePlayer(
     const { from, to } = bounds.current;
     return position.current < from || position.current > to ? from : position.current;
   }, []);
-  return { playing, failed, toggle, seek, now };
+  return { playing, failed, toggle, seek, now, onSeek };
 }

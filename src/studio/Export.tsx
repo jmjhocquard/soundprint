@@ -1,6 +1,6 @@
 import { Popover } from '@base-ui/react/popover';
 import { ExportIcon } from '@phosphor-icons/react/dist/csr/Export';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { inUnit } from '../doc/formats.ts';
 import type { View } from '../editor/editor.ts';
 import { canPack } from '../output/photo.ts';
@@ -31,12 +31,15 @@ import {
 } from './files.ts';
 import { NotReadyError, type Session } from './session.ts';
 import { Unprinted } from './Unprinted.tsx';
+import { useOffSheet } from './useBeside.ts';
 
 interface ExportProps {
   session: Session;
   view: View;
   open: boolean;
   onOpen(open: boolean): void;
+  /** Pixels of height that it has while it is open. */
+  onTall(pixels: number): void;
   /** How it ended, when that can no longer be read here because the panel was closed. */
   onEnd(text: string, failed: boolean): void;
   /** Goes on to films. */
@@ -45,7 +48,20 @@ interface ExportProps {
 
 type Said = { tone: 'busy' | 'done' | 'failed'; text: string };
 
-export function Export({ session, view, open, onOpen, onEnd, onFilm }: ExportProps) {
+export function Export({ session, view, open, onOpen, onTall, onEnd, onFilm }: ExportProps) {
+  const place = useOffSheet(8);
+  const panel = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (!element) return;
+      const observer = new ResizeObserver(() => onTall(element.offsetHeight));
+      observer.observe(element);
+      return () => {
+        observer.disconnect();
+        onTall(0);
+      };
+    },
+    [onTall],
+  );
   const { doc, shown } = view;
   const { page } = doc;
   const { scene } = shown;
@@ -165,8 +181,8 @@ export function Export({ session, view, open, onOpen, onEnd, onFilm }: ExportPro
         <span>Export</span>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner className="popup-positioner" sideOffset={8} align="end">
-          <Popover.Popup className="popup export">
+        <Popover.Positioner className="popup-positioner" {...place}>
+          <Popover.Popup ref={panel} className="popup export">
             <Popover.Title className="popup-title">Export</Popover.Title>
             <Choices className="export-choices" disabled={busy}>
               <Pick<string>

@@ -4,7 +4,8 @@ import { type RefObject, useEffect } from 'react';
 const CONTROLS =
   'button:not(:disabled), input:not(:disabled), textarea, select, a[href], [tabindex]';
 /** Parts of the window that stay when what is in them goes. */
-const PARTS = '.desk-inspector, .desk-side, .desk-sound, .messages, .header, .desk-stage';
+const PARTS =
+  '.desk-inspector, .desk-side, .desk-sound, .desk-tools, .messages, .header, .desk-stage';
 
 interface Last {
   element: Element;

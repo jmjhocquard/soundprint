@@ -6,7 +6,7 @@ Open a track, a field recording or a voice memo. Soundprint measures it, draws i
 
 **[Open the studio](https://jmjhocquard.github.io/soundprint/)** · [Guide](docs/guide.md) · [What changed](CHANGELOG.md)
 
-![The studio on a desktop screen: a poster in the middle, its layers on the left, settings on the right and the sound underneath](docs/screenshots/desktop.png)
+![The studio on a desktop screen: a poster hanging from the sound that is printed along the top, with its presets and settings in a column on the right](docs/screenshots/desktop.png)
 
 ## Drawn from the sound
 
@@ -30,7 +30,7 @@ Any setting of a drawing can follow what happens in the sound: loudness, bass, t
 
 All under free licences, sorted by style, job, foundry and language, and shown in your own words. Variable axes, OpenType features, text on curves. Arabic, Hebrew, Devanagari, Japanese and many other scripts are set as they should be. You can add font files of your own.
 
-![The font browser, showing a title in many typefaces](docs/screenshots/fonts.png)
+![The font browser: every typeface in its own letters, and the chosen one with the title of the sheet](docs/screenshots/fonts.png)
 
 [The list of fonts](docs/fonts.md) names the designers, the licence and the source of each.
 
@@ -47,7 +47,7 @@ All under free licences, sorted by style, job, foundry and language, and shown i
 
 <p>
   <img src="docs/screenshots/tablet.png" height="420" alt="The studio on a tablet, with the settings under the sheet" />
-  <img src="docs/screenshots/mobile.png" height="420" alt="The studio on a phone, with the sheet above a panel of settings" />
+  <img src="docs/screenshots/mobile.png" height="420" alt="The studio on a phone: the sound in one line at the top, and the poster hanging from it" />
 </p>
 
 It works on phones and tablets too, with a finger, a mouse or only a keyboard.
@@ -78,7 +78,7 @@ pnpm install
 pnpm dev        # http://localhost:4332/soundprint/
 ```
 
-`pnpm check` runs every check: lint, types, unit tests, build, and browser tests in Chromium, Firefox, WebKit and on an emulated phone. The build is a folder of static files. [Development](docs/development.md) explains the rest, [how it is built](docs/architecture.md) describes the code, and [the decisions](docs/decisions) say why it is so. [Contributions](CONTRIBUTING.md) are welcome.
+`pnpm check` runs every check: lint, types, unit tests, build, and browser tests in Chromium, Firefox, WebKit and on an emulated phone. The build is a folder of static files. [Development](docs/development.md) explains the rest, [how it is built](docs/architecture.md) describes the code, [the design system](DESIGN.md) describes the look of the studio, and [the decisions](docs/decisions) say why it is so. [Contributions](CONTRIBUTING.md) are welcome.
 
 ## Credits
 

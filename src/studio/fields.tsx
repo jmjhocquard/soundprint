@@ -1,3 +1,4 @@
+import { Collapsible } from '@base-ui/react/collapsible';
 import { NumberField } from '@base-ui/react/number-field';
 import { Select } from '@base-ui/react/select';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
@@ -23,6 +24,8 @@ interface NumProps {
   hint?: string;
   /** A sign or a few letters in front of the number, instead of the label above it. */
   sign?: ReactNode;
+  /** With its label at the left, on the line of the other values. */
+  across?: boolean;
   unit?: string;
   digits?: number;
   step?: number;
@@ -38,6 +41,7 @@ export function Num({
   value,
   hint,
   sign,
+  across,
   unit,
   digits = 1,
   step = 1,
@@ -53,7 +57,12 @@ export function Num({
   const fresh = useRef(false);
   const bounds = { ...(min !== undefined && { min }), ...(max !== undefined && { max }) };
   return (
-    <div className="num" data-hint={hint} data-sign={sign !== undefined || undefined}>
+    <div
+      className="num"
+      data-hint={hint}
+      data-sign={sign !== undefined || undefined}
+      data-across={across}
+    >
       <label htmlFor={id}>
         {sign === undefined ? (
           label
@@ -251,40 +260,101 @@ export const GoToPart = createContext<(part: Part) => void>(() => {});
 interface SectionProps {
   title: string;
   part: Part;
+  /** Nothing else is in its part, whose tab has said already what it is. */
+  lone?: boolean;
   /** Closed ones hold what is seldom needed. */
   open?: boolean;
-  /** Beside the title. */
+  /** Beside the title while it is open. */
   extra?: ReactNode;
+  /** Beside the title, folded or not. */
+  always?: ReactNode;
+  /** What is in it, in a few words, while it is folded away. */
+  summary?: string;
+  /** What its fold is remembered by. The title, if nothing else. */
+  id?: string;
   children: ReactNode;
 }
 
 const remembered = new Map<string, boolean>();
 
 /** Settings that belong together. They can be folded away, and stay so for the next object too. */
-export function Section({ title, part, open = true, extra, children }: SectionProps) {
+export function Section({
+  title,
+  part,
+  lone = false,
+  open = true,
+  extra,
+  always,
+  summary,
+  id: key = title,
+  children,
+}: SectionProps) {
   const id = useId();
   const current = useContext(OpenPart);
-  const [shown, setShown] = useState(remembered.get(title) ?? open);
-  const toggle = () => {
-    remembered.set(title, !shown);
-    setShown(!shown);
-  };
+  const [shown, setShown] = useState(remembered.get(key) ?? open);
   if (current !== null && current !== part) return null;
+  if (lone && current !== null) {
+    return (
+      <section className="section section-lone" aria-labelledby={id}>
+        <h2 id={id} className="unseen">
+          {title}
+        </h2>
+        <div className="section-body">{children}</div>
+      </section>
+    );
+  }
   return (
-    <section className="section" aria-labelledby={id}>
+    <Collapsible.Root
+      render={<section aria-labelledby={id} />}
+      className="section"
+      open={shown}
+      onOpenChange={(next) => {
+        remembered.set(key, next);
+        setShown(next);
+      }}
+    >
       <div className="section-head">
         <h2 id={id}>
-          <button type="button" aria-expanded={shown} onClick={toggle}>
-            <CaretRightIcon size={11} weight="bold" />
+          <Collapsible.Trigger>
             {title}
-          </button>
+            <CaretRightIcon size={10} weight="bold" />
+          </Collapsible.Trigger>
         </h2>
+        {!shown && summary && (
+          <span className="section-summary" title={summary}>
+            {summary}
+          </span>
+        )}
         {shown && extra}
+        {always}
       </div>
-      {shown && <div className="section-body">{children}</div>}
-    </section>
+      <Fold>{children}</Fold>
+    </Collapsible.Root>
   );
 }
+
+/** What a heading folds away. It opens and closes at the pace of `--move`. */
+const Fold = ({ children }: { children: ReactNode }) => (
+  <Collapsible.Panel className="fold">
+    <div className="section-body">{children}</div>
+  </Collapsible.Panel>
+);
+
+interface MoreProps {
+  title: string;
+  children: ReactNode;
+}
+
+/** What few people need, folded away inside a group. */
+export const More = ({ title, children }: MoreProps) => (
+  <Collapsible.Root>
+    <Collapsible.Trigger className="more">
+      <CaretRightIcon size={11} weight="bold" />
+      {title}
+    </Collapsible.Trigger>
+    <Collapsible.Panel className="fold">{children}</Collapsible.Panel>
+  </Collapsible.Root>
+);
 
 interface NameFieldProps {
   label: string;

@@ -19,8 +19,11 @@ export function useTapeZoom(
   /** The width of the whole tape. */
   width: number,
   now: () => number,
+  /** Folded, it shows the whole sound. Its length comes back when it is unfolded. */
+  folded: boolean,
 ) {
-  const [zoom, setZoom] = useState(1);
+  const [chosen, setZoom] = useState(1);
+  const zoom = folded ? 1 : chosen;
   const [sight, setSight] = useState<Sight>({ from: 0, to: 1 });
   /** What stays where it is while the length changes: a time, and its place in the window. */
   const held = useRef<{ time: number; at: number } | null>(null);
@@ -53,7 +56,7 @@ export function useTapeZoom(
     (next: number, x?: number) => {
       const [window_, inner] = [frame.current, tape.current];
       const zoomed = Math.min(MOST, Math.max(1, next));
-      if (!window_ || !inner || zoomed === zoom) return;
+      if (folded || !window_ || !inner || zoomed === zoom) return;
       const [outer, long] = [window_.getBoundingClientRect(), inner.getBoundingClientRect()];
       if (x !== undefined) {
         held.current = { time: (x - long.left) / long.width, at: x - outer.left };
@@ -65,7 +68,7 @@ export function useTapeZoom(
       }
       setZoom(zoomed);
     },
-    [frame, tape, zoom, now],
+    [frame, tape, zoom, now, folded],
   );
 
   // Ctrl and the wheel, which is also what two fingers on a touchpad send.

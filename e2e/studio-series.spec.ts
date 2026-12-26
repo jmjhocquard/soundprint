@@ -84,7 +84,7 @@ const album = [
 
 /** What may differ lies in a fold on small screens. */
 async function unfold(page: Page): Promise<void> {
-  const fold = dialog(page).locator('.series-rail summary');
+  const fold = dialog(page).locator('.series-rail .more');
   if (await fold.isVisible()) await fold.click();
 }
 

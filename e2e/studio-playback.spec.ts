@@ -1,11 +1,11 @@
 import type { Locator, Page } from '@playwright/test';
-import { bar, choice, clock, documentOf, drawFrom, toneFile } from './sound.ts';
+import { bar, choice, clock, documentOf, drawFrom, player, toneFile } from './sound.ts';
 import { expect, HOME, openPanel, settled, test } from './studio.ts';
 
 test.use({ panel: 'Sound' });
 
-const play = (page: Page) => bar(page).getByRole('button', { name: 'Play', exact: true });
-const pause = (page: Page) => bar(page).getByRole('button', { name: 'Pause' });
+const play = (page: Page) => player(page).getByRole('button', { name: 'Play', exact: true });
+const pause = (page: Page) => player(page).getByRole('button', { name: 'Pause' });
 
 test('goes to a place in the sound', async ({ studio }) => {
   await play(studio).click();
@@ -65,7 +65,7 @@ test('plays a passage once, more quietly or not at all, and keeps the choice', a
   await drawFrom(page, toneFile());
   // Nothing plays that nobody has started.
   expect(await heard()).toEqual({ volume: 1, muted: false, playing: 0 });
-  await bar(page).getByRole('button', { name: 'Listening', exact: true }).click();
+  await player(page).getByRole('button', { name: 'Listening', exact: true }).click();
   const popup = page.getByRole('dialog', { name: 'Listening' });
   await popup.getByRole('textbox', { name: 'Volume, exact value' }).fill('40');
   await expect.poll(heard).toMatchObject({ volume: 0.4, muted: false });
@@ -73,7 +73,7 @@ test('plays a passage once, more quietly or not at all, and keeps the choice', a
   await popup.getByRole('switch', { name: 'Repeat' }).click();
   await expect.poll(heard).toMatchObject({ volume: 0.4, muted: true });
   await page.keyboard.press('Escape');
-  await expect(bar(page).getByRole('button', { name: 'Listening, muted' })).toBeVisible();
+  await expect(player(page).getByRole('button', { name: 'Listening, muted' })).toBeVisible();
 
   await bar(page).getByRole('slider', { name: 'Passage end' }).fill('0.5');
   await settled(page);

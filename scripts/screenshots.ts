@@ -99,7 +99,7 @@ async function wear(page: Page, preset: string): Promise<void> {
   await settled(page);
 }
 
-/** Closes the message that lies over the foot of the sheet. */
+/** Closes the message beside the sheet. */
 async function dismiss(page: Page): Promise<void> {
   const message = page.locator('.message').filter({ hasText: 'is on the sheet' });
   await message.getByRole('button', { name: 'Close' }).click();
@@ -172,7 +172,7 @@ async function print(posters: readonly Poster[], height: number): Promise<Buffer
   let playing = 'Ballast';
   for (const { preset, sound, ...words } of posters) {
     if (sound !== playing) {
-      const bar = page.getByRole('region', { name: 'Playback and passage' });
+      const bar = page.getByRole('region', { name: 'Passage', exact: true });
       await bar.getByRole('button', { name: new RegExp(playing) }).click();
       await page.getByRole('menuitem', { name: new RegExp(`^${sound}`) }).click();
       // The sheet before it stays in use until the new sound is measured.
@@ -263,6 +263,8 @@ if (wants('screens')) {
 
   await page.setViewportSize({ width: 820, height: 1180 });
   await settled(page);
+  // Escape by key leaves a ring around the button that opened the fonts.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.screenshot({ path: out('tablet') });
   await page.close();
 

@@ -37,13 +37,11 @@ interface InspectorProps {
   hidden: boolean;
   /** In the first line, beside the name of what is selected. */
   end?: ReactNode;
-  /** Under the settings. */
-  foot?: ReactNode;
 }
 
 /** The settings of whatever is selected, or of the sheet when nothing is. */
 export function Inspector(props: InspectorProps) {
-  const { session, view, moment, onPicture, onFilm, hidden, end, foot } = props;
+  const { session, view, moment, onPicture, onFilm, hidden, end } = props;
   const { editor } = session;
   const { doc, shown, selection } = view;
   const objects = selection.flatMap((id) => find(doc, id) ?? []);
@@ -79,9 +77,16 @@ export function Inspector(props: InspectorProps) {
         : doc.name || 'Sheet';
 
   return (
-    <aside className="desk-inspector" aria-label="Settings" hidden={hidden} {...holding(editor)}>
+    <aside
+      className="desk-inspector"
+      aria-label="Settings"
+      data-of={kind ?? 'several'}
+      hidden={hidden}
+      {...holding(editor)}
+    >
       <div className="panel-top">
-        <h2 className="inspector-title" title={title} tabIndex={-1}>
+        {/* Its tabs say that these are the settings of the sheet, and the header says which one it is. */}
+        <h2 className={kind === 'sheet' ? 'unseen' : 'inspector-title'} title={title} tabIndex={-1}>
           {title}
         </h2>
         {end}
@@ -101,6 +106,7 @@ export function Inspector(props: InspectorProps) {
                   {name}
                 </Tabs.Tab>
               ))}
+              <Tabs.Indicator className="tab-ink" />
             </Tabs.List>
           )}
           <GoToPart value={goTo}>
@@ -129,7 +135,6 @@ export function Inspector(props: InspectorProps) {
           </GoToPart>
         </Tabs.Root>
       </OpenPart>
-      {foot}
     </aside>
   );
 }

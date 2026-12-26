@@ -54,6 +54,12 @@ describe('what a sheet can hold', () => {
     expect(refused).toHaveBeenCalledTimes(1);
     expect(editor.view.selection).toEqual(['last0']);
     expect(editor.doc.objects).toHaveLength(LIMITS.objects);
+    // Whoever makes an edit is told too, and one that changes nothing is not refused.
+    const full = editor.doc;
+    const over = [...full.objects, ...shapes(1, 'over')];
+    expect(editor.edit('Add', (doc) => ({ ...doc, objects: over }))).toBe(false);
+    expect(editor.edit('Nothing', (doc) => ({ ...doc }))).toBe(true);
+    expect(editor.doc).toBe(full);
     const back = readDoc(JSON.parse(JSON.stringify(editor.doc)));
     expect(back.ok && back.doc.objects).toHaveLength(LIMITS.objects);
   });

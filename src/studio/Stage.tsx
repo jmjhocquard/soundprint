@@ -20,6 +20,7 @@ import {
   type Camera,
   fitted,
   held,
+  type Insets,
   nextStop,
   panned,
   toPage,
@@ -34,9 +35,11 @@ import {
   type Tool,
   type Touch,
 } from './hand.ts';
+import { Neck } from './Neck.tsx';
 import { Overlay } from './Overlay.tsx';
 import { Rulers } from './Rulers.tsx';
 import { RULER } from './ruler.ts';
+import type { TapeSpot } from './throat.ts';
 import { useSize } from './useSize.ts';
 import { Words } from './Words.tsx';
 
@@ -77,6 +80,12 @@ export interface StageProps {
   onGuide(): void;
   /** Whether each press adds to the selection, for those who cannot hold Shift. */
   several: boolean;
+  /** Where the sound lies above, which the sheet is a piece of. Null when it does not. */
+  spot: TapeSpot | null;
+  /** A phone or a tablet, where the sheet gets all the room there is. */
+  small: boolean;
+  /** Pixels at the foot of the window that something lies over. */
+  covered: number;
   /** Only the picture, without anything to work on it. */
   clean: boolean;
   length(millimetres: number): string;
@@ -90,6 +99,16 @@ export interface StageProps {
   children?: React.ReactNode;
 }
 
+/** Around the sheet when all of it is seen. The paper of the sound comes down to its top edge. */
+const INSETS: Insets = { top: 40, foot: 40, sides: 24, hang: 80 };
+/** At the foot, where the line of hints stands beside the sheet and not under it. */
+const FOOT = 16;
+/** Pixels beside the sheet that the hints need for that. */
+const HINTS = 200;
+const SMALL: Insets = { top: 24, foot: 8, sides: 12, hang: 64 };
+/** The least height that is worth lifting the sheet into. */
+const LEAST_ABOVE = 120;
+/** Around a part of it, and around the sheet in a preview. */
 const INSET = 32;
 /** Pixels that an arrow key moves the view by. */
 const PAN = 40;
@@ -103,17 +122,46 @@ export function Stage(props: StageProps) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const size = useSize(root);
+  /** Its left edge in the window, and what is under it there. */
+  const [{ left, under }, setPlace] = useState({ left: 0, under: 0 });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: it moves only when it gets another size
+  useLayoutEffect(() => {
+    const bounds = root.current?.getBoundingClientRect();
+    if (bounds) setPlace({ left: bounds.left, under: window.innerHeight - bounds.bottom });
+  }, [size]);
   /** Null fits the sheet to the stage, however either of them changes. */
   const [chosen, setChosen] = useState<Camera | null>(null);
   const [marks, setMarks] = useState<Marks>(NO_MARKS);
   const [cursor, setCursor] = useState('default');
   const whole = { x: 0, y: 0, width: page.width, height: page.height };
-  const inset =
-    Math.min(INSET, Math.min(size.width, size.height) * 0.06) + (rulers ? RULER / 2 : 0);
+  const around = props.small ? SMALL : INSETS;
+  const ruler = rulers ? RULER : 0;
+  const over = Math.max(0, props.covered - under);
+  /** The sheet stays in sight above what lies over the foot, unless hardly anything is left there. */
+  const lifted = size.height - over >= LEAST_ABOVE ? over : 0;
+  const inset = clean
+    ? Math.min(INSET, Math.min(size.width, size.height) * 0.06)
+    : {
+        ...around,
+        top: around.top + ruler,
+        foot: around.foot + lifted,
+        sides: around.sides + ruler,
+        // Without the sound above it, it lies in the middle.
+        ...(!props.spot && { hang: undefined }),
+      };
   const ready = size.width > 0 && size.height > 0;
+  const low = typeof inset === 'object' && !props.small && { ...inset, foot: FOOT };
+  const lower = low && fitted(size, whole, low);
+  const fit = lower && lower.x >= HINTS ? lower : fitted(size, whole, inset);
   // A panel can take the room where the sheet was.
-  const camera = chosen ? (ready ? held(chosen, size, page) : chosen) : fitted(size, whole, inset);
+  const camera = chosen ? (ready ? held(chosen, size, page) : chosen) : fit;
   const { scale, x, y } = camera;
+  /** All of the sheet is in sight, with room for a frame around it. */
+  const framed =
+    x >= 4 &&
+    y >= 4 &&
+    x + page.width * scale <= size.width - 4 &&
+    y + page.height * scale <= size.height - 4;
 
   const place = (next: Camera) => setChosen(held(next, size, page));
   const middle = () => [size.width / 2, size.height / 2] as const;
@@ -226,9 +274,16 @@ export function Stage(props: StageProps) {
     context.restore();
     element.dataset.drawn = 'true';
   });
+  const drawn = useRef(size);
   // biome-ignore lint/correctness/useExhaustiveDependencies: each of these changes what is seen
   useLayoutEffect(() => {
-    paint();
+    // In another size the drawing there is would be shown stretched until the next frame.
+    if (drawn.current !== size && canvas.current && ready) {
+      drawn.current = size;
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+      draw(canvas.current);
+    } else paint();
   }, [shown.scene, scale, x, y, size, ready, clean, pictures]);
   useEffect(
     () => () => {
@@ -293,7 +348,9 @@ export function Stage(props: StageProps) {
       // biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys move what is selected
       tabIndex={0}
       data-busy={marks.busy || undefined}
-      style={{ cursor }}
+      data-whole={framed || undefined}
+      data-beside={camera.x >= HINTS || undefined}
+      style={{ cursor, '--beside': `${Math.round(camera.x)}px` } as React.CSSProperties}
       onPointerDown={(event) => {
         if (event.target instanceof Element && event.target.closest('[data-over]')) return;
         event.currentTarget.focus({ preventScroll: true });
@@ -345,6 +402,18 @@ export function Stage(props: StageProps) {
             transform: `translate(${camera.x}px, ${camera.y}px)`,
             width: page.width * camera.scale,
             height: page.height * camera.scale,
+          }}
+        />
+      )}
+      {ready && !clean && props.spot && (
+        <Neck
+          spot={props.spot}
+          range={doc.range}
+          stage={left}
+          sheet={{
+            x: camera.x - shown.scene.bleed * scale,
+            y: camera.y - shown.scene.bleed * scale,
+            width: (page.width + shown.scene.bleed * 2) * scale,
           }}
         />
       )}

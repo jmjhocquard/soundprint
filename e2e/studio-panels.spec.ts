@@ -64,7 +64,7 @@ test('divides the settings into parts, and remembers the open one for each kind'
     await openPart(studio, 'Print');
     // The panel around the settings is no stop, and takes no focus from a press beside them.
     await tab('Print').press('Tab');
-    await expect(settings(studio).getByRole('button', { name: 'Print finish' })).toBeFocused();
+    await expect(settings(studio).getByRole('radio', { checked: true }).first()).toBeFocused();
   }
   await openPanel(studio, 'Layers');
   await layers(studio)

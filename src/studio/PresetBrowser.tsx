@@ -1,11 +1,13 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import {
   type KeyboardEvent,
   type RefObject,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -33,7 +35,7 @@ import { download } from './download.ts';
 import { NameField, Pick } from './fields.tsx';
 import { slugOf } from './messages.ts';
 import { MINE, type PresetShelf } from './presetShelf.ts';
-import { SheetSample } from './SheetSample.tsx';
+import { SheetSample, shapeOf } from './SheetSample.tsx';
 import type { Session } from './session.ts';
 
 interface PresetBrowserProps {
@@ -42,6 +44,8 @@ interface PresetBrowserProps {
   shelf: PresetShelf;
   open: boolean;
   onOpen(open: boolean): void;
+  /** The one that the sheet was made with last. */
+  worn: string | null;
   onUse(preset: Preset): void;
 }
 
@@ -96,8 +100,11 @@ function cardFrom(at: HTMLElement, cards: readonly HTMLElement[], key: string) {
 /** What is being typed for one of a person's own presets. */
 type Naming = { id: string; what: 'name' | 'group' };
 
-function Browser({ session, shelf, onUse, search, keep, onKeep, onClose }: BrowserProps) {
+function Browser(props: BrowserProps) {
+  const { session, shelf, worn, onUse, search, keep, onKeep, onClose } = props;
   const [doc] = useState<Doc>(() => session.editor.doc);
+  const [sifting, setSifting] = useState(false);
+  const filters = useId();
   const [wish, setWish] = useState<PresetWish>(NO_PRESET_WISH);
   const list = useRef<HTMLDivElement>(null);
   /** The one card that Tab stops at. */
@@ -112,6 +119,9 @@ function Browser({ session, shelf, onUse, search, keep, onKeep, onClose }: Brows
   // What had the focus went with the preset, and Tab would go on behind the window.
   useEffect(() => void (gone && undo.current?.focus()), [gone]);
   const groups = useMemo(() => presetsFor(wish, mine), [wish, mine]);
+  const sifted = [wish.drawing, wish.layouts, wish.lettering, wish.colour, wish.use].filter(
+    Boolean,
+  );
   const found = groups.flatMap(({ presets }) => presets);
   const tab = found.some(({ id }) => id === stop) ? stop : found[0]?.id;
   const want = (part: Partial<PresetWish>) => {
@@ -204,9 +214,16 @@ function Browser({ session, shelf, onUse, search, keep, onKeep, onClose }: Brows
           value={wish.query}
           onChange={({ target }) => want({ query: target.value })}
         />
-        <p className="browser-count" role="status">
-          {found.length === 1 ? '1 preset' : `${found.length} presets`}
-        </p>
+        <button
+          type="button"
+          className="button browser-sift"
+          aria-expanded={sifting}
+          aria-controls={filters}
+          onClick={() => setSifting(!sifting)}
+        >
+          {sifted.length > 0 ? `Filters (${sifted.length})` : 'Filters'}
+          <CaretDownIcon size={12} />
+        </button>
         <Button
           label="Save this sheet"
           hint="Makes a preset of how the open sheet looks, without its words and pictures."
@@ -242,7 +259,7 @@ function Browser({ session, shelf, onUse, search, keep, onKeep, onClose }: Brows
         ))}
       </nav>
       <div className="browser-main">
-        <div className="browser-filters">
+        <div className="browser-filters" id={filters} hidden={!sifting}>
           <Pick<string>
             label="Drawing"
             value={wish.drawing ?? ''}
@@ -274,20 +291,25 @@ function Browser({ session, shelf, onUse, search, keep, onKeep, onClose }: Brows
             onChange={(next) => want({ use: (next || null) as Use | null })}
           />
         </div>
-        <fieldset className="preset-keep" aria-label="Keep in every preset">
-          <Toggle
-            label="Keep my colours"
-            hint="Shows every preset in the palette of the open sheet."
-            checked={keep.colours}
-            onChange={(colours) => onKeep({ ...keep, colours })}
-          />
-          <Toggle
-            label="Keep my lettering"
-            hint="Shows every preset in the fonts of the open sheet."
-            checked={keep.type}
-            onChange={(type) => onKeep({ ...keep, type })}
-          />
-        </fieldset>
+        <div className="preset-line">
+          <p className="browser-count" role="status">
+            {found.length === 1 ? '1 preset' : `${found.length} presets`}
+          </p>
+          <fieldset className="preset-keep" aria-label="Keep in every preset">
+            <Toggle
+              label="Keep my colours"
+              hint="Shows every preset in the palette of the open sheet."
+              checked={keep.colours}
+              onChange={(colours) => onKeep({ ...keep, colours })}
+            />
+            <Toggle
+              label="Keep my lettering"
+              hint="Shows every preset in the fonts of the open sheet."
+              checked={keep.type}
+              onChange={(type) => onKeep({ ...keep, type })}
+            />
+          </fieldset>
+        </div>
         <div className="preset-said" role="status">
           {said && (
             <>
@@ -311,7 +333,7 @@ function Browser({ session, shelf, onUse, search, keep, onKeep, onClose }: Brows
           )}
         </div>
         {/* biome-ignore lint/a11y/noStaticElementInteractions: arrow keys move between the buttons in it */}
-        <div className="preset-list" ref={list} onKeyDown={press}>
+        <div className="preset-list" ref={list} style={shapeOf(doc)} onKeyDown={press}>
           {groups.map(({ id, name, says, presets }) => (
             <section key={id} aria-labelledby={`presets-${id}`}>
               <h3 id={`presets-${id}`}>{name}</h3>
@@ -322,6 +344,7 @@ function Browser({ session, shelf, onUse, search, keep, onKeep, onClose }: Brows
                     key={preset.id}
                     {...{ session, doc, preset, keep }}
                     own={ownOf(preset)}
+                    worn={preset.id === worn}
                     stop={preset.id === tab}
                     onReach={() => setStop(preset.id)}
                     onUse={() => {
@@ -366,6 +389,7 @@ interface CardProps {
   /** Set for one that the person made. */
   own: OwnPreset | null;
   naming: 'name' | 'group' | null;
+  worn: boolean;
   /** Whether Tab stops here. */
   stop: boolean;
   onReach(): void;
@@ -375,13 +399,15 @@ interface CardProps {
 }
 
 function Card(props: CardProps) {
-  const { session, doc, preset, keep, own, naming, stop, onReach, onUse, onName, onDo } = props;
+  const { session, doc, preset, keep, own, naming, worn, stop } = props;
+  const { onReach, onUse, onName, onDo } = props;
   const dressed = useMemo(() => keeping(doc, preset.apply(doc), keep), [preset, doc, keep]);
   const card = (
     <button
       type="button"
       className="preset-card"
       data-preset={preset.id}
+      aria-pressed={worn}
       tabIndex={stop ? 0 : -1}
       onFocus={onReach}
       onClick={onUse}

@@ -3,7 +3,7 @@ import { useRef } from 'react';
 interface SplitterProps {
   label: string;
   /** Where the panel lies that it makes larger. */
-  side: 'left' | 'right' | 'bottom';
+  side: 'left' | 'right' | 'top' | 'bottom';
   /** Size of that panel in pixels. */
   value: number;
   min: number;
@@ -24,12 +24,12 @@ export function Splitter(props: SplitterProps) {
   const { label, side, value, min, max, start, onChange, onClose } = props;
   const held = useRef<{ from: number; size: number } | null>(null);
   const dragged = useRef(false);
-  const flat = side === 'bottom';
+  const flat = side === 'top' || side === 'bottom';
   const kept = (size: number) => Math.round(Math.min(max, Math.max(min, size)));
   /** One pixel to the right, or down, makes the panel larger or smaller. */
-  const way = side === 'left' ? 1 : -1;
-  const larger = flat ? 'ArrowUp' : side === 'left' ? 'ArrowRight' : 'ArrowLeft';
-  const smaller = flat ? 'ArrowDown' : side === 'left' ? 'ArrowLeft' : 'ArrowRight';
+  const way = side === 'left' || side === 'top' ? 1 : -1;
+  const [forth, back] = flat ? ['ArrowDown', 'ArrowUp'] : ['ArrowRight', 'ArrowLeft'];
+  const [larger, smaller] = way > 0 ? [forth, back] : [back, forth];
   return (
     // biome-ignore lint/a11y/useSemanticElements: a rule cannot be moved, this can.
     <div
@@ -52,8 +52,8 @@ export function Splitter(props: SplitterProps) {
       onDoubleClick={() => onChange(start)}
       onKeyDown={(event) => {
         const next = {
-          [larger]: value + STEP,
-          [smaller]: value - STEP,
+          [larger as string]: value + STEP,
+          [smaller as string]: value - STEP,
           Home: min,
           End: max,
         }[event.key];

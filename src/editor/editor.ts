@@ -104,10 +104,10 @@ export class Editor {
 
   /**
    * One step. With `gesture`, edits of the same name are one step until
-   * `settle`, as when a slider is held.
+   * `settle`, as when a slider is held. False when it was refused.
    */
-  edit(label: string, change: (doc: Doc, shown: Evaluated) => Doc, gesture?: string): void {
-    this.#commit(change(this.doc, this.shown), label, gesture ?? null);
+  edit(label: string, change: (doc: Doc, shown: Evaluated) => Doc, gesture?: string): boolean {
+    return this.#commit(change(this.doc, this.shown), label, gesture ?? null);
   }
 
   /** An edit that also says what is selected after it. */

@@ -32,7 +32,12 @@ export function Listening({ hearing, onHearing }: ListeningProps) {
         {silent ? <SpeakerSlashIcon size={18} /> : <SpeakerHighIcon size={18} />}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner className="popup-positioner" side="top" sideOffset={8} align="center">
+        <Popover.Positioner
+          className="popup-positioner"
+          side="bottom"
+          sideOffset={8}
+          align="center"
+        >
           <Popover.Popup className="popup listening">
             <Popover.Title className="popup-title">Listening</Popover.Title>
             {settable ? (

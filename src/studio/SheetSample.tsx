@@ -12,6 +12,13 @@ interface SheetSampleProps {
   again?: unknown;
 }
 
+/**
+ * The room that pictures of this sheet take in a list: its own shape, as far
+ * as very long ones leave something to see.
+ */
+export const shapeOf = ({ page }: Doc) =>
+  ({ '--shape': Math.min(1.6, Math.max(0.62, page.width / page.height)) }) as CSSProperties;
+
 /** A small picture of a whole sheet. It is drawn when it comes into sight. */
 export function SheetSample({ session, doc, className, again }: SheetSampleProps) {
   const canvas = useRef<HTMLCanvasElement>(null);

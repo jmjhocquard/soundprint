@@ -1,9 +1,7 @@
 import { Popover } from '@base-ui/react/popover';
-import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise';
-import { CircleHalfIcon } from '@phosphor-icons/react/dist/csr/CircleHalf';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { EASINGS, type EasingId, MOTIONS, type MotionId } from '../../art/moment.ts';
 import { formatDuration } from '../../doc/figures.ts';
 import { FORMAT_GROUPS, UNITS } from '../../doc/formats.ts';
@@ -34,6 +32,7 @@ import { LayoutPicker } from '../LayoutPicker.tsx';
 import { Mixer } from '../Mixer.tsx';
 import { PalettePicker } from '../PalettePicker.tsx';
 import { PopupTop } from '../PopupTop.tsx';
+import { plainOn } from '../plates.ts';
 import type { Session } from '../session.ts';
 import { Unprinted } from '../Unprinted.tsx';
 import { useInPlace } from '../useBeside.ts';
@@ -78,22 +77,20 @@ export function SheetPanel(props: SheetProps) {
       <MotionPart {...props} />
       <Details {...props} />
       <GridPart {...props} />
+      <Printing {...props} />
     </>
   );
 }
 
-function Size({ editor, view, strategy, onStrategy }: SheetProps) {
+function Size({ editor, view, strategy }: SheetProps) {
   const { doc, shown } = view;
   const { page } = doc;
   const wide = pages.isWide(doc);
   const square = page.width === page.height;
   const { least, most } = LIMITS.page;
   const side = { page: page.unit, min: least, max: most };
-  const change = (label: string, part: Partial<Doc['page']>) =>
-    editor.edit(label, (now) => pages.setPage(now, part));
   const off = shown.notices.filter(({ kind }) => kind === 'outside').map(({ id }) => id);
   const custom = { id: 'custom', name: 'Custom size' };
-  const longest = Math.min(page.width, page.height) / 2;
   return (
     <Section part="Sheet" title="Size">
       <Pick
@@ -142,6 +139,40 @@ function Size({ editor, view, strategy, onStrategy }: SheetProps) {
           />
         ))}
       </div>
+      {off.length > 0 && (
+        <p className="caution">
+          {off.length === 1 ? 'One object lies' : `${off.length} objects lie`} off the sheet.{' '}
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => editor.select(off.filter((id) => find(doc, id)))}
+          >
+            Select
+          </button>
+        </p>
+      )}
+    </Section>
+  );
+}
+
+/** What a printer asks about, and what becomes of the objects on a sheet of another size. */
+function Printing({ editor, view, strategy, onStrategy }: SheetProps) {
+  const { page } = view.doc;
+  const longest = Math.min(page.width, page.height) / 2;
+  const change = (label: string, part: Partial<Doc['page']>) =>
+    editor.edit(label, (now) => pages.setPage(now, part));
+  const says = [
+    page.bleed > 0 && 'bleed',
+    page.safe > 0 && 'safe area',
+    UNITS[page.unit].name.toLowerCase(),
+  ];
+  return (
+    <Section
+      part="Sheet"
+      title="Print and resizing"
+      open={false}
+      summary={says.filter(Boolean).join(', ')}
+    >
       <Pick<LengthUnit>
         label="Unit"
         hint="What lengths are shown in. A pixel is a 96th of an inch."
@@ -165,27 +196,7 @@ function Size({ editor, view, strategy, onStrategy }: SheetProps) {
         options={STRATEGIES}
         onChange={onStrategy}
       />
-      {off.length > 0 && (
-        <p className="caution">
-          {off.length === 1 ? 'One object lies' : `${off.length} objects lie`} off the sheet.{' '}
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => editor.select(off.filter((id) => find(doc, id)))}
-          >
-            Select
-          </button>
-        </p>
-      )}
-      <div className="nums nums-three">
-        <Length
-          page={page.unit}
-          label="Margin"
-          hint="Free space inside the edge. Layouts keep to it."
-          {...{ min: 0, max: longest * 0.8 }}
-          value={page.margin}
-          onCommit={(margin) => change('Change margin', { margin })}
-        />
+      <div className="nums">
         <Length
           page={page.unit}
           label="Bleed"
@@ -196,7 +207,7 @@ function Size({ editor, view, strategy, onStrategy }: SheetProps) {
         />
         <Length
           page={page.unit}
-          label="Safe"
+          label="Safe area"
           hint="A line inside the edge. Nothing important should be outside it. It is never printed."
           {...{ min: 0, max: longest * 0.8 }}
           value={page.safe}
@@ -227,6 +238,15 @@ function Layout({ session, editor, view }: SheetProps) {
   return (
     <Section part="Sheet" title="Layout">
       <LayoutPicker {...{ session, editor, doc }} />
+      <Length
+        across
+        page={doc.page.unit}
+        label="Margin"
+        hint="Free space inside the edge. Layouts keep to it."
+        {...{ min: 0, max: Math.min(doc.page.width, doc.page.height) * 0.4 }}
+        value={doc.page.margin}
+        onCommit={(margin) => editor.edit('Change margin', (now) => pages.setPage(now, { margin }))}
+      />
       {layout && (
         <>
           <Fader
@@ -283,7 +303,7 @@ function Layout({ session, editor, view }: SheetProps) {
       {problems.length > 0 && (
         <div className="advice">
           <p>{sayProblems(problems, doc.page.safe > 0)}</p>
-          <div className="keys">
+          <div className="pair">
             <Button label="Show" hint="Selects them." onClick={() => editor.select(wrong)} />
             <Button
               label="Make room"
@@ -302,26 +322,7 @@ function Colours({ session, editor, view }: PanelProps & { session: Session }) {
   const { inks, paper } = palette;
   const faint = faintWords(view.doc, view.shown);
   return (
-    <Section
-      part="Colour"
-      title="Colours"
-      extra={
-        <div className="row-icons">
-          <Button
-            bare
-            label="Swap paper and main ink"
-            icon={<CircleHalfIcon size={16} />}
-            onClick={() => editor.edit('Swap colours', pages.invert)}
-          />
-          <Button
-            bare
-            label="Move the inks on by one"
-            icon={<ArrowsClockwiseIcon size={16} />}
-            onClick={() => editor.edit('Move the inks on', pages.rotateInks)}
-          />
-        </div>
-      }
-    >
+    <Section lone part="Colour" title="Colours">
       <PalettePicker
         palette={palette}
         sound={session.sound(view.doc.sound?.id)}
@@ -333,7 +334,7 @@ function Colours({ session, editor, view }: PanelProps & { session: Session }) {
           )
         }
       />
-      <div className="colours">
+      <div className="inks">
         <PaletteColour
           label="Paper"
           hint="The colour of the sheet."
@@ -361,15 +362,7 @@ function Colours({ session, editor, view }: PanelProps & { session: Session }) {
                 held ? `ink ${i}` : undefined,
               )
             }
-            more={
-              i > 0 && (
-                <Button
-                  className="hold"
-                  label="Make this the main ink"
-                  onClick={() => editor.edit('Change main ink', (now) => makeMain(now, i))}
-                />
-              )
-            }
+            onMain={i > 0 && (() => editor.edit('Change main ink', (now) => makeMain(now, i)))}
             extra={
               inks.length > 1 && (
                 <Button
@@ -383,21 +376,35 @@ function Colours({ session, editor, view }: PanelProps & { session: Session }) {
           />
         ))}
       </div>
-      {inks.length < pages.MOST_INKS && (
+      <div className="deeds">
+        {inks.length < pages.MOST_INKS && (
+          <Button
+            className="hold"
+            label="Add an ink"
+            icon={<PlusIcon size={14} />}
+            onClick={() => editor.edit('Add ink', pages.addInk)}
+          />
+        )}
         <Button
-          className="hold"
-          label="Add an ink"
-          icon={<PlusIcon size={14} />}
-          onClick={() => editor.edit('Add ink', pages.addInk)}
+          className="outlined"
+          label="Swap paper and ink"
+          hint="The paper takes the colour of the main ink, and the main ink that of the paper."
+          onClick={() => editor.edit('Swap colours', pages.invert)}
         />
-      )}
+        <Button
+          className="outlined"
+          label="Move the inks on"
+          hint="Each ink takes the place of the next one, and the last becomes the main ink."
+          onClick={() => editor.edit('Move the inks on', pages.rotateInks)}
+        />
+      </div>
       {faint.length > 0 && (
         <div className="advice">
           <p>
             {faint.length === 1 ? 'A text is' : `${faint.length} texts are`} hard to read on this
             paper. Leave it if you mean it.
           </p>
-          <div className="keys">
+          <div className="pair">
             <Button label="Show" hint="Selects them." onClick={() => editor.select(faint)} />
             <Button
               label="Make them readable"
@@ -431,7 +438,7 @@ const NO_FINISH = { id: 'none', name: 'None', hint: 'Flat, even ink on smooth st
 function Finish({ editor, view }: PanelProps) {
   const finish = finishOf(view.doc);
   return (
-    <Section part="Print" title="Print finish">
+    <Section lone part="Print" title="Print finish">
       <Choice<string>
         label="Print finish"
         className="keys keys-wrap"
@@ -457,7 +464,7 @@ function MotionPart({ editor, view, session, moment, onFilm }: SheetProps) {
     editor.edit(label, (now) => setMotion(now, part), gesture);
   const percent = { min: 0, max: 100, step: 1, unit: '%' } as const;
   return (
-    <Section part="Motion" title="Motion">
+    <Section lone part="Motion" title="Motion">
       <Choice<MotionId>
         label="Motion"
         value={how}
@@ -512,6 +519,7 @@ function MotionPart({ editor, view, session, moment, onFilm }: SheetProps) {
       {still === null ? (
         <>
           <Button
+            className="hold"
             label="Keep this moment"
             hint="The sheet stays as it is at the playhead, on the screen and in every file."
             disabled={!sound}
@@ -534,12 +542,14 @@ function MotionPart({ editor, view, session, moment, onFilm }: SheetProps) {
             onChange={(value) => change('Move the moment', { still: value / 100 }, 'motion-still')}
           />
           <Button
+            className="hold"
             label="Show the whole drawing"
             onClick={() => change('Show the whole drawing', { still: null })}
           />
         </>
       )}
       <Button
+        className="hold"
         label="Save in motion"
         hint="A film with its sound, or numbered pictures."
         onClick={onFilm}
@@ -560,28 +570,42 @@ interface PaletteColourProps {
   value: string;
   /** What it is printed on, to say whether words can be read. */
   paper?: string;
-  /** More that can be done with it, where it is mixed. */
-  more?: ReactNode;
+  /** Makes it the main ink, where it is not. */
+  onMain?: (() => void) | false;
   extra?: ReactNode;
   onChange(hex: string, held: boolean): void;
 }
 
-/** A colour of the palette: the chip opens the mixer, the code can be typed. */
-function PaletteColour({ label, hint, value, paper, more, extra, onChange }: PaletteColourProps) {
+/** A colour of the palette, as a bar of itself that opens the mixer. The code on it can be typed. */
+function PaletteColour(props: PaletteColourProps) {
+  const { label, hint, value, paper, onMain, extra, onChange } = props;
+  /** Another ink takes this place when this one becomes the main ink, and is mixed from there. */
+  const [turn, setTurn] = useState(0);
   const row = useRef<HTMLDivElement>(null);
   const { compact, place } = useInPlace(22, row);
   return (
-    <div ref={row} className="palette-colour">
+    <div
+      ref={row}
+      className="ink"
+      style={{ '--ink-here': value, '--on-ink': plainOn(value) } as React.CSSProperties}
+    >
       <Popover.Root>
-        <Popover.Trigger className="chip-button" aria-label={`Mix ${label.toLowerCase()}`}>
-          <span className="chip" style={{ background: value }} />
-        </Popover.Trigger>
+        <Popover.Trigger className="ink-bar" aria-label={`Mix ${label.toLowerCase()}`} />
         <Popover.Portal>
           <Popover.Positioner className="popup-positioner" {...place}>
             <Popover.Popup className="popup paint-popup" data-in-place={compact || undefined}>
               <PopupTop title={label} back={compact} />
-              <Mixer value={value} paper={paper} onChange={onChange} />
-              {more}
+              <Mixer key={turn} value={value} paper={paper} onChange={onChange} />
+              {onMain && (
+                <Button
+                  className="hold"
+                  label="Make this the main ink"
+                  onClick={() => {
+                    onMain();
+                    setTurn(turn + 1);
+                  }}
+                />
+              )}
             </Popover.Popup>
           </Popover.Positioner>
         </Popover.Portal>
@@ -595,7 +619,7 @@ function PaletteColour({ label, hint, value, paper, more, extra, onChange }: Pal
 function Details({ editor, view }: PanelProps) {
   const { details } = view.doc;
   return (
-    <Section part="Words" title="Words">
+    <Section lone part="Words" title="Words">
       <div className="details">
         {DETAIL_FIELDS.map(({ id, name }) => (
           <TextField

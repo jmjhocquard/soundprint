@@ -13,6 +13,9 @@ export function usePlates(palette: Palette): Plates {
       '--paper': plates.paper,
       '--words': plates.words,
       '--accent': plates.accent,
+      '--on-accent': plates.onAccent,
+      '--bench': plates.ground,
+      '--on-bench': plates.onGround,
     };
     for (const [name, value] of Object.entries(lent)) style.setProperty(name, value);
   }, [plates]);

@@ -128,18 +128,22 @@ test('is one stop for Tab in the list, and F6 goes from part to part', async ({ 
   await stage(studio).focus();
   const part = () =>
     studio.evaluate(() =>
-      ['.header', '.desk-side', '.desk-stage', '.desk-sound', '.desk-inspector'].find((one) =>
-        document.activeElement?.closest(one),
-      ),
+      [
+        ...['.header', '.desk-sound', '.desk-tools'],
+        ...['.desk-stage', '.desk-side', '.desk-inspector'],
+      ].find((one) => document.activeElement?.closest(one)),
     );
   const seen: unknown[] = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 6; i++) {
     await studio.keyboard.press('F6');
     seen.push(await part());
   }
-  expect(seen).toEqual(['.desk-sound', '.desk-inspector', '.header', '.desk-side', '.desk-stage']);
+  expect(seen).toEqual([
+    ...['.desk-side', '.desk-inspector', '.header'],
+    ...['.desk-sound', '.desk-tools', '.desk-stage'],
+  ]);
   await studio.keyboard.press('Shift+F6');
-  expect(await part()).toBe('.desk-side');
+  expect(await part()).toBe('.desk-tools');
 });
 
 test('leaves single letters alone once they are turned off', async ({ studio }) => {

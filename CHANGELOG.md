@@ -1,5 +1,59 @@
 # Changelog
 
+## 2.2.0
+
+The studio looks and feels different. What it draws, saves and exports is the same: sheets, links and presets of earlier versions keep their drawing.
+
+### Added
+
+- **Before and after in the colour mixer.** The colour as it was stands beside what it has become, and a press goes back to it.
+- **The preset in use is framed,** beside the sheet and in the library. Undo takes the frame off.
+- **Undo in the message** after a preset, and **Choose another** where a file could not be opened.
+- **The words on the sheet as a sample.** The font browser shows them in the font that is chosen, and in every font with one press.
+- **DESIGN.md** describes the design system of the studio.
+
+### Changed
+
+- **What a control does shows in what it is made of.** What you type stands on a rule. What you pick from a list is plain words with an arrow. What does something has an outline. Before, all of them were the same grey box.
+- **The ink of the sheet marks what is chosen:** the open tab, the tool, the layer, the collection, the setting of a bar. Solid black is only for Play, Export and Save.
+- **The content is the control.** The font field shows the font in its own letters. The inks of the sheet are bars of colour with their names and codes on them. Presets, layouts and documents are the pictures alone, without a grey mat.
+- **More of the window belongs to the sheet.** The strip of the sound is lower, and hints and messages stand beside the sheet where there is room.
+- **The library of presets is laid out as a catalogue** and takes the whole window. Its filters are folded away until you want them.
+- **Documents and a series of one sheet** open in windows as large as what they hold.
+- **Everything is said once.** A group that is alone in its part has no heading, the panel of the sheet does not repeat the name of the document, and the line of hints is empty until you point at something.
+- **Rare settings of the sheet** (unit, bleed, safe area, what happens when the size changes) are folded under **Print and resizing**.
+- **"Settings that stay" is now "Keep when varying",** and the actions for colours have words instead of icons.
+- **One pace for everything that moves.** Folds, popups, windows, messages and the ink under the open tab share three short durations. What a key opens is there at once. With reduced motion set, nothing moves.
+- **On a phone the list of fonts has the screen.** The rest about the chosen font opens with the arrow beside its name.
+- **Fingers have at least 44 pixels** on tablets too, and nothing is cut off on phones 320 pixels wide.
+- **Reset all** puts a whole drawing back. The titles, artists and notes of a series have their names in front of them.
+- **On a phone** the name of what is selected and its parts share one line, and the paper of the folded sound runs into the sheet on both sides.
+- **The frame that shows that the sheet has the keyboard** lies around the sheet, not around the whole ground.
+- **The sound and the sheet are one piece of paper.** The sound is printed along the top, and the passage you choose runs down from it to the sheet. The line above it says which part of the sound is on the sheet.
+- **Listening is apart from editing.** Play, the time, the volume and the switch for motion are in the header. The strip is only for the recording and its passage.
+- **All panels are in one column** at the right: presets and layers above, the settings of what is chosen there below. The tools stand at the left edge of the sheet.
+- **The ground under the sheet follows its paper.** It is a middle tone, darker than a light paper and lighter than a dark one, so that every sheet stands out.
+- **On a phone the sound stays in sight** as one line with the play button, and unfolds where it is. On a phone held sideways it shares the row of the header.
+- **Messages** stand on the ground beside the sheet in a wide window, not on it.
+- **Longshore** is redrawn. Its lower third stood as two flat shelves with a piece that has one quiet break. Sheets and links made with it keep the drawing they had.
+- **The settings of a drawing are in groups** named after what they do there, such as Stack and Ridges for Strata. A folded group says what it is set to, and one press puts a group back to where the drawing starts.
+- **An arrow beside the number** puts a single setting back, wherever a bar is not at its usual place. A double click on the bar still does the same.
+- **Reading** in the settings of an artwork has a reset for all of it, as the groups of its drawing have.
+- **The list of layers has an order to read it in.** The artwork and the title stand out, the figures of the sound step back, and each text says what it shows, such as Artist or Length. The sheet itself lies under them: press it for the settings of the paper.
+
+### Fixed
+
+- **The list of fonts never rests on a row that is cut through its name,** whether it is moved with a wheel, a finger or the keyboard, and its frame is whole when it has the keyboard.
+- **The list of layers shows that it goes on above,** where the window is too low for all of it.
+- **Nothing lags behind when a panel is opened, folded or resized:** for a moment the drawing was stretched to its new place. With reduced motion set, handles no longer trail the pointer by a frame.
+- **A passage is given in one unit, with its length:** tenths of a second count where it is short.
+- **The lists of drawings and fonts leave the sound in sight,** so that you can listen while you choose.
+- **A press on the right end of a bar** no longer resets the setting, or opens its number, on Android and other touch screens with Chromium.
+- **Select all takes only what is on the sheet.** What the layout has no place for was selected too, and could be moved or deleted unseen.
+- **All of the sound can be reached on a phone held sideways:** the volume was cut off at the edge.
+- **Export leaves the whole sheet in sight on phones and tablets.** It opens beside the sheet or under it, where it lay over it, and its choices scroll where the screen is low.
+- **A long name no longer pushes the tools over Undo and Redo** on a tablet held upright. Pointing at a name that is shortened shows all of it.
+
 ## 2.1.0
 
 ### Added

@@ -2,7 +2,6 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
-import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
@@ -32,7 +31,7 @@ import { StoreError } from '../storage/store.ts';
 import { Button, onSinglePress, Toggle } from './controls.tsx';
 import { sizeOf, TROUBLES } from './Documents.tsx';
 import { download } from './download.ts';
-import { Pick } from './fields.tsx';
+import { More, Pick } from './fields.tsx';
 import {
   AUDIO_FILES,
   exportFailure,
@@ -43,7 +42,7 @@ import {
 } from './files.ts';
 import type { Keeper } from './keeper.ts';
 import { Item } from './MenuItem.tsx';
-import { SheetSample } from './SheetSample.tsx';
+import { SheetSample, shapeOf } from './SheetSample.tsx';
 import { contactScene, keepSheets, type Progress, seriesZip } from './seriesFiles.ts';
 import { NotReadyError, type Session } from './session.ts';
 import { COMPACT } from './shell.ts';
@@ -374,7 +373,7 @@ function Board(props: BoardProps) {
             “Colours” or another choice.
           </p>
         )}
-        <ul className="series-list" ref={list} aria-label="Sheets">
+        <ul className="series-list" ref={list} style={shapeOf(doc)} aria-label="Sheets">
           {sheets.map((sheet, i) => (
             <Card
               key={sheet.id}
@@ -489,7 +488,8 @@ function Board(props: BoardProps) {
           />
         )}
         <Button
-          solid
+          solid={sheets.length > 1}
+          className="series-save"
           label="Save all as ZIP"
           disabled={busy || sheets.length === 0}
           onClick={onSinglePress(saveAll)}
@@ -510,15 +510,7 @@ function Differ({ count, children }: { count: number; children: React.ReactNode 
       </>
     );
   }
-  return (
-    <details className="steered-more">
-      <summary>
-        <CaretRightIcon size={11} weight="bold" />
-        May differ{count > 0 ? ` (${count})` : ''}
-      </summary>
-      {children}
-    </details>
-  );
+  return <More title={`May differ${count > 0 ? ` (${count})` : ''}`}>{children}</More>;
 }
 
 /** Something stopped it when part of it was done. */
@@ -682,25 +674,27 @@ function Words({ label, field, own, shared, onDone }: WordsProps) {
     if (text !== own) onDone(text);
   };
   return (
-    <input
-      className="series-words"
-      aria-label={label}
-      data-shared={shared !== '' || undefined}
-      placeholder={shared || field}
-      value={text}
-      maxLength={200}
-      spellCheck={false}
-      onChange={({ target }) => setText(target.value)}
-      onBlur={end}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') end();
-        if (event.key === 'Escape' && text !== own) {
-          // Otherwise the dialog would close as well.
-          event.preventDefault();
-          event.stopPropagation();
-          setText(own);
-        }
-      }}
-    />
+    <label className="series-field">
+      <span>{field}</span>
+      <input
+        className="series-words"
+        aria-label={label}
+        placeholder={shared}
+        value={text}
+        maxLength={200}
+        spellCheck={false}
+        onChange={({ target }) => setText(target.value)}
+        onBlur={end}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') end();
+          if (event.key === 'Escape' && text !== own) {
+            // Otherwise the dialog would close as well.
+            event.preventDefault();
+            event.stopPropagation();
+            setText(own);
+          }
+        }}
+      />
+    </label>
   );
 }

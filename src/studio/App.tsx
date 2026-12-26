@@ -19,7 +19,7 @@ import {
 import type { DemoId } from '../audio/demos.ts';
 import { writeLength } from '../doc/formats.ts';
 import { LIMITS } from '../doc/read.ts';
-import type { ImageObject } from '../doc/types.ts';
+import type { Doc, ImageObject } from '../doc/types.ts';
 import * as act from '../editor/actions.ts';
 import { boundsOfAll } from '../editor/geometry.ts';
 import { newArt, newImage, newShape, newText, newTexture, placeFor } from '../editor/make.ts';
@@ -56,6 +56,7 @@ import { Inspector } from './Inspector.tsx';
 import { Wordmark } from './icons.tsx';
 import type { Keeper } from './keeper.ts';
 import type { Sight } from './keys.ts';
+import { Listen } from './Listen.tsx';
 import { followLink, type Left, linkTo, putInAddress, readLink } from './links.ts';
 import { missingMessage } from './messages.ts';
 import { ObjectMenu } from './ObjectMenu.tsx';
@@ -67,10 +68,20 @@ import { Series } from './Series.tsx';
 import { SoundBar } from './SoundBar.tsx';
 import { Splitter } from './Splitter.tsx';
 import { Stage, type StageHandle } from './Stage.tsx';
-import { type Docked, type Rooms, roomsFor, SIZES, type Side, type Sizes } from './shell.ts';
+import {
+  type Docked,
+  HEADER,
+  presetsNeed,
+  type Rooms,
+  roomsFor,
+  SIZES,
+  type Side,
+  type Sizes,
+} from './shell.ts';
 import { useLoader } from './sources.ts';
 import { openingDoc, type Studio } from './start.ts';
 import { AddMenu, draws, Toolbar } from './Toolbar.tsx';
+import { TapeSpot } from './throat.ts';
 import { useClipboard } from './useClipboard.ts';
 import { useFileDrop } from './useFileDrop.ts';
 import { canFill, fillScreen, leaveScreen, useScreenLeft } from './useFullScreen.ts';
@@ -81,7 +92,7 @@ import { useMotion } from './useMotion.ts';
 import { useParts } from './useParts.ts';
 import { usePlates } from './usePlates.ts';
 import { usePlayer } from './usePlayer.ts';
-import { useSaid } from './useSaid.ts';
+import { useSaid, type Way } from './useSaid.ts';
 import { useShape, useWindow } from './useShape.ts';
 import { useSights } from './useSights.ts';
 import { useSpoken } from './useSpoken.ts';
@@ -122,6 +133,8 @@ export function App({ session, keeper, shelf, came }: Studio) {
   const replacing = useRef<string | null>(null);
   const [writing, setWriting] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  /** The height of the export panel, which stands on the foot of a phone. */
+  const [exportTall, setExportTall] = useState(0);
   const [browsing, setBrowsing] = useState(false);
   const [listing, setListing] = useState(false);
   const [lining, setLining] = useState(false);
@@ -139,12 +152,18 @@ export function App({ session, keeper, shelf, came }: Studio) {
   useParts();
   const { said, note, alert, hush } = useSaid();
   const { sights, setSights, snapTo } = useSights();
+  const [spot] = useState(() => new TapeSpot());
   const [preview, setPreview] = useState(false);
   const back = useRef<HTMLButtonElement>(null);
   const shape = useShape();
   const compact = shape !== 'wide';
   const size = useWindow();
-  const rooms = roomsFor(shape, size, sights.sizes, sights);
+  const [need, setNeed] = useState<number>();
+  const roomsWith = (sizes: Sizes) =>
+    roomsFor(shape, size, sizes, sights.side === 'layers' ? need : presetsNeed(size.height));
+  const rooms = roomsWith(sights.sizes);
+  /** The height of the upper panel when nobody chose one. */
+  const ownUpper = roomsWith({ ...sights.sizes, upper: 0 }).upper.value;
   // On a phone the sheet comes first. A tablet has room for the settings too.
   const start = shape === 'beside' || size.width >= 640 ? 'settings' : 'none';
   const docked = sights.dock ?? start;
@@ -164,18 +183,25 @@ export function App({ session, keeper, shelf, came }: Studio) {
       };
   /** The panel for presets and layers, whichever of them it shows. */
   const besides = open.presets || open.layers;
+  /** What was pressed can go away with a panel. The keyboard needs another place then. */
+  const refocus = (next: string) => {
+    const { activeElement: held } = document;
+    requestAnimationFrame(() => {
+      if (held?.isConnected && document.activeElement !== document.body) return;
+      document.querySelector<HTMLElement>(next)?.focus();
+    });
+  };
   const showPanel = (panel: Side | 'settings', on: boolean) => {
     if (compact) setSights((now) => ({ ...now, dock: on ? panel : 'none' }));
     else if (panel === 'settings') setSights((now) => ({ ...now, settings: on }));
     else setSights((now) => ({ ...now, layers: on, side: panel }));
-    // The button or the edge that was pressed goes away with this. The keyboard needs another place.
-    const { activeElement: held } = document;
-    requestAnimationFrame(() => {
-      if (held?.isConnected && document.activeElement !== document.body) return;
-      const side = panel === 'settings' ? 'settings' : 'side';
-      const next = on ? `.desk [data-close="${side}"]` : '.desk-stage';
-      document.querySelector<HTMLElement>(next)?.focus();
-    });
+    const side = panel === 'settings' ? 'settings' : 'side';
+    refocus(on ? `.desk [data-close="${side}"]` : '.desk-stage');
+  };
+  /** Gives the sheet the room of the whole column. */
+  const closeColumn = () => {
+    setSights((now) => ({ ...now, layers: false, settings: false }));
+    refocus('.desk-stage');
   };
   const endPreview = () => {
     leaveScreen();
@@ -204,11 +230,23 @@ export function App({ session, keeper, shelf, came }: Studio) {
   }, [preview]);
 
   const plates = usePlates(view.doc.palette);
-  const wearPreset = ({ name, apply }: Preset) => {
+  /** The last preset, and the sheet as it was with nothing but that done to it. */
+  const [wore, setWore] = useState<{ id: string; doc: Doc } | null>(null);
+  const wearPreset = ({ id, name, apply }: Preset) => {
     setWriting(null);
-    editor.edit('Use preset', apply);
-    note(`${name} is on the sheet. Undo brings the last one back.`);
+    const before = editor.doc;
+    // Why it was refused is said already.
+    if (!editor.edit('Use preset', apply)) return;
+    const { doc } = editor;
+    if (doc !== before || worn !== id) setWore({ id, doc });
+    // On a sheet that had it already there is no step, and an undo would take back something else.
+    const way = doc === before ? undefined : { label: 'Undo', doc, run: () => editor.undo() };
+    note(`${name} is on the sheet.`, way);
   };
+  // An undo takes it off, a redo puts it on again.
+  const { states } = editor;
+  const at = wore ? states.indexOf(wore.doc) : -1;
+  const worn = wore && at >= 0 && at <= states.indexOf(view.doc) ? wore.id : null;
   const { unit } = view.doc.page;
   const length = useCallback((mm: number) => writeLength(mm, unit), [unit]);
   const [words, say] = useSpoken(editor, length);
@@ -334,9 +372,10 @@ export function App({ session, keeper, shelf, came }: Studio) {
 
   const openFile = async (file: File) => {
     const unpacked = await readDocFile(file).catch(() => null);
-    if (!unpacked) return alert('That file could not be read.');
+    const again = { label: 'Choose another', run: () => picker.current?.click() };
+    if (!unpacked) return alert('That file could not be read.', again);
     const { read } = unpacked;
-    if (!read.ok) return alert(openFailure(read.reason));
+    if (!read.ok) return alert(openFailure(read.reason), again);
     await replace((force) => unpack(file.name, read, unpacked, force));
   };
   const unpack = async (
@@ -486,7 +525,12 @@ export function App({ session, keeper, shelf, came }: Studio) {
       if (preview) alert('Close the preview to put a picture on the sheet.');
       else show(file);
     } else if (isAudio(file)) loader.openFile(file);
-    else alert('That file is not a sound, a picture or a Soundprint document.');
+    else {
+      alert(
+        'That file is not a sound, a picture or a Soundprint document. MP3, WAV, FLAC, M4A and OGG hold sounds.',
+        { label: 'Choose a sound', run: chooseSound },
+      );
+    }
   });
   useKeys({
     editor,
@@ -544,6 +588,26 @@ export function App({ session, keeper, shelf, came }: Studio) {
     onRefused: note,
   });
 
+  const chooseSound = () => tape.current?.click();
+  const tools = (
+    <Toolbar
+      {...{ tool, onTool: setTool, onAdd: add, upright: !compact }}
+      onPicture={() => choosePicture(null)}
+      onTexture={addTexture}
+    />
+  );
+  const listen = sound && (
+    <Listen
+      {...{ player, moves: sights.moves, hearing: sights.hearing }}
+      duration={sound.map.duration}
+      canMove={!calm}
+      onMoves={(moves) => setSights((now) => ({ ...now, moves }))}
+      onHearing={(change) =>
+        setSights((now) => ({ ...now, hearing: { ...now.hearing, ...change } }))
+      }
+      onOpen={sound.url ? undefined : chooseSound}
+    />
+  );
   const { undo, redo } = COMMANDS;
   const { steps } = view;
   const { busy: waiting, trouble } = session;
@@ -562,7 +626,9 @@ export function App({ session, keeper, shelf, came }: Studio) {
         </h1>
         <Menu.Root>
           <Menu.Trigger className="sound">
-            <span className="header-name">{view.doc.name || 'Untitled'}</span>
+            <span className="header-name" title={view.doc.name}>
+              {view.doc.name || 'Untitled'}
+            </span>
             {why && (
               <span className="unkept-mark">
                 <span aria-hidden="true">!</span>
@@ -672,17 +738,13 @@ export function App({ session, keeper, shelf, came }: Studio) {
             if (file) show(file, replacing.current);
           }}
         />
-        <div className="header-tools">
-          <Toolbar
-            {...{ tool, onTool: setTool, onAdd: add }}
-            onPicture={() => choosePicture(null)}
-            onTexture={addTexture}
-          />
-        </div>
+        {compact && <div className="header-tools">{tools}</div>}
+        {!compact && listen}
         <PresetBrowser
           {...{ session, shelf }}
           open={browsing}
           onOpen={setBrowsing}
+          worn={worn}
           onUse={wearPreset}
         />
         <div className="header-end">
@@ -806,6 +868,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
             {...{ session, view }}
             open={exporting}
             onOpen={setExporting}
+            onTall={setExportTall}
             onEnd={(text, failed) => (failed ? alert(text) : note(text))}
             onFilm={() => {
               setExporting(false);
@@ -814,54 +877,26 @@ export function App({ session, keeper, shelf, came }: Studio) {
           />
         </div>
       </header>
-      <ObjectMenu {...{ editor, clipboard }} disabled={open.presets}>
-        <aside
-          className="desk-side"
-          aria-label={open.presets ? 'Presets' : 'Layers'}
-          hidden={!besides}
-        >
-          <Tabs.Root
-            className="side-tabs"
-            value={open.presets ? 'presets' : 'layers'}
-            onValueChange={(side: Side) => showPanel(side, true)}
-          >
-            <div className="panel-top">
-              {compact ? (
-                <h2 className="inspector-title" tabIndex={-1}>
-                  {open.presets ? 'Presets' : 'Layers'}
-                </h2>
-              ) : (
-                <>
-                  <Tabs.List className="tabs tabs-wide" aria-label="Presets and layers">
-                    <Tabs.Tab value="presets" className="tab">
-                      Presets
-                    </Tabs.Tab>
-                    <Tabs.Tab value="layers" className="tab">
-                      Layers
-                    </Tabs.Tab>
-                  </Tabs.List>
-                  <Close
-                    panel="side"
-                    onClose={() => showPanel(open.presets ? 'presets' : 'layers', false)}
-                  />
-                </>
-              )}
-            </div>
-            <SideBody part={open.presets ? 'presets' : 'layers'} tabs={!compact}>
-              {open.presets ? (
-                <PresetPanel
-                  {...{ session, shelf, view }}
-                  ready={!waiting}
-                  onUse={wearPreset}
-                  onAll={() => setBrowsing(true)}
-                />
-              ) : (
-                <Layers {...{ editor, view, several }} onEnter={enter} />
-              )}
-            </SideBody>
-          </Tabs.Root>
-        </aside>
-      </ObjectMenu>
+      <input
+        ref={tape}
+        type="file"
+        hidden
+        accept={AUDIO_FILES}
+        aria-label="Audio file"
+        onChange={({ target }) => {
+          const [file] = target.files ?? [];
+          target.value = '';
+          if (file) loader.openFile(file);
+        }}
+      />
+      <SoundBar
+        {...{ session, editor, view, player, plates, spot }}
+        listen={compact && listen}
+        folded={compact && !open.sound}
+        onOpen={chooseSound}
+        onDemo={openDemo}
+      />
+      {!compact && <div className="desk-tools">{tools}</div>}
       <ObjectMenu {...{ editor, clipboard }} onOpen={() => stage.current?.cancel()}>
         <div className="desk-middle">
           <Stage
@@ -873,6 +908,9 @@ export function App({ session, keeper, shelf, came }: Studio) {
             aids={sights.guides}
             rulers={sights.rulers}
             clean={preview}
+            small={compact}
+            covered={shape === 'under' && exportTall > 0 ? exportTall + 16 : 0}
+            spot={shape === 'beside' ? null : spot}
             onGuide={() => setSights((now) => (now.guides ? now : { ...now, guides: true }))}
             onDraw={draw}
             onEnter={enter}
@@ -893,6 +931,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
                     <p>
                       {activity.name}: {activity.message}
                     </p>
+                    <Button label="Choose another" onClick={chooseSound} />
                     <Button
                       bare
                       label="Close"
@@ -901,7 +940,9 @@ export function App({ session, keeper, shelf, came }: Studio) {
                     />
                   </div>
                 )}
-                {said?.tone === 'alert' && <Message text={said.text} alert onClose={hush} />}
+                {said?.tone === 'alert' && (
+                  <Message {...said} now={view.doc} alert onClose={hush} />
+                )}
               </div>
               <div role="status">
                 {activity.state === 'reading' && (
@@ -917,32 +958,29 @@ export function App({ session, keeper, shelf, came }: Studio) {
                     <Button label="Cancel" onClick={loader.cancel} />
                   </div>
                 )}
-                {said?.tone === 'note' && <Message text={said.text} onClose={hush} />}
+                {said?.tone === 'note' && <Message {...said} now={view.doc} onClose={hush} />}
               </div>
             </div>
-            {!compact && !preview && (
-              <>
+            {!compact && !preview && <InfoLine />}
+            {!compact && !preview && !(besides && open.settings) && (
+              <div className="bring-back" data-over>
                 {!besides && (
-                  <div className="bring-back" data-side="left" data-over>
-                    <Button
-                      label="Show presets and layers"
-                      bare
-                      icon={<StackIcon size={18} />}
-                      onClick={() => showPanel(sights.side, true)}
-                    />
-                  </div>
+                  <Button
+                    label="Show presets and layers"
+                    bare
+                    icon={<StackIcon size={18} />}
+                    onClick={() => showPanel(sights.side, true)}
+                  />
                 )}
                 {!open.settings && (
-                  <div className="bring-back" data-side="right" data-over>
-                    <Button
-                      label="Show settings"
-                      bare
-                      icon={<SlidersHorizontalIcon size={18} />}
-                      onClick={() => showPanel('settings', true)}
-                    />
-                  </div>
+                  <Button
+                    label="Show settings"
+                    bare
+                    icon={<SlidersHorizontalIcon size={18} />}
+                    onClick={() => showPanel('settings', true)}
+                  />
                 )}
-              </>
+              </div>
             )}
             {preview && (
               <div className="preview-end" data-over>
@@ -954,61 +992,93 @@ export function App({ session, keeper, shelf, came }: Studio) {
           </Stage>
         </div>
       </ObjectMenu>
-      <input
-        ref={tape}
-        type="file"
-        hidden
-        accept={AUDIO_FILES}
-        aria-label="Audio file"
-        onChange={({ target }) => {
-          const [file] = target.files ?? [];
-          target.value = '';
-          if (file) loader.openFile(file);
-        }}
-      />
-      <SoundBar
-        {...{ session, editor, view, player, plates }}
-        hidden={!open.sound}
-        moves={sights.moves}
-        canMove={!calm}
-        onMoves={(moves) => setSights((now) => ({ ...now, moves }))}
-        hearing={sights.hearing}
-        onHearing={(change) =>
-          setSights((now) => ({ ...now, hearing: { ...now.hearing, ...change } }))
-        }
-        onOpen={() => tape.current?.click()}
-        onDemo={openDemo}
-      />
-      <Inspector
-        {...{ session, view }}
-        moment={() => {
-          const { from, to } = editor.doc.range;
-          return (player.now() - from) / (to - from);
-        }}
-        onPicture={choosePicture}
-        onFilm={() => setFilming(true)}
-        hidden={!open.settings}
-        end={!compact && <Close panel="settings" onClose={() => showPanel('settings', false)} />}
-        foot={!compact && <InfoLine />}
-      />
-      {!compact && besides && (
-        <Splitter
-          label="Width of the presets and layers"
-          side="left"
-          {...rooms.layers}
-          start={SIZES.layers}
-          onChange={(layers) => resize({ layers })}
-          onClose={() => showPanel(sights.side, false)}
+      <div className="desk-column">
+        <ObjectMenu {...{ editor, clipboard }} disabled={open.presets}>
+          <aside
+            className="desk-side"
+            aria-label={open.presets ? 'Presets' : 'Layers'}
+            hidden={!besides}
+          >
+            <Tabs.Root
+              className="side-tabs"
+              value={open.presets ? 'presets' : 'layers'}
+              onValueChange={(side: Side) => showPanel(side, true)}
+            >
+              <div className="panel-top">
+                {compact ? (
+                  <h2 className="inspector-title" tabIndex={-1}>
+                    {open.presets ? 'Presets' : 'Layers'}
+                  </h2>
+                ) : (
+                  <>
+                    <Tabs.List className="tabs tabs-wide" aria-label="Presets and layers">
+                      <Tabs.Tab value="presets" className="tab">
+                        Presets
+                      </Tabs.Tab>
+                      <Tabs.Tab value="layers" className="tab">
+                        Layers
+                      </Tabs.Tab>
+                      <Tabs.Indicator className="tab-ink" />
+                    </Tabs.List>
+                    <Close
+                      panel="side"
+                      onClose={() => showPanel(open.presets ? 'presets' : 'layers', false)}
+                    />
+                  </>
+                )}
+              </div>
+              <SideBody part={open.presets ? 'presets' : 'layers'} tabs={!compact}>
+                {open.presets ? (
+                  <PresetPanel
+                    {...{ session, shelf, view, worn }}
+                    ready={!waiting}
+                    onUse={wearPreset}
+                    onAll={() => setBrowsing(true)}
+                  />
+                ) : (
+                  <Layers
+                    {...{ editor, view, several }}
+                    open={open.layers}
+                    onEnter={enter}
+                    onNeed={setNeed}
+                  />
+                )}
+              </SideBody>
+            </Tabs.Root>
+          </aside>
+        </ObjectMenu>
+        {!compact && besides && open.settings && (
+          <Splitter
+            label="Height of the presets and layers"
+            side="top"
+            {...rooms.upper}
+            start={ownUpper}
+            onChange={(upper) =>
+              resize({ upper: upper === ownUpper ? 0 : upper / (size.height - HEADER) })
+            }
+            onClose={() => showPanel(sights.side, false)}
+          />
+        )}
+        <Inspector
+          {...{ session, view }}
+          moment={() => {
+            const { from, to } = editor.doc.range;
+            return (player.now() - from) / (to - from);
+          }}
+          onPicture={choosePicture}
+          onFilm={() => setFilming(true)}
+          hidden={!open.settings}
+          end={!compact && <Close panel="settings" onClose={() => showPanel('settings', false)} />}
         />
-      )}
-      {!compact && open.settings && (
+      </div>
+      {!compact && (besides || open.settings) && (
         <Splitter
-          label="Width of the settings"
+          label="Width of the panels"
           side="right"
-          {...rooms.settings}
+          {...rooms.column}
           start={SIZES.settings}
           onChange={(settings) => resize({ settings })}
-          onClose={() => showPanel('settings', false)}
+          onClose={closeColumn}
         />
       )}
       {compact && docked !== 'none' && docked !== 'sound' && (
@@ -1051,20 +1121,32 @@ export function App({ session, keeper, shelf, came }: Studio) {
 /** The room of each panel, for the grid in `desk.css`. A closed one takes none. */
 const sizesOf = (rooms: Rooms, open: Record<Docked, boolean>) =>
   ({
-    '--layers': `${open.presets || open.layers ? rooms.layers.value : 0}px`,
-    '--settings': `${open.settings ? rooms.settings.value : 0}px`,
+    '--column': `${open.presets || open.layers || open.settings ? rooms.column.value : 0}px`,
+    '--upper': open.settings ? `${rooms.upper.value}px` : '100%',
     '--panel-size': `${rooms.panel.value}px`,
   }) as React.CSSProperties;
 
 interface MessageProps {
   text: string;
+  way?: Way | undefined;
+  /** The sheet as it is. */
+  now: Doc;
   alert?: boolean;
   onClose(): void;
 }
 
-const Message = ({ text, alert = false, onClose }: MessageProps) => (
+const Message = ({ text, way, now, alert = false, onClose }: MessageProps) => (
   <div className={`message${alert ? ' message-alert' : ''}`}>
     <p>{text}</p>
+    {way && (!way.doc || way.doc === now) && (
+      <Button
+        label={way.label}
+        onClick={() => {
+          onClose();
+          way.run();
+        }}
+      />
+    )}
     <Button bare label="Close" icon={<XIcon size={16} />} onClick={onClose} />
   </div>
 );

@@ -184,12 +184,17 @@ export function Position({ editor, view }: PanelProps) {
       )}
       {COMMANDS.outOfLayout.can(editor) && (
         <Button
+          className="hold"
           label={COMMANDS.outOfLayout.name}
           onClick={() => COMMANDS.outOfLayout.run(editor)}
         />
       )}
       {COMMANDS.toLayout.can(editor) && (
-        <Button label="Put back in the layout" onClick={() => COMMANDS.toLayout.run(editor)} />
+        <Button
+          className="hold"
+          label="Put back in the layout"
+          onClick={() => COMMANDS.toLayout.run(editor)}
+        />
       )}
     </Section>
   );

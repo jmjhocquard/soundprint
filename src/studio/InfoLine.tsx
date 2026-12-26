@@ -1,16 +1,12 @@
 import { useEffect, useState } from 'react';
 import { HOLD_MS } from './controls.tsx';
-import { useMedia } from './useMedia.ts';
-
-const POINTER = 'Point at a control to see what it does. Double-click a bar to reset it.';
-const TOUCH = 'Hold a control to see what it does.';
 
 /**
- * One fixed place that explains whatever is under the pointer or in focus.
+ * One fixed place that explains whatever is under the pointer or in focus, and
+ * is empty otherwise.
  * Screen readers get the same words from the controls themselves.
  */
 export function InfoLine() {
-  const touch = useMedia('(pointer: coarse)');
   const [hint, setHint] = useState<string | null>(null);
   /** True while a finger rests on a control. Small screens show the line only then. */
   const [held, setHeld] = useState(false);
@@ -71,7 +67,7 @@ export function InfoLine() {
   }, []);
   return (
     <p className="info" aria-hidden="true" data-held={held && hint !== null}>
-      {hint ?? (touch ? TOUCH : POINTER)}
+      {hint}
     </p>
   );
 }

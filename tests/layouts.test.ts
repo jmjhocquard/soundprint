@@ -125,6 +125,16 @@ describe('the layouts', () => {
     expect(readDoc(JSON.parse(JSON.stringify(doc)))).toEqual({ ok: true, doc, notes: [] });
   });
 
+  it('leave out what "Select all" then leaves alone', () => {
+    const doc = laid(titled('Ballast'), 'band');
+    expect(act.all(doc, see(doc), null)).toContain('panel');
+    const next = laid(doc, 'plate');
+    expect(next.objects.map(({ id }) => id)).toContain('panel');
+    const all = act.all(next, see(next), null);
+    expect(all).not.toContain('panel');
+    expect(all).toContain('title');
+  });
+
   it('take the ring of the title away again', () => {
     const doc = laid(titled('Ballast'), 'round');
     expect((see(doc).objects.get('title') as TextObject).curve?.kind).toBe('circle');

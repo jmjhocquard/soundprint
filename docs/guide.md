@@ -4,21 +4,23 @@ Soundprint opens on a finished sheet, drawn from a built-in piece. Everything on
 
 ## The window
 
-The sheet is in the middle. On the left are **Presets** and **Layers**. On the right are the settings of whatever is selected, divided into parts such as Drawing, Sound, Colour and Place. With nothing selected they are those of the sheet itself: Sheet, Words, Colour, Print and Motion. The line at the foot of the settings explains the control you point at.
+The sound runs along the top, printed on the paper of the open sheet and in its inks: highs, middles and lows, one above the other. That is what the drawing hears. Below it hangs the sheet, and the paper between the two shows which passage it is made of: move a handle, and the paper moves with it.
 
-Along the bottom runs the sound, printed in the inks of the open sheet: highs, middles and lows, one above the other. That is what the drawing hears.
+On the right are **Presets** and **Layers**, and under them the settings of whatever is selected, divided into parts such as Drawing, Sound, Colour and Place. With nothing selected they are those of the sheet itself: Sheet, Words, Colour, Print and Motion. The settings of a drawing come in groups. A folded group says what it is set to, and **Reset** puts it back to where the drawing starts, and **Reset all** does so for the whole drawing. The arrow beside a number does the same for that one setting. The line at the foot of the sheet explains the control you point at. Drag the edges of the panels to make them larger, or close them to give the sheet their room.
 
-On a phone the sheet stays at the top, and a row of buttons below it opens Presets, Settings, Layers and Sound. **Add** puts something new on the sheet.
+The tools stand at the left edge. In the header you listen: play, the time, whether the artwork moves with the sound, and how loud it is. None of that changes the sheet.
+
+On a phone the sound is one line above the sheet, with the button that plays it. A row of buttons at the foot opens Presets, Settings and Layers, and **Sound** unfolds that line to choose another recording or passage. **Add** puts something new on the sheet. Where the screen is wide enough, as on a tablet, the tools stand in the header and there is no **Add**.
 
 ## Start with your own sound
 
-Drop an audio file anywhere on the page, or open one from the menu beside the play button. WAV, AIFF and MP3 work everywhere. FLAC, Ogg, Opus, AAC and M4A depend on the browser. A file can be up to 120 MB and 10 minutes long. If the end of a file is missing, what is there is drawn, and you are told how much is not.
+Drop an audio file anywhere on the page, or open one from the menu with the name of the sound, at the start of its strip. WAV, AIFF and MP3 work everywhere. FLAC, Ogg, Opus, AAC and M4A depend on the browser. A file can be up to 120 MB and 10 minutes long. If the end of a file is missing, what is there is drawn, and you are told how much is not.
 
-Drag the two handles over the sound to choose the passage that is drawn. **Look closer at the sound** makes it up to eight times as long, to set them exactly. **Play** lets you hear the passage, and **Listening** has its volume and decides whether it plays once or again and again. Three built-in pieces, _Ballast_, _Tidewater_ and _Glasswork_, are there to try things with.
+Drag the two handles under the sound to choose the passage that is drawn. **Look closer at the sound** makes it up to eight times as long, to set them exactly. **Play** lets you hear the passage, and **Listening** has its volume and decides whether it plays once or again and again. Three built-in pieces, _Ballast_, _Tidewater_ and _Glasswork_, are there to try things with.
 
 ## Start from a preset
 
-**Presets** holds 105 finished designs in 20 collections, all drawn from the sound that is open. A press puts one on, and undo takes it off. **See all** opens the whole library: search the designs by name, drawing, font or mood, or narrow them down by layout, lettering, colour and use. A preset brings its artwork, type, colours and layout, and keeps your words and your sound. **Keep my colours** and **Keep my lettering** show every preset in the palette or the fonts of your own sheet.
+**Presets** holds 105 finished designs in 20 collections, all drawn from the sound that is open. A press puts one on, and undo takes it off. **See all** opens the whole library: search the designs by name, drawing, font or mood, or open **Filters** to narrow them down by drawing, layout, lettering, colour and use. A preset brings its artwork, type, colours and layout, and keeps your words and your sound. **Keep my colours** and **Keep my lettering** show every preset in the palette or the fonts of your own sheet.
 
 Save a sheet as a preset of your own with **Save this sheet**. Your presets can be put into groups, saved as a file and imported again.
 
@@ -27,7 +29,7 @@ Save a sheet as a preset of your own with **Save this sheet**. Your presets can 
 There are 26 families of drawing with 59 forms between them. Each reads the sound in its own way: as stacked profiles, a groove, cut paper, a braid of registers, an etching, a woven cloth. Select the artwork to change its form, its settings and its colours. A sheet can hold several artworks, each with a form and colours of its own.
 
 - **Draw another version** gives another arrangement where a form scatters its marks. The same number always gives the same drawing.
-- **Vary the settings** moves every setting a little. Press it until something catches your eye, and undo when you went too far. Whatever is chosen under **Settings that stay** does not move.
+- **Vary the settings** moves every setting a little. Press it until something catches your eye, and undo when you went too far. Whatever is chosen under **Keep when varying** does not move.
 - **Follows the sound** steers a setting by what happens in the sound: loudness, lows, middles, highs, brightness, change, attacks, stereo width and balance, noise, repetition, or plain time. A sentence says what the setting then does, and a graph shows it: the grey ground is what is heard, the line is what becomes of it. While the sound plays, both values are read out at the playhead. **Start over** forgets the shaping. **Curve**, **Smoothing**, **Gate** and **Steps** shape it, and a second measurement can be joined to the first.
 - **Reading** decides how much of the quiet parts is drawn, and how strongly loud and soft differ. **Evenness** lifts quiet stretches towards loud ones, so that a break shows what is played in it.
 - **Colours from** gives an artwork separate inks or the steps of a gradient. They can follow the pitch, the level or the part of the piece.
@@ -39,7 +41,7 @@ If a drawing finds nothing to draw in a passage, its settings say so.
 
 ## Objects on the sheet
 
-The tools add text, artwork, shapes, pictures and textures. Everything can be moved, turned, mixed, locked, hidden and grouped, and the list of layers shows it all from front to back. A locked object stays where it is and cannot be deleted, and the others line up with it. Its colours and settings can still be changed.
+The tools add text, artwork, shapes, pictures and textures. Everything can be moved, turned, mixed, locked, hidden and grouped, and the list of layers shows it all from front to back. Under them lies the sheet itself: press it to get to its own settings. A locked object stays where it is and cannot be deleted, and the others line up with it. Its colours and settings can still be changed.
 
 A right click or a long press opens a menu with everything that can be done to what is selected.
 
@@ -65,7 +67,7 @@ An object that a layout has placed stays where the layout puts it until you move
 
 Double-click words to edit them. A text can show one of the fields of the sheet (title, artist, album, note, label, catalogue number, date, credits) or a measurement such as the length or the peak. Change the field once, and every text that shows it follows.
 
-300 font families are included, all under free licences. **Browse all fonts** sorts them by style, by job, by foundry and by language, shows your own words in them and suggests partners. You can add font files of your own. They stay in this browser. Characters that a font lacks are printed from another one that has them, and the list of fonts marks where that happens.
+300 font families are included, all under free licences. **Browse all fonts** sorts them by style, by job, by foundry and by language, shows your own words or those on the sheet in them and suggests partners. You can add font files of your own. They stay in this browser. Characters that a font lacks are printed from another one that has them, and the list of fonts marks where that happens.
 
 Text can keep to one line, fill a box or shrink to fit it, run along an arc, a circle, a wave or a path of its own, and carry an outline. **Font features** switches on small capitals, old figures, swashes and whatever else a font has. Arabic, Hebrew, Devanagari, Japanese and many other scripts are set as they should be, and every file carries them as outlines. Lines of Japanese and Chinese run across, not down.
 
@@ -73,13 +75,13 @@ Text can keep to one line, fill a box or shrink to fit it, run along an arc, a c
 
 Choose one of 56 palettes, let the sound or a picture suggest one, or mix your own. A sheet has a paper and as many inks as it needs. Palettes can be read from Adobe Swatch Exchange and GIMP files, and saved. When words are too close to the colour of the paper, the panel says so and offers an ink that can be read.
 
-**Print finish** gives the whole sheet the look of a Risograph, a screen print, a photocopy, newsprint or rag paper. A picture can be printed as it is, in greys, in one ink, as halftone dots or dithered.
+The finish under **Print** gives the whole sheet the look of a Risograph, a screen print, a photocopy, newsprint or rag paper. A picture can be printed as it is, in greys, in one ink, as halftone dots or dithered.
 
 ## Size and layout
 
-Choose from posters, record sleeves, paper sizes and screens, or type any size in millimetres, centimetres, inches or pixels. **When the size changes** decides whether everything is laid out again, scaled, or kept at its distance from the edges.
+Choose from posters, record sleeves, paper sizes and screens, or type any size in millimetres, centimetres, inches or pixels. **When the size changes**, under **Print and resizing**, decides whether everything is laid out again, scaled, or kept at its distance from the edges.
 
-22 layouts place the title, the small lines and the artwork. They answer to the size of the sheet and the length of the words. Margin, bleed, safe area, columns, a baseline grid and guides are there when you need them.
+22 layouts place the title, the small lines and the artwork. They answer to the size of the sheet and the length of the words. Margin, columns, a baseline grid and guides are there when you need them, and bleed and the safe area under **Print and resizing**.
 
 ## Motion
 
@@ -163,7 +165,7 @@ Most of these keys work while the sheet or the list of layers has the focus. The
 | Delete                         | `Delete` |
 | Select all                     | `Ctrl+A` |
 
-### Arrange
+### Move and group
 
 | To                     | Press          |
 | ---------------------- | -------------- |
@@ -172,15 +174,20 @@ Most of these keys work while the sheet or the list of layers has the focus. The
 | Group                  | `Ctrl+G`       |
 | Ungroup                | `Ctrl+Shift+G` |
 | Clip to the lowest one | `Ctrl+Alt+M`   |
-| Bring to front         | `Shift+]`      |
-| Bring forward          | `]`            |
-| Send backward          | `[`            |
-| Send to back           | `Shift+[`      |
-| Lock                   | `Ctrl+L`       |
-| Unlock                 | `Ctrl+Shift+L` |
-| Hide                   | `Ctrl+Shift+H` |
-| Flip across            | `Shift+H`      |
-| Flip upside down       | `Shift+V`      |
+
+### Order and lock
+
+| To               | Press          |
+| ---------------- | -------------- |
+| Bring to front   | `Shift+]`      |
+| Bring forward    | `]`            |
+| Send backward    | `[`            |
+| Send to back     | `Shift+[`      |
+| Lock             | `Ctrl+L`       |
+| Unlock           | `Ctrl+Shift+L` |
+| Hide             | `Ctrl+Shift+H` |
+| Flip across      | `Shift+H`      |
+| Flip upside down | `Shift+V`      |
 
 ### List of layers
 

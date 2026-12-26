@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Triple } from '../doc/colour.ts';
 import { contrast, fromHsl, fromOklch, toHex, toHsl, toOklch, toRgb } from '../doc/colour.ts';
 import { Button, Choice, Fader } from './controls.tsx';
+import { plainOn } from './plates.ts';
 
 type Model = 'oklch' | 'hsl' | 'rgb';
 
@@ -103,17 +104,31 @@ interface MixerProps {
   value: string;
   /** Says how well it can be read on this. */
   paper?: string | undefined;
+  /** What to go back to, where the code of a colour does not say all of it. */
+  before?: Before;
   onChange(hex: string, held: boolean): void;
 }
 
+interface Before {
+  hex: string;
+  /** There is nothing to go back from. */
+  same: boolean;
+  back(): void;
+}
+
 /** Mixes one colour, part by part. */
-export function Mixer({ value, paper, onChange }: MixerProps) {
+export function Mixer({ value, paper, before, onChange }: MixerProps) {
   const [model, setModel] = useState<Model>(last);
   /**
    * The numbers behind the present colour. Grey has no hue and black no
    * strength, so without them a slider would forget where the others were.
    */
   const [held, setHeld] = useState<{ model: Model; hex: string; at: Triple } | null>(null);
+  /** The colour as it was when this was opened. */
+  const [first] = useState(value);
+  const was = before?.hex ?? first;
+  const same = before?.same ?? was === value;
+  const back = before?.back ?? (() => onChange(was, false));
   const space = SPACES[model];
   const at = held?.model === model && held.hex === value ? held.at : space.from(value);
   const { clipped } = space.to(at);
@@ -144,6 +159,18 @@ export function Mixer({ value, paper, onChange }: MixerProps) {
             }
           />
         )}
+      </div>
+      <div className="mixer-pair">
+        <button
+          type="button"
+          style={{ color: plainOn(was), background: was }}
+          aria-label={`Back to ${was}, as it was`}
+          aria-disabled={same}
+          onClick={same ? undefined : back}
+        >
+          {same ? '' : 'Before'}
+        </button>
+        <span style={{ color: plainOn(value), background: value }}>{value.toUpperCase()}</span>
       </div>
       {space.parts.map(({ name, hint, max, step, unit, by }, i) => (
         <Fader

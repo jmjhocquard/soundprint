@@ -1,6 +1,16 @@
 import type { Page } from '@playwright/test';
 import { sine } from '../tests/support/wav.ts';
-import { bar, choice, clock, documentOf, drop, openAudio, toneFile, wavFile } from './sound.ts';
+import {
+  bar,
+  choice,
+  clock,
+  documentOf,
+  drop,
+  openAudio,
+  player,
+  toneFile,
+  wavFile,
+} from './sound.ts';
 import {
   asSomebodyElse,
   documentIn,
@@ -121,7 +131,7 @@ test('draws from a passage, and one undo takes back the whole drag', async ({
 
 test('plays and stops with the button and the space bar', async ({ studio }) => {
   const [play, pause] = ['Play', 'Pause'].map((name) =>
-    bar(studio).getByRole('button', { name, exact: true }),
+    player(studio).getByRole('button', { name, exact: true }),
   ) as [ReturnType<Page['getByRole']>, ReturnType<Page['getByRole']>];
   await play.click();
   await expect.poll(() => clock(studio)).toBeGreaterThan(0.5);
@@ -153,7 +163,7 @@ test('moves the view with the space bar held, without playing', async ({ studio,
   const moved = (await sheet.boundingBox()) as Rect;
   expect([moved.x - x, moved.y - y].map(Math.round)).toEqual([-40, -50]);
   await studio.waitForTimeout(300);
-  await expect(bar(studio).getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await expect(player(studio).getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   expect(await documentOf(studio)).toEqual(before);
 });
 
@@ -175,7 +185,7 @@ test.describe('in the browser of somebody else', () => {
     const picker = studio.waitForEvent('filechooser');
     await bar(studio).getByRole('button', { name: 'Open the file' }).click();
     await (await picker).setFiles({ ...file, name: 'the same, renamed.wav' });
-    await expect(bar(studio).getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+    await expect(player(studio).getByRole('button', { name: 'Play', exact: true })).toBeVisible();
     await settled(studio);
     // Nothing about the document is different, so there is nothing to undo.
     expect(await documentOf(studio)).toEqual(document);

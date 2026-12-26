@@ -79,13 +79,19 @@ interface FormPickerProps {
   like: ArtObject;
   /** Null when the selected artworks differ. */
   value: FormChoice | null;
+  /** What the field says instead of the whole name of the drawing. */
+  says?: string | null;
+  /** What this drawing shows of the sound. */
+  about?: string | null;
   onChange(choice: FormChoice): void;
 }
 
 /** What an artwork draws, chosen from pictures of the present sound. */
-export function FormPicker({ session, doc, like, value, onChange }: FormPickerProps) {
+export function FormPicker(props: FormPickerProps) {
+  const { session, doc, like, value, says, onChange } = props;
   const id = useId();
-  const hint = `${FORMS.length} ways to draw the sound, each shown with the sound of this sheet.`;
+  const ways = `${FORMS.length} ways to draw the sound, each shown with the sound of this sheet.`;
+  const hint = props.about ? `${props.about} One of ${ways}` : ways;
   const about = useHint(hint);
   const beside = useBeside(94);
   const [query, setQuery] = useState('');
@@ -113,7 +119,9 @@ export function FormPicker({ session, doc, like, value, onChange }: FormPickerPr
           aria-labelledby={`${id} ${id}-value`}
           aria-describedby={about.id}
         >
-          <span id={`${id}-value`}>{value ? `${value.familyName}, ${value.name}` : 'Mixed'}</span>
+          <span id={`${id}-value`}>
+            {says ?? (value ? `${value.familyName}, ${value.name}` : 'Mixed')}
+          </span>
           <span className="pick-icon">
             <CaretDownIcon size={12} />
           </span>

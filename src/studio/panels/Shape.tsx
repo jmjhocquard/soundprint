@@ -23,11 +23,7 @@ export function ShapePanel({ editor, view, objects }: ShapeProps) {
   const { palette, page } = view.doc;
   const [first] = objects as readonly [ShapeObject, ...ShapeObject[]];
   const short = Math.min(page.width, page.height);
-  const edit = (
-    label: string,
-    change: (object: ShapeObject) => ShapeObject,
-    gesture?: string,
-  ): void =>
+  const edit = (label: string, change: (object: ShapeObject) => ShapeObject, gesture?: string) =>
     editor.edit(
       label,
       (now, seen) =>

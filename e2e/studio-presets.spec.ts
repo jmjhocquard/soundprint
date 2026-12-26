@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import type { ArtObject, Doc } from '../src/doc/types.ts';
 import { COLLECTIONS } from '../src/presets/library.ts';
 import { PRESETS as FIRST } from '../src/v1/presets.ts';
-import { expect, openPanel, saveDocument, settled, stage, test } from './studio.ts';
+import { expect, openPanel, openPart, saveDocument, settled, stage, test } from './studio.ts';
 
 const every = COLLECTIONS.reduce((sum, { recipes }) => sum + recipes.length, FIRST.length);
 const gallery = COLLECTIONS.find(({ name }) => name === 'Minimal Gallery')?.recipes.length ?? 0;
@@ -43,9 +43,11 @@ test('finds presets by words and by what they are made of', async ({ studio }) =
   await search(studio).fill('');
   await browser(studio).getByRole('button', { name: 'Minimal Gallery' }).click();
   await expect(cards(studio)).toHaveCount(gallery);
+  await browser(studio).getByRole('button', { name: 'Filters' }).click();
   await browser(studio).getByRole('combobox', { name: 'Colour' }).click();
   await studio.getByRole('option', { name: 'Dark paper' }).click();
   await expect(cards(studio)).toHaveCount(2);
+  await expect(browser(studio).getByRole('button', { name: 'Filters (1)' })).toBeVisible();
   for (const id of ['black-room', 'root-note']) await expect(card(studio, id)).toBeVisible();
   await search(studio).fill('no such thing');
   await expect(browser(studio).getByText('No preset fits all of this.')).toBeVisible();
@@ -85,6 +87,30 @@ test('puts a preset on the sheet in one step, and keeps the words and what was a
   await studio.getByRole('button', { name: 'Undo use preset' }).click();
   await settled(studio);
   expect(await documentOf(studio)).toEqual(before);
+});
+
+test('offers to undo a preset only where it changed the sheet', async ({ studio }) => {
+  const message = studio.locator('.message').filter({ hasText: 'Quartet is on the sheet.' });
+  /** Reads the message at once, since it goes by itself, and closes it. */
+  const wear = async (): Promise<number> => {
+    await open(studio);
+    await search(studio).fill('quartet');
+    await card(studio, 'quartet').click();
+    await expect(message).toBeVisible();
+    const ways = await message.getByRole('button', { name: 'Undo', exact: true }).count();
+    await message.getByRole('button', { name: 'Close' }).click();
+    await expect(message).toBeHidden();
+    await settled(studio);
+    return ways;
+  };
+  expect(await wear()).toBe(1);
+  await openPanel(studio, 'Settings');
+  await openPart(studio, 'Words');
+  await studio.getByRole('textbox', { name: 'Title', exact: true }).fill('Kept');
+  await settled(studio);
+  // The sheet has it already, so an undo would take the title.
+  expect(await wear()).toBe(0);
+  expect((await documentOf(studio)).details.title).toBe('Kept');
 });
 
 test('shows and uses presets in the colours and the lettering of the sheet', async ({ studio }) => {

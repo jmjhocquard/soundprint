@@ -249,10 +249,14 @@ export const rename = (doc: Doc, id: string, name: string): Doc =>
     name.trim() ? ({ ...object, name: name.trim() } as DocObject) : (object as DocObject),
   );
 
-/** Everything a person could mean by "all": what lies directly on the sheet, or in a group. */
-export function all(doc: Doc, inside: string | null): string[] {
+/** Everything a person could mean by "all": what is seen directly on the sheet, or in a group. */
+export function all(doc: Doc, shown: Evaluated, inside: string | null): string[] {
   const list = [...walk(doc.objects)].filter(({ parent }) => (parent?.id ?? null) === inside);
-  return list
-    .filter(({ object }) => !object.locked && !object.hidden)
-    .map(({ object }) => object.id);
+  return (
+    list
+      .filter(({ object }) => !object.locked && !object.hidden)
+      // What the layout leaves out would be moved or deleted without anybody seeing it.
+      .filter(({ object }) => seen(doc, shown, [object.id]).length > 0)
+      .map(({ object }) => object.id)
+  );
 }

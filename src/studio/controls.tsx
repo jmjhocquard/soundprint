@@ -3,6 +3,7 @@ import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Slider } from '@base-ui/react/slider';
 import { Switch } from '@base-ui/react/switch';
+import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
 import {
   createContext,
   type FocusEvent,
@@ -109,6 +110,12 @@ function useTouchGuard(value: number, onChange: (value: number) => void) {
 }
 
 /**
+ * For what is dragged, and has no click of its own. Chromium moves a touch to the nearest
+ * thing that does, so without this a press on a bar lands on the button above it.
+ */
+export const pressable = { onClick() {} };
+
+/**
  * In half the world a comma is what comes before the tenths. In a field of whole
  * numbers it can only stand between the thousands, and is left to it.
  */
@@ -188,7 +195,7 @@ interface FaderProps {
   label: string;
   hint: string;
   value: number;
-  /** Marked on the track. A double click returns to it. */
+  /** Marked on the track. A double click returns to it, and so does the arrow beside the number. */
   rest: number;
   min: number;
   max: number;
@@ -199,7 +206,10 @@ interface FaderProps {
   onChange: (value: number) => void;
 }
 
-/** A slider and a number that are one control. The whole bar can be grabbed. */
+/**
+ * A slider and a number that are one control. The whole bar can be grabbed, but
+ * for the arrow beside the number, which a finger needs a large place for.
+ */
 export function Fader(props: FaderProps) {
   const { label, hint, value, rest, min, max, step, unit, scale, onChange } = props;
   const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
@@ -217,8 +227,12 @@ export function Fader(props: FaderProps) {
   /** What the number was when someone began to type, or null while nobody does. */
   const before = useRef<number | null>(null);
   const waiting = useContext(Waiting);
+  const root = useRef<HTMLDivElement>(null);
+  // What a scale shows are places to choose from, and none of them is the usual one.
+  const moved = !scale && Math.abs(value - rest) > step / 100;
+  const back = `Reset ${label} to ${rest.toFixed(digits)}${unit ?? ''}`;
   return (
-    <div className="fader" data-hint={hint}>
+    <div className="fader" ref={root} data-hint={hint} data-moved={moved || undefined}>
       {about.note}
       <Slider.Root
         className="fader-slider"
@@ -234,6 +248,7 @@ export function Fader(props: FaderProps) {
       >
         <Slider.Control
           className="fader-control"
+          {...pressable}
           onDoubleClick={scale || waiting ? undefined : () => onChange(rest)}
           {...touch.handlers}
         >
@@ -245,7 +260,7 @@ export function Fader(props: FaderProps) {
                 <Slider.Indicator className="fader-fill" />
                 <span
                   className="fader-rest"
-                  style={{ left: `calc(${share * 100}% + ${2 - share * 4}px)` }}
+                  style={{ left: `calc(${share * 100}% + var(--thumb) * ${0.5 - share})` }}
                 />
               </>
             )}
@@ -256,6 +271,22 @@ export function Fader(props: FaderProps) {
           {label}
         </span>
       </Slider.Root>
+      {moved && !waiting && (
+        <button
+          type="button"
+          className="fader-back"
+          aria-label={back}
+          title={back}
+          data-hint={back}
+          onClick={() => {
+            onChange(rest);
+            // The arrow goes away, and leaves the focus with the bar it belongs to.
+            root.current?.querySelector<HTMLElement>('input[type="range"]')?.focus();
+          }}
+        >
+          <ArrowCounterClockwiseIcon size={13} />
+        </button>
+      )}
       <NumberField.Root
         value={value}
         min={min}

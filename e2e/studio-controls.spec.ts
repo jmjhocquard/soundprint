@@ -123,6 +123,66 @@ test('explains controls, and takes a typed number without changing it', async ({
   await expect(slider).toHaveValue(before);
 });
 
+test('keeps the settings of a drawing in groups, and puts back one or all of them', async ({
+  studio,
+  isMobile,
+}) => {
+  await selectArt(studio);
+  const settings = panel(studio);
+  const group = settings.getByRole('region', { name: 'Ridges' });
+  const relief = group.getByRole('slider', { name: 'Relief' });
+  const exact = (name: string) => group.getByRole('textbox', { name: `${name}, exact value` });
+  // A preset can have set them to something else than the drawing starts from.
+  const all = group.getByRole('button', { name: 'Reset Ridges' });
+  if (await all.isVisible()) await all.click();
+  await expect(all).toBeHidden();
+  const start = await relief.inputValue();
+  await exact('Relief').fill('41');
+  await exact('Smoothing').fill('17');
+  await exact('Smoothing').press('Tab');
+  // The arrow of one setting leaves the other alone, and the focus stays with the bar.
+  await group.getByRole('button', { name: /^Reset Relief to/ }).click();
+  await expect(relief).toHaveValue(start);
+  await expect(relief).toBeFocused();
+  await expect(exact('Smoothing')).toHaveValue('17%');
+  await expect(group.getByRole('button', { name: /^Reset Relief to/ })).toBeHidden();
+  // That was a step of its own.
+  await undo(studio).click();
+  await expect(relief).toHaveValue('41');
+  // Folded away it says what it is set to, and can still be put back.
+  const head = group.getByRole('button', { name: 'Ridges', exact: true });
+  await head.click();
+  await expect(group).toContainText('Relief 41%, Smoothing 17%');
+  await expect(relief).toBeHidden();
+  await all.click();
+  await expect(all).toBeHidden();
+  await expect(head).toBeFocused();
+  await expect(group).not.toContainText('Relief 41%');
+  if (isMobile) return;
+  await studio.keyboard.press('Enter');
+  await expect(relief).toHaveValue(start);
+});
+
+test('puts back how the sound is read, and nothing else', async ({ studio }) => {
+  await selectArt(studio);
+  const settings = panel(studio);
+  const relief = settings.getByRole('textbox', { name: 'Relief, exact value' });
+  await relief.fill('41');
+  await relief.press('Tab');
+  await settings.getByRole('tab', { name: 'Sound', exact: true }).click();
+  const group = settings.getByRole('region', { name: 'Reading' });
+  const all = group.getByRole('button', { name: 'Reset Reading' });
+  const contrast = group.getByRole('textbox', { name: 'Contrast, exact value' });
+  await contrast.fill('3');
+  await contrast.press('Tab');
+  await all.click();
+  await expect(all).toBeHidden();
+  await expect(group.getByRole('button', { name: /^Reset / })).toHaveCount(0);
+  await expect(group.getByRole('button', { name: 'Reading', exact: true })).toBeFocused();
+  await settings.getByRole('tab', { name: 'Drawing', exact: true }).click();
+  await expect(relief).toHaveValue('41%');
+});
+
 test('lists every shortcut, and leads to the guide and the source', async ({
   studio,
   isMobile,
@@ -221,7 +281,8 @@ test.describe('under a finger', () => {
   const tap = async (page: Page, target: Locator, ms: number) => {
     const { x, y, width, height } = await boxOf(target);
     const client = await page.context().newCDPSession(page);
-    const touchPoints = [{ x: x + width * 0.7, y: y + height / 2 }];
+    // On the line of the bar. Above it, beside the number, is the arrow that puts it back.
+    const touchPoints = [{ x: x + width * 0.7, y: y + height * 0.8 }];
     await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
     await page.waitForTimeout(ms);
     await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
