@@ -1,5 +1,6 @@
 import { Menu } from '@base-ui/react/menu';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
+import type { ReactNode } from 'react';
 import { DEMOS, type DemoId } from '../audio/demos.ts';
 import { formatChannels, formatDuration } from '../doc/figures.ts';
 import type { Editor, View } from '../editor/editor.ts';
@@ -9,18 +10,8 @@ import { holding } from './holding.ts';
 import type { Plates } from './plates.ts';
 import type { Session } from './session.ts';
 import { Transport } from './Transport.tsx';
-import type { Hearing, Player } from './usePlayer.ts';
-
-const MOVES = {
-  can: {
-    label: 'Move with the sound',
-    hint: 'While the sound plays, the artwork goes along with it. How it moves is set under Motion.',
-  },
-  calm: {
-    label: 'Move with the sound',
-    hint: 'This device asks for less motion, so the artwork stays still while the sound plays.',
-  },
-};
+import type { TapeSpot } from './throat.ts';
+import type { Player } from './usePlayer.ts';
 
 interface SoundBarProps {
   session: Session;
@@ -28,21 +19,18 @@ interface SoundBarProps {
   view: View;
   player: Player;
   plates: Plates;
-  hidden: boolean;
-  /** Whether the artwork goes along while the sound plays. */
-  moves: boolean;
-  /** False when the person asked for less motion. */
-  canMove: boolean;
-  onMoves(on: boolean): void;
-  hearing: Hearing;
-  onHearing(change: Partial<Hearing>): void;
+  spot: TapeSpot;
+  /** Playback, on a small screen. A wide window has it in the header. */
+  listen: ReactNode;
+  /** One thin line on a small screen: what is heard, but nothing to choose the passage with. */
+  folded: boolean;
   onOpen(): void;
   onDemo(id: DemoId): void;
 }
 
-/** The sound of the document: which it is, how it goes, and what part of it is drawn. */
+/** The sound of the document: which it is, and what part of it is drawn. */
 export function SoundBar(props: SoundBarProps) {
-  const { session, editor, view, player, hidden, onOpen, onDemo } = props;
+  const { session, editor, view, player, listen, folded, onOpen, onDemo } = props;
   const { sound: named, range } = view.doc;
   const sound = session.sound(named?.id);
   const state = named && session.soundState(named.id);
@@ -61,7 +49,7 @@ export function SoundBar(props: SoundBarProps) {
         )}
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner className="popup-positioner" side="top" sideOffset={8} align="start">
+        <Menu.Positioner className="popup-positioner" sideOffset={4} align="start">
           <Menu.Popup className="popup menu">
             <Menu.Item className="menu-item" onClick={onOpen}>
               <strong>Open an audio file</strong>
@@ -84,26 +72,21 @@ export function SoundBar(props: SoundBarProps) {
     </Menu.Root>
   );
   return (
-    <div className="desk-sound" hidden={hidden} {...holding(editor)}>
+    <div className="desk-sound" data-folded={folded || undefined} {...holding(editor)}>
+      {listen}
       {sound ? (
         <Transport
           lead={menu}
           {...{ source: sound, range, player }}
           plates={props.plates}
-          follow={props.moves}
-          canFollow={props.canMove}
-          followSays={MOVES[props.canMove ? 'can' : 'calm']}
-          onFollow={props.onMoves}
-          hearing={props.hearing}
-          onHearing={props.onHearing}
-          onListen={sound.url ? undefined : onOpen}
+          spot={props.spot}
           onRange={({ from, to }) =>
             editor.edit('Change passage', (now) => setRange(now, from, to), 'passage')
           }
         />
       ) : (
-        <section className="transport" aria-label="Playback and passage">
-          {menu}
+        <section className="transport" aria-label="Passage">
+          <div className="strip-top">{menu}</div>
           <p className="sound-missing" role="status">
             {!named
               ? 'Open an audio file to draw from it.'
@@ -116,6 +99,11 @@ export function SoundBar(props: SoundBarProps) {
           {state === 'absent' && <Button label="Open the file" onClick={onOpen} />}
           {state === 'failed' && <Button label="Try again" onClick={() => session.retry()} />}
         </section>
+      )}
+      {player.failed && (
+        <p className="transport-note" role="status">
+          This browser measured the file but did not play it. Press play to try again.
+        </p>
       )}
     </div>
   );

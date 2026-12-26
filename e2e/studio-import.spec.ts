@@ -8,6 +8,7 @@ import {
   documentOf,
   drawFrom,
   openAudio,
+  player,
   toneFile,
   type Upload,
   wavFile,
@@ -78,8 +79,8 @@ test('plays and draws an AIFF, which most browsers do not know', async ({ studio
   await expect(bar(studio)).toContainText('0:01 Mono');
   await settled(studio);
   await expect(studio.getByRole('alert')).toBeEmpty();
-  await bar(studio).getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(bar(studio).getByRole('button', { name: 'Pause' })).toBeVisible();
+  await player(studio).getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(player(studio).getByRole('button', { name: 'Pause' })).toBeVisible();
 });
 
 test.describe('files that were cut off', () => {
@@ -296,7 +297,7 @@ test('sends nothing over the network when a file is read and exported', async ({
     if (!url.startsWith('blob:') && !own) requests.push(`${request.method()} ${url}`);
   });
   await drawFrom(studio, toneFile());
-  await bar(studio).getByRole('button', { name: 'Play', exact: true }).click();
+  await player(studio).getByRole('button', { name: 'Play', exact: true }).click();
   await studio.getByRole('button', { name: 'Export' }).click();
   const panel = studio.getByRole('dialog', { name: 'Export' });
   await panel.getByRole('radio', { name: 'SVG', exact: true }).click();

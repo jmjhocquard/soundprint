@@ -172,7 +172,7 @@ async function print(posters: readonly Poster[], height: number): Promise<Buffer
   let playing = 'Ballast';
   for (const { preset, sound, ...words } of posters) {
     if (sound !== playing) {
-      const bar = page.getByRole('region', { name: 'Playback and passage' });
+      const bar = page.getByRole('region', { name: 'Passage', exact: true });
       await bar.getByRole('button', { name: new RegExp(playing) }).click();
       await page.getByRole('menuitem', { name: new RegExp(`^${sound}`) }).click();
       // The sheet before it stays in use until the new sound is measured.

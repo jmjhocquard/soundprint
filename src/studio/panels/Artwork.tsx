@@ -154,7 +154,7 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
         />
         {oneFamily && (
           <>
-            <p className="quiet">{hint}</p>
+            <p className="quiet form-says">{hint}</p>
             {empty && (
               <div className="empty-art">
                 <p role="status">

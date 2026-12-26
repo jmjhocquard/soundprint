@@ -8,6 +8,9 @@ export const SHELL = { panel: '#fafafa', well: '#e6e6e5', ink: '#161616' };
 export const MARKS = 3;
 export const WORDS = 4.5;
 
+/** Least contrast of the ground with the paper that lies on it. */
+export const GROUND = 1.8;
+
 /** Below this a colour reads as a grey. */
 const GREY = 0.055;
 
@@ -19,6 +22,9 @@ export interface Plates {
   registers: readonly [string, string, string];
   /** The one colour that the grey panels take from the sheet. */
   accent: string;
+  /** What the sheet lies on, and words there. */
+  ground: string;
+  onGround: string;
 }
 
 /**
@@ -42,7 +48,27 @@ export function platesOf(palette: Palette): Plates {
     hued.find(stands) ??
     (hued[0] && clearOf(hued[0], SHELL.well, MARKS)) ??
     (toOklch(paper)[1] >= GREY ? clearOf(paper, SHELL.well, MARKS) : SHELL.ink);
-  return { paper, words, registers: [register(0), register(1), register(2)], accent };
+  const ground = groundOf(paper);
+  return {
+    ...{ paper, words, accent, ground, onGround: plainOn(ground) },
+    registers: [register(0), register(1), register(2)],
+  };
+}
+
+/**
+ * A middle tone that every paper stands out from: darker than a light one and
+ * lighter than a dark one. It leans towards the hue of the paper, so little
+ * that the inks on the sheet are still judged as beside a grey.
+ */
+function groundOf(paper: string): string {
+  const [light, chroma, hue] = toOklch(paper);
+  const lean = Math.min(0.018, chroma * 0.4);
+  const [start, step] = light > 0.62 ? [0.55, -0.01] : [0.8, 0.01];
+  for (let at = start; at > 0 && at < 1; at += step) {
+    const { hex } = fromOklch([at, lean, hue]);
+    if (contrast(hex, paper) >= GROUND) return hex;
+  }
+  return plainOn(paper);
 }
 
 /** Black or white, whichever reads better there. One of the two always reaches 4.5:1. */

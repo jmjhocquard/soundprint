@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { player } from './sound.ts';
 import { drag, expect, openPanel, openPart, type Rect, settled, stage, test } from './studio.ts';
 
 const SIZES = (
@@ -15,7 +16,7 @@ const panels = {
   Presets: (page: Page) => page.getByRole('complementary', { name: 'Presets' }),
   Settings: (page: Page) => page.getByRole('complementary', { name: 'Settings' }),
   Layers: (page: Page) => page.getByRole('complementary', { name: 'Layers' }),
-  Sound: (page: Page) => page.getByRole('region', { name: 'Playback and passage' }),
+  Sound: (page: Page) => page.getByRole('region', { name: 'Passage', exact: true }),
 };
 const NAMES = Object.keys(panels) as (keyof typeof panels)[];
 
@@ -43,6 +44,7 @@ const wrong = (page: Page) =>
       '.desk-side',
       '.desk-inspector',
       '.desk-sound',
+      '.desk-tools',
       '.dock',
     ]
       .map((name) => ({ name, box: document.querySelector(name) }))
@@ -107,7 +109,13 @@ test('shows the sheet and reaches every panel at every size of window', async ({
         return now.width * now.height;
       })
       .toBeGreaterThan(before.width * before.height);
-    for (const name of NAMES) await expect(panels[name](studio)).toBeHidden();
+    for (const name of NAMES) {
+      if (name !== 'Sound') await expect(panels[name](studio)).toBeHidden();
+    }
+    // What is left of the sound is one line, with what it takes to hear it.
+    await expect(player(studio).getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+    await expect(studio.getByRole('slider', { name: 'Passage start' })).toBeHidden();
+    expect((await boxOf(studio, '.desk-sound')).height).toBeLessThanOrEqual(56);
   }
 });
 
@@ -137,7 +145,7 @@ test('makes panels larger, closes them and brings them back', async ({ studio, i
   const vertical = isMobile;
   const [label, selector] = vertical
     ? ['Height of the panel', '.desk-inspector']
-    : ['Width of the settings', '.desk-inspector'];
+    : ['Width of the panels', '.desk-column'];
   const edge = studio.getByRole('separator', { name: label });
   const size = async () => (await boxOf(studio, selector))[vertical ? 'height' : 'width'];
   const before = await size();
@@ -158,16 +166,78 @@ test('makes panels larger, closes them and brings them back', async ({ studio, i
   await expect(panels.Settings(studio)).toBeHidden();
   await expect(edge).toBeHidden();
   if (vertical) return;
+  await expect(panels.Layers(studio)).toBeHidden();
   await expect(stage(studio)).toBeFocused();
   await studio.reload();
   await settled(studio);
   await expect(panels.Settings(studio)).toBeHidden();
   await studio.getByRole('button', { name: 'Show settings' }).click();
   await expect(studio.getByRole('button', { name: 'Close settings' })).toBeFocused();
+  await studio.getByRole('button', { name: 'Show presets and layers' }).click();
   await studio.getByRole('button', { name: 'Close presets and layers' }).click();
   await expect(panels.Layers(studio)).toBeHidden();
   await stage(studio).press('Shift+L');
   await expect(panels.Layers(studio)).toBeVisible();
+});
+
+test('shares the column between its two panels', async ({ studio, isMobile }) => {
+  test.skip(isMobile, 'A phone shows one panel at a time.');
+  const edge = studio.getByRole('separator', { name: 'Height of the presets and layers' });
+  const height = async (selector: string) => (await boxOf(studio, selector)).height;
+  const [upper, lower] = [await height('.desk-side'), await height('.desk-inspector')];
+  await edge.press('ArrowDown');
+  await expect.poll(() => height('.desk-side')).toBe(upper + 16);
+  expect(await height('.desk-inspector')).toBe(lower - 16);
+  // One that is closed leaves its room to the other.
+  await edge.press('Enter');
+  await expect(panels.Layers(studio)).toBeHidden();
+  await expect(edge).toBeHidden();
+  await expect.poll(() => height('.desk-inspector')).toBeGreaterThan(upper + lower - 1);
+  await studio.getByRole('button', { name: 'Show presets and layers' }).click();
+  await studio.getByRole('button', { name: 'Close settings' }).click();
+  await expect.poll(() => height('.desk-side')).toBeGreaterThan(upper + lower - 1);
+});
+
+test('joins the passage to the sheet, whatever happens to either', async ({ studio }) => {
+  /** How far the paper between them is from both, in pixels. Null when there is none. */
+  const apart = () =>
+    studio.evaluate(() => {
+      const path = document.querySelector<SVGPathElement>('.neck path');
+      if (!path) return null;
+      const box = (one: Element | null | undefined) => (one as Element).getBoundingClientRect();
+      const stage = box(document.querySelector('.desk-stage')).left;
+      const sheet = box(document.querySelector('.desk-sheet'));
+      const middles = [...document.querySelectorAll('.wave')].flatMap((wave) => {
+        const { left, width } = box(wave);
+        return [...document.querySelectorAll<HTMLInputElement>('.passage input')].map(
+          ({ value }) => left + Number(value) * width,
+        );
+      });
+      const long = path.getTotalLength();
+      const [start, end] = [path.getPointAtLength(0), path.getBBox()];
+      return [
+        start.x + stage - (middles[0] as number),
+        end.height - (sheet.top - box(path.ownerSVGElement).top),
+        Math.min(0, long),
+      ].map((far) => Math.round(Math.abs(far)));
+    });
+  const joined = () => expect.poll(apart).toEqual([0, 0, 0]);
+  await openPanel(studio, 'Sound');
+  await joined();
+  await studio.getByRole('slider', { name: 'Passage end' }).fill('0.7');
+  await studio.getByRole('slider', { name: 'Passage start' }).fill('0.3');
+  await joined();
+  // Moved down, the sheet draws more of it out. Up and out of sight, it takes it along.
+  await stage(studio).focus();
+  for (let i = 0; i < 2; i++) await studio.keyboard.press('ArrowUp');
+  await joined();
+  for (let i = 0; i < 6; i++) await studio.keyboard.press('ArrowDown');
+  await expect.poll(apart).toBeNull();
+  await studio.keyboard.press('0');
+  await joined();
+  await studio.keyboard.press('p');
+  await expect(studio.getByRole('button', { name: 'Back to editing' })).toBeVisible();
+  await expect.poll(apart).toBeNull();
 });
 
 test('zooms with two fingers and moves the view with them', async ({

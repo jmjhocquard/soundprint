@@ -1,19 +1,17 @@
 import { Slider } from '@base-ui/react/slider';
 import { MagnifyingGlassMinusIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlassMinus';
 import { MagnifyingGlassPlusIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlassPlus';
-import { PauseIcon } from '@phosphor-icons/react/dist/csr/Pause';
-import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
-import { StampIcon } from '@phosphor-icons/react/dist/csr/Stamp';
-import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { type Range, SHORTEST_PASSAGE } from '../art/passage.ts';
 import { formatDuration } from '../doc/figures.ts';
+import { formatClock } from './clock.ts';
 import { Button, useHint } from './controls.tsx';
-import { Listening } from './Listening.tsx';
 import type { Plates } from './plates.ts';
 import type { Source } from './sources.ts';
 import { drawStrip } from './strip.ts';
-import { useMedia } from './useMedia.ts';
-import type { Hearing, Player } from './usePlayer.ts';
+import type { TapeSpot } from './throat.ts';
+import type { Player } from './usePlayer.ts';
+import { usePlayhead } from './usePlayhead.ts';
 import { useSize } from './useSize.ts';
 import { useTapeZoom } from './useTapeZoom.ts';
 
@@ -25,50 +23,27 @@ interface TransportProps {
   player: Player;
   /** The colours of the sheet, which the sound is printed in. */
   plates: Plates;
-  follow: boolean;
-  /** False when the person asked for less motion. Only the playhead moves then. */
-  canFollow: boolean;
-  /** What the switch for it is called, and what it says. */
-  followSays: { label: string; hint: string };
-  onFollow: (follow: boolean) => void;
-  hearing: Hearing;
-  onHearing: (change: Partial<Hearing>) => void;
-  /** Set when only what was measured is here: asks for the file, to hear it as well. */
-  onListen?: (() => void) | undefined;
-  /** In front of everything else. */
+  /** Told where the sound lies on the screen. */
+  spot: TapeSpot;
+  /** Which recording it is, at the start of the line above the sound. */
   lead?: ReactNode;
   onRange: (range: Range) => void;
 }
 
-export function Transport(props: TransportProps) {
-  const {
-    source,
-    range,
-    player,
-    plates,
-    follow,
-    canFollow,
-    followSays,
-    onFollow,
-    onListen,
-    onRange,
-  } = props;
+/** The recording, printed along the paper, and the passage of it that the sheet is made of. */
+export function Transport({ source, range, player, plates, spot, lead, onRange }: TransportProps) {
   const { map } = source;
   const frame = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const wave = useRef<HTMLCanvasElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const seek = useRef<HTMLInputElement>(null);
-  const clock = useRef<HTMLSpanElement>(null);
+  /** The part of the sound that a screen reader was told last. */
+  const told = useRef(-1);
   const { width, height } = useSize(track);
   const { playing, now } = player;
   const tape = useTapeZoom(frame, track, width, now);
   const { zoom, sight, follow: turn } = tape;
-  const fingers = useMedia('(pointer: coarse)');
-  const playHint = onListen
-    ? 'The audio itself is not kept, only what was measured in it. Open the file again to hear it.'
-    : `Plays the passage.${fingers ? '' : ' The space bar does the same.'}`;
-  const aboutPlay = useHint(playHint);
   const aboutPassage = useHint('The artwork is drawn from this passage.');
   const whole = range.from <= 0 && range.to >= 1;
 
@@ -80,74 +55,46 @@ export function Transport(props: TransportProps) {
     }
   }, [map, range, sight, plates, width, height]);
 
-  // Moves the playhead without rendering React on every frame.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new sound or passage moves the playhead too
-  useEffect(() => {
-    let ticking = 0;
-    let read = -1;
-    const show = () => {
-      const time = now();
-      if (head.current) head.current.style.transform = `translateX(${time * width}px)`;
-      const text = formatClock(time * map.duration);
-      if (clock.current && clock.current.textContent !== text) clock.current.textContent = text;
-      if (seek.current) {
-        seek.current.value = String(time);
-        // Screen readers read each change out, so while it plays there are few.
-        const part = Math.floor((time * map.duration) / 5);
-        if (!playing || part !== read) seek.current.setAttribute('aria-valuetext', text);
-        read = part;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: these say that it lies elsewhere
+  useLayoutEffect(() => {
+    const [long, seen] = [track.current, frame.current].map((one) => one?.getBoundingClientRect());
+    if (!long || !seen) return;
+    spot.set({ left: long.left, width: long.width, from: seen.left, to: seen.right });
+  }, [spot, width, sight]);
+  useLayoutEffect(() => () => spot.set(null), [spot]);
+
+  usePlayhead(player, (time) => {
+    if (head.current) head.current.style.transform = `translateX(${time * width}px)`;
+    if (seek.current) {
+      seek.current.value = String(time);
+      // Screen readers read each change out, so while it plays there are few.
+      const part = Math.floor((time * map.duration) / 5);
+      if (!playing || part !== told.current) {
+        seek.current.setAttribute('aria-valuetext', formatClock(time * map.duration));
       }
-      if (!playing) return;
-      turn(time * width);
-      ticking = requestAnimationFrame(show);
-    };
-    show();
-    return () => cancelAnimationFrame(ticking);
-  }, [playing, now, width, map, range, turn]);
+      told.current = part;
+    }
+    if (playing) turn(time * width);
+  });
 
-  const seekTo = (time: number) => {
-    player.seek(time);
-    const at = player.now();
-    if (head.current) head.current.style.transform = `translateX(${at * width}px)`;
-    const text = formatClock(at * map.duration);
-    if (clock.current) clock.current.textContent = text;
-    seek.current?.setAttribute('aria-valuetext', text);
-  };
-
+  const [from, to] = [range.from, range.to].map((time) => formatDuration(time * map.duration));
   return (
-    <section className="transport" aria-label="Playback and passage">
-      {props.lead}
-      <div className="transport-keys">
-        <button
-          type="button"
-          className="play"
-          aria-label={onListen ? 'Open the file to hear it' : playing ? 'Pause' : 'Play'}
-          data-hint={playHint}
-          aria-describedby={aboutPlay.id}
-          onClick={onListen ?? player.toggle}
-        >
-          {playing ? <PauseIcon size={22} weight="fill" /> : <PlayIcon size={22} weight="fill" />}
-          {aboutPlay.note}
-        </button>
-        <p className="clock">
-          <span ref={clock}>0:00</span>
-          <span className="clock-length">
-            {whole
-              ? formatDuration(map.duration)
-              : `${formatDuration(range.from * map.duration)}\u2013${formatDuration(range.to * map.duration)}`}
-          </span>
+    <section className="transport" aria-label="Passage">
+      <div className="strip-top">
+        {lead}
+        <p className="strip-range">
+          {whole ? (
+            'The whole sound is on the sheet'
+          ) : (
+            <>
+              On the sheet{' '}
+              <span>
+                {from}&ndash;{to}
+              </span>
+            </>
+          )}
         </p>
-        <div className="transport-more">
-          <Button
-            bare
-            label={followSays.label}
-            hint={followSays.hint}
-            icon={<StampIcon size={18} />}
-            pressed={follow && canFollow}
-            disabled={!canFollow}
-            onClick={() => onFollow(!follow)}
-          />
-          <Listening hearing={props.hearing} onHearing={props.onHearing} />
+        <div className="strip-zoom">
           <Button
             bare
             label="Show more of the sound"
@@ -174,6 +121,27 @@ export function Transport(props: TransportProps) {
         </div>
         <div className="tape-window" ref={frame} onScroll={tape.look}>
           <div className="tape-long" style={{ width: `${zoom * 100}%` }}>
+            <div
+              className="wave"
+              ref={track}
+              data-hint="Highs, middles and lows, each against its own loudest moment. Ticks mark attacks, tall lines where the music changes."
+            >
+              <canvas ref={wave} />
+              <div className="playhead" ref={head} aria-hidden="true" />
+              <input
+                ref={seek}
+                type="range"
+                min={0}
+                max={1}
+                step={0.001}
+                defaultValue={range.from}
+                aria-label="Playback position"
+                onInput={(event) => {
+                  told.current = -1;
+                  player.seek(Number(event.currentTarget.value));
+                }}
+              />
+            </div>
             <Slider.Root
               className="passage"
               // Handles this close reach for the finger on their outer sides only.
@@ -208,37 +176,9 @@ export function Transport(props: TransportProps) {
               </Slider.Control>
             </Slider.Root>
             {aboutPassage.note}
-            <div
-              className="wave"
-              ref={track}
-              data-hint="Highs, middles and lows, each against its own loudest moment. Ticks mark attacks, tall lines where the music changes."
-            >
-              <canvas ref={wave} />
-              <div className="playhead" ref={head} aria-hidden="true" />
-              <input
-                ref={seek}
-                type="range"
-                min={0}
-                max={1}
-                step={0.001}
-                defaultValue={range.from}
-                aria-label="Playback position"
-                onInput={(event) => seekTo(Number(event.currentTarget.value))}
-              />
-            </div>
           </div>
         </div>
       </div>
-      {player.failed && (
-        <p className="transport-note" role="status">
-          This browser measured the file but did not play it. Press play to try again.
-        </p>
-      )}
     </section>
   );
-}
-
-function formatClock(seconds: number): string {
-  const whole = Math.floor(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}.${Math.floor((seconds % 1) * 10)}`;
 }

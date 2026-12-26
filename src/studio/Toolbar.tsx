@@ -77,10 +77,13 @@ interface ToolbarProps {
   onAdd(tool: Drawable): void;
   onPicture(): void;
   onTexture(): void;
+  /** One above the other, at the edge of a wide window. */
+  upright: boolean;
 }
 
 /** What the pointer does on the sheet. */
-export function Toolbar({ tool, onTool, onAdd, onPicture, onTexture }: ToolbarProps) {
+export function Toolbar(props: ToolbarProps) {
+  const { tool, onTool, onAdd, onPicture, onTexture, upright } = props;
   const shape = SHAPES.find(({ id }) => id === tool);
   /** Whether a pointer moved over the menu since the last key. Its clicks can look like those of a key. */
   const pointed = useRef(false);
@@ -94,7 +97,12 @@ export function Toolbar({ tool, onTool, onAdd, onPicture, onTexture }: ToolbarPr
     pointed.current = true;
   };
   return (
-    <div className="tools" role="toolbar" aria-label="Tools">
+    <div
+      className="tools"
+      role="toolbar"
+      aria-label="Tools"
+      aria-orientation={upright ? 'vertical' : 'horizontal'}
+    >
       {TOOLS.map(({ id, name, icon }) => (
         <Button
           key={id}
@@ -124,7 +132,12 @@ export function Toolbar({ tool, onTool, onAdd, onPicture, onTexture }: ToolbarPr
           <CaretDownIcon size={10} />
         </Menu.Trigger>
         <Menu.Portal>
-          <Menu.Positioner className="popup-positioner" sideOffset={6} align="start">
+          <Menu.Positioner
+            className="popup-positioner"
+            side={upright ? 'right' : 'bottom'}
+            sideOffset={6}
+            align="start"
+          >
             <Menu.Popup
               className="popup menu menu-narrow"
               onPointerMove={point}

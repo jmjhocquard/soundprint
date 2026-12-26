@@ -18,22 +18,38 @@ export const ACTUAL_SIZE = 96 / 25.4;
 const LEAST = 0.02;
 const MOST = 200;
 
+/** What stays free around a box, in pixels. */
+export interface Insets {
+  top: number;
+  foot: number;
+  /** At each side. */
+  sides: number;
+}
+
 /** Shows a box of the page as large as fits. */
 export function fitted(
   stage: Size,
   box: Size & { x: number; y: number },
-  inset: number,
+  inset: number | Insets,
   most = MOST,
 ): Camera {
-  const room = (length: number) => Math.max(40, length - inset * 2);
+  const { top, foot, sides } =
+    typeof inset === 'number' ? { top: inset, foot: inset, sides: inset } : inset;
+  const room = (length: number, taken: number) => Math.max(40, length - taken);
   const scale = Math.min(
     most,
-    Math.max(LEAST, Math.min(room(stage.width) / box.width, room(stage.height) / box.height)),
+    Math.max(
+      LEAST,
+      Math.min(
+        room(stage.width, sides * 2) / box.width,
+        room(stage.height, top + foot) / box.height,
+      ),
+    ),
   );
   return {
     scale,
     x: (stage.width - box.width * scale) / 2 - box.x * scale,
-    y: (stage.height - box.height * scale) / 2 - box.y * scale,
+    y: (top + stage.height - foot - box.height * scale) / 2 - box.y * scale,
   };
 }
 
