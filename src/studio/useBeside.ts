@@ -1,6 +1,6 @@
 import type { Popover } from '@base-ui/react/popover';
 import type { RefObject } from 'react';
-import { COMPACT } from './shell.ts';
+import { BESIDE, COMPACT } from './shell.ts';
 import { useMedia } from './useMedia.ts';
 
 const NONE = { side: 'none', align: 'none', fallbackAxisSide: 'none' } as const;
@@ -32,6 +32,31 @@ export function useInPlace(gap: number, row?: RefObject<HTMLElement | null>) {
       }
     : { ...beside, ...(row && { anchor: row }) };
   return { compact, place };
+}
+
+/** A line without height across the window, `y` from its top. */
+const edgeAt = (y: number) => ({ getBoundingClientRect: () => new DOMRect(0, y, innerWidth, 0) });
+
+/**
+ * For a popup of the header: on a small screen it covers the panels and not the
+ * sheet, from the foot of the window or beside the sheet.
+ */
+export function useOffSheet(gap: number): Popover.Positioner.Props {
+  const compact = useMedia(COMPACT);
+  const beside = useMedia(BESIDE);
+  if (!compact) return { side: 'bottom', align: 'end', sideOffset: gap };
+  const place = {
+    ...({ align: 'end', sideOffset: 8, collisionPadding: 8 } as const),
+    collisionAvoidance: { side: 'none', align: 'shift' },
+  } as const;
+  return beside
+    ? {
+        ...place,
+        side: 'bottom',
+        anchor: () =>
+          edgeAt(document.querySelector('.header')?.getBoundingClientRect().bottom ?? 0),
+      }
+    : { ...place, side: 'top', anchor: () => edgeAt(innerHeight) };
 }
 
 /** Opens a long list where the present choice is, not at its top. */

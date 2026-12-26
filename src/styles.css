@@ -638,6 +638,19 @@ input[type="text"]:focus-visible {
 .export-status {
   overflow-wrap: anywhere;
 }
+/* Both ways to save in one row, where height is short. */
+@media (max-width: 599px), (max-height: 499px) {
+  .export {
+    width: min(372px, calc(100vw - 16px));
+  }
+  .export-foot {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .export-status {
+    order: 1;
+    grid-column: 1 / -1;
+  }
+}
 /* Out of the way, but there, so that what comes into it is read out. */
 .export-status:empty {
   position: absolute;
@@ -693,11 +706,6 @@ input[type="text"]:focus-visible {
   }
 }
 
-@media (max-height: 500px) {
-  .export {
-    width: min(560px, calc(100vw - 16px));
-  }
-}
 /*
  * A desktop window zoomed to 400% is this small. Nothing fits beside anything
  * else, so the parts stack at their natural height and the page scrolls.

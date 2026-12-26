@@ -329,3 +329,32 @@ test('gives a long name only the room that the tools leave', async ({ studio, is
     expect(over, `${width} wide`).toEqual({ names: [], caret: 12 });
   }
 });
+
+test('keeps the sheet in sight while it is exported from a phone', async ({ studio }) => {
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+  ] as const) {
+    await studio.setViewportSize({ width, height });
+    await openPanel(studio, 'Settings');
+    await settled(studio);
+    await studio.getByRole('button', { name: 'Export' }).click();
+    const panel = studio.getByRole('dialog', { name: 'Export' });
+    await expect(panel.getByRole('button', { name: 'Save PNG' })).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(async () => {
+        const [sheet, over] = [
+          await boxOf(studio, '.desk-sheet'),
+          (await panel.boundingBox()) as Rect,
+        ];
+        const across =
+          Math.min(sheet.x + sheet.width, over.x + over.width) - Math.max(sheet.x, over.x);
+        const down =
+          Math.min(sheet.y + sheet.height, over.y + over.height) - Math.max(sheet.y, over.y);
+        return (Math.max(0, across) * Math.max(0, down)) / (sheet.width * sheet.height);
+      })
+      .toBeLessThan(0.2);
+    await studio.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+  }
+});
