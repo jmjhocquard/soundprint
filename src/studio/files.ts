@@ -128,7 +128,7 @@ export const isDocFile = ({ name, type }: File): boolean =>
   type === 'application/json' || /\.(json|soundprint)$/i.test(name);
 
 export const isAudio = ({ name, type }: File): boolean =>
-  type.startsWith('audio/') || /\.(wav|mp3|m4a|aac|og[ga]|opus|flac|webm)$/i.test(name);
+  type.startsWith('audio/') || /\.(wav|mp3|m4a|aac|og[ga]|opus|flac|webm|aiff?|aifc)$/i.test(name);
 
 /** Pictures that a document shows, each once. */
 export function assetsOf(objects: readonly DocObject[]): string[] {

@@ -42,6 +42,8 @@ export function registersOf(map: SoundMap): Registers {
 interface Strip {
   map: SoundMap;
   range: { from: number; to: number };
+  /** The part of the sound that is in sight. */
+  sight: { from: number; to: number };
   plates: Plates;
   width: number;
   height: number;
@@ -52,7 +54,7 @@ const TICKS = 8;
 
 /** Prints the sound: a row for each register in an ink of its own, highs on top. */
 export function drawStrip(canvas: HTMLCanvasElement, strip: Strip): void {
-  const { map, range, plates, width, height } = strip;
+  const { map, range, sight, plates, width, height } = strip;
   const density = Math.min(3, window.devicePixelRatio || 1);
   canvas.width = Math.round(width * density);
   canvas.height = Math.round(height * density);
@@ -69,16 +71,18 @@ export function drawStrip(canvas: HTMLCanvasElement, strip: Strip): void {
   const gap = height > 44 ? 3 : 1;
   const room = (height - ticks - gap * 2) / 3;
   const pitch = 3;
+  const [first, long] = [sight.from * COLUMNS, (sight.to - sight.from) * COLUMNS];
   const bars = Math.max(1, Math.floor(width / pitch));
+  const placeOf = (time: number) => ((time - sight.from) / (sight.to - sight.from)) * width;
   registersOf(map).forEach((levels, row) => {
     const middle = (2 - row) * (room + gap) + room / 2;
     for (let i = 0; i < bars; i++) {
-      const from = Math.floor((i * COLUMNS) / bars);
-      const to = Math.max(from + 1, Math.floor(((i + 1) * COLUMNS) / bars));
+      const from = Math.min(COLUMNS - 1, Math.floor(first + (i * long) / bars));
+      const to = Math.max(from + 1, Math.floor(first + ((i + 1) * long) / bars));
       let level = 0;
       for (let c = from; c < to; c++) level = Math.max(level, levels[c] as number);
       const tall = Math.max(1, level * room);
-      context.fillStyle = inkAt(row, (i + 0.5) / bars);
+      context.fillStyle = inkAt(row, sight.from + ((i + 0.5) / bars) * (sight.to - sight.from));
       context.fillRect(i * pitch, middle - tall / 2, pitch - 1, tall);
     }
   });
@@ -86,11 +90,11 @@ export function drawStrip(canvas: HTMLCanvasElement, strip: Strip): void {
     for (const { time, strength } of map.onsets) {
       const tall = 2 + strength * (ticks - 4);
       context.fillStyle = inkAt(3, time);
-      context.fillRect(time * width, height - tall, 1, tall);
+      context.fillRect(placeOf(time), height - tall, 1, tall);
     }
   }
   for (const time of map.sections.slice(1, -1)) {
     context.fillStyle = inkAt(3, time);
-    context.fillRect(time * width, 0, 1, height);
+    context.fillRect(placeOf(time), 0, 1, height);
   }
 }

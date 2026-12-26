@@ -265,7 +265,8 @@ describe('importing', () => {
   const file = (bytes: Uint8Array | string, name = 'sound.wav') =>
     new File([bytes as Uint8Array<ArrayBuffer>], name);
   const wav = (rate = RATE, frames = 100) => encodeWav([new Float32Array(frames)], rate);
-  const load = (what: File, signal = new AbortController().signal) => importAudio(what, { signal });
+  const load = (what: File, signal = new AbortController().signal) =>
+    importAudio(what, { signal }).then(({ map }) => map);
   const reasonOf = (work: Promise<unknown>) =>
     work.then(
       () => 'no failure',
@@ -336,6 +337,24 @@ describe('importing', () => {
     const map = await load(file(wav()));
     expect(broken(map)).toEqual([]);
     expect(map.peak).toBeCloseTo(0.5, 2);
+    // A damaged file can hold any number that a float can, but some programs write whole numbers.
+    bad[7] = 3e30;
+    expect((await load(file(wav()))).peak).toBeCloseTo(0.5, 2);
+    bad[7] = 30_000;
+    expect((await load(file(wav()))).peak).toBeCloseTo(30_000, 0);
+  });
+
+  it('says how much of a file is missing', async () => {
+    const whole = wav(RATE, RATE * 4);
+    const import_ = (what: Uint8Array) =>
+      importAudio(file(what), { signal: new AbortController().signal });
+    expect((await import_(whole)).missing).toBeNull();
+    expect((await import_(whole.subarray(0, 44 + RATE))).missing).toEqual({ read: 0.5, stated: 4 });
+    decode = async () => {
+      throw new DOMException('Unable to decode audio data', 'EncodingError');
+    };
+    expect(await reasonOf(load(file(whole.subarray(0, 44 + RATE))))).toBe('cut');
+    expect(await reasonOf(load(file(whole)))).toBe('unreadable');
   });
 
   it('stops wherever it is cancelled, and can import again', async () => {

@@ -2569,8 +2569,12 @@ input[aria-invalid="true"] {
 .desk-sound .clock {
   min-width: 82px;
 }
-.desk-sound .follow {
-  display: inline-flex;
+/* A row of its own on a small screen, where fingers need the room. */
+.listening {
+  display: grid;
+  gap: 6px;
+  width: 240px;
+  padding: 12px 14px;
 }
 .desk-sound .play {
   width: 48px;

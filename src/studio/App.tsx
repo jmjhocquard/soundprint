@@ -56,6 +56,7 @@ import { Wordmark } from './icons.tsx';
 import type { Keeper } from './keeper.ts';
 import type { Sight } from './keys.ts';
 import { followLink, linkTo, putInAddress, readLink } from './links.ts';
+import { missingMessage } from './messages.ts';
 import { ObjectMenu } from './ObjectMenu.tsx';
 import { PresetBrowser } from './PresetBrowser.tsx';
 import { Layers } from './panels/Layers.tsx';
@@ -443,6 +444,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
     editor.edit('Change sound', (now) => setSound(now, { id, name: source.name }));
     // The same recording changes nothing, whatever its file is called now.
     say(here && open?.id === id ? `${open.name} is open already.` : `${source.name} is open.`);
+    if (source.missing) alert(missingMessage(source.name, source.missing));
     if (source.map.peak === 0) alert('This file is silent, so there is nothing to draw.');
   });
   const openDemo = (id: DemoId) => {
@@ -454,7 +456,12 @@ export function App({ session, keeper, shelf, came }: Studio) {
   };
   const { activity } = loader;
   const sound = session.sound(view.doc.sound?.id);
-  const player = usePlayer(sound?.url ?? null, sound?.map.duration ?? 0, view.doc.range);
+  const player = usePlayer(
+    sound?.url ?? null,
+    sound?.map.duration ?? 0,
+    view.doc.range,
+    sights.hearing,
+  );
   const [gliding, setGliding] = useState(false);
   const calm = useMedia('(prefers-reduced-motion: reduce)');
   useMotion(player.playing && sights.moves && !calm, session, player, stage);
@@ -932,7 +939,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
         ref={tape}
         type="file"
         hidden
-        accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm"
+        accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm,.aif,.aiff,.aifc"
         aria-label="Audio file"
         onChange={({ target }) => {
           const [file] = target.files ?? [];
@@ -946,6 +953,10 @@ export function App({ session, keeper, shelf, came }: Studio) {
         moves={sights.moves}
         canMove={!calm}
         onMoves={(moves) => setSights((now) => ({ ...now, moves }))}
+        hearing={sights.hearing}
+        onHearing={(change) =>
+          setSights((now) => ({ ...now, hearing: { ...now.hearing, ...change } }))
+        }
         onOpen={() => tape.current?.click()}
         onDemo={openDemo}
       />

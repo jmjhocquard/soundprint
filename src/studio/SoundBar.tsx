@@ -9,7 +9,7 @@ import { holding } from './holding.ts';
 import type { Plates } from './plates.ts';
 import type { Session } from './session.ts';
 import { Transport } from './Transport.tsx';
-import type { Player } from './usePlayer.ts';
+import type { Hearing, Player } from './usePlayer.ts';
 
 const MOVES = {
   can: {
@@ -34,6 +34,8 @@ interface SoundBarProps {
   /** False when the person asked for less motion. */
   canMove: boolean;
   onMoves(on: boolean): void;
+  hearing: Hearing;
+  onHearing(change: Partial<Hearing>): void;
   onOpen(): void;
   onDemo(id: DemoId): void;
 }
@@ -63,7 +65,9 @@ export function SoundBar(props: SoundBarProps) {
           <Menu.Popup className="popup menu">
             <Menu.Item className="menu-item" onClick={onOpen}>
               <strong>Open an audio file</strong>
-              <span>WAV, MP3, FLAC and others, up to 10 minutes. It stays on this computer.</span>
+              <span>
+                WAV, AIFF, MP3, FLAC and others, up to 10 minutes. It stays on this computer.
+              </span>
             </Menu.Item>
             <Menu.Group>
               <Menu.GroupLabel className="menu-label">Built-in pieces</Menu.GroupLabel>
@@ -90,6 +94,8 @@ export function SoundBar(props: SoundBarProps) {
           canFollow={props.canMove}
           followSays={MOVES[props.canMove ? 'can' : 'calm']}
           onFollow={props.onMoves}
+          hearing={props.hearing}
+          onHearing={props.onHearing}
           onListen={sound.url ? undefined : onOpen}
           onRange={({ from, to }) =>
             editor.edit('Change passage', (now) => setRange(now, from, to), 'passage')

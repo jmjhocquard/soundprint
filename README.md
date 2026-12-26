@@ -60,7 +60,7 @@ Links and saved files hold what the sheet says, **the file name of the sound** a
 
 ## Limits
 
-- **Audio:** up to 120 MB and 10 minutes. WAV and MP3 open in every current browser. FLAC, Ogg, Opus, AAC and M4A depend on yours.
+- **Audio:** up to 120 MB and 10 minutes. WAV, AIFF and MP3 open in every current browser. FLAC, Ogg, Opus, AAC and M4A depend on yours. A file that was cut off is drawn as far as it goes, and you are told.
 - **Measurements** are honest about what they cannot know. Tempo is an estimate that can be half or double what you would tap. Keys, chords, instruments and genres are not named. [What is measured, and how well](docs/analysis.md)
 - **Colour** is RGB in every file. A print shop converts it, and strong colours can lose some of their force. There is no CMYK and no PDF/X.
 - **Pictures and textures** stay pixels in a PDF and an SVG. The export panel says so.

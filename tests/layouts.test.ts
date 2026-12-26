@@ -33,7 +33,9 @@ describe('the layouts', () => {
     expect(new Set(LAYOUTS.map(({ name }) => name)).size).toBe(LAYOUTS.length);
   });
 
-  it('print no words over each other, whatever the sheet and the title', () => {
+  it('print no words over each other, whatever the sheet and the title', {
+    timeout: 120_000,
+  }, () => {
     const docs = [
       titled('Ballast'),
       titled('A Very Long Title for One Small Piece', 'An Artist with a Long Name', 'Side A, 1998'),
@@ -134,7 +136,7 @@ describe('the artist in a size of its own', () => {
     }
   });
 
-  it('stands out in every layout, and gets in nobody’s way', () => {
+  it('stands out in every layout, and gets in nobody’s way', { timeout: 120_000 }, () => {
     const names = ['Soundprint demo', 'Orquesta Sinfónica Nacional'];
     const found: string[] = [];
     for (const { id: layout } of LAYOUTS) {

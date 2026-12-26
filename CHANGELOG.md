@@ -6,6 +6,9 @@
 
 - **Evenness,** a setting of artwork that lifts quiet stretches of a sound towards its loud ones, so that a break shows what is played in it.
 - **Halftone and engraving run three ways:** across the sheet, up it, or round a disc.
+- **A closer look at the sound.** The strip can be made up to eight times as long, to choose a passage more exactly. It has a volume, can be muted, and plays a passage once or again and again.
+- **AIFF files** open in every browser.
+- **Files that were cut off** are recognised, and you are told how much is missing.
 - **Presets beside the sheet,** each drawn from the open sound. The whole library, with search and filters, is one press away.
 
 ### Changed
@@ -19,6 +22,8 @@
 
 ### Fixed
 
+- Damaged floating point files no longer give a peak of hundreds of decibels.
+- Settings on a narrow screen no longer slide sideways.
 - Two quick presses on a save button make one file, however soon the first one is ready.
 - The list of fonts opens and moves by whole rows, so no name is cut at its top edge.
 

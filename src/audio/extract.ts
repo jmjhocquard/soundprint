@@ -134,8 +134,8 @@ export class Extractor {
       if (data) {
         for (let i = 0; i < length; i++) {
           const sample = data[i] as number;
-          // Float WAV files can legally carry NaN or infinity. Read them as silence.
-          joined[held.length + i] = Number.isFinite(sample) ? sample : 0;
+          // Float WAV files can carry NaN or infinity, and damaged ones any number at all.
+          joined[held.length + i] = Math.abs(sample) < ABSURD ? sample : 0;
         }
       }
       return joined;
@@ -496,6 +496,9 @@ export class Extractor {
 }
 
 /** Measures whole channels at once. The import path streams the same steps. */
+/** Far over the largest whole number that a sample can be. Some programs write those as they are. */
+const ABSURD = 1e10;
+
 export function extract(channels: readonly Float32Array[], rate: number): SoundMap {
   const frames = channels.reduce((most, data) => Math.max(most, data.length), 0);
   const extractor = new Extractor(frames, channels.length, rate);

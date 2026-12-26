@@ -1,0 +1,199 @@
+/**
+ * Whether a file is all there, from what it says about itself. Browsers decode
+ * as much as they can of a file that was cut off and mention nothing.
+ */
+
+export interface Stated {
+  /** How long the file says it lasts. Null when it does not say. */
+  seconds: number | null;
+  /** It ends before it should. */
+  cut: boolean;
+}
+
+/** What is not there of a sound that was read. */
+export interface Missing {
+  read: number;
+  stated: number | null;
+}
+
+/** Decoders leave out their own delay, and add up to a frame. Less than this is not worth a word. */
+const TOLERANCE = 0.25;
+/** Recorders that stream write a size like this one, because they do not know it yet. */
+const UNKNOWN_SIZE = 0x3fffffff;
+
+export function missingOf(stated: Stated | null, read: number): Missing | null {
+  if (!stated) return null;
+  const { seconds, cut } = stated;
+  if (seconds !== null) return read < seconds - TOLERANCE ? { read, stated: seconds } : null;
+  return cut ? { read, stated: null } : null;
+}
+
+/** Null for a file of a kind that says nothing about its own length. */
+export function statedBy(file: ArrayBuffer): Stated | null {
+  const at = pastTag(new DataView(file));
+  const view = new DataView(file, at);
+  if (view.byteLength < 16) return null;
+  const start = text(view, 0, 4);
+  try {
+    if (start === 'RIFF' && text(view, 8, 4) === 'WAVE') return wave(view);
+    if (start === 'FORM') return aiff(view);
+    if (start === 'fLaC') return flac(view);
+    if (start === 'OggS') return ogg(view);
+    if (text(view, 4, 4) === 'ftyp') return mp4(view);
+    if (view.getUint32(0) === 0x1a45dfa3) return webm(view);
+    return mp3(view);
+  } catch (error) {
+    // Reading past the end, which only a damaged header asks for. What can be decoded decides.
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
+}
+
+function text(view: DataView, at: number, length: number): string {
+  let found = '';
+  for (let i = at; i < at + length && i < view.byteLength; i++) {
+    found += String.fromCharCode(view.getUint8(i));
+  }
+  return found;
+}
+
+/** Where the file itself begins. Some programs put an ID3 tag in front of anything. */
+function pastTag(view: DataView): number {
+  if (view.byteLength < 10 || text(view, 0, 3) !== 'ID3') return 0;
+  const size = [6, 7, 8, 9].reduce((sum, i) => sum * 128 + (view.getUint8(i) & 127), 0);
+  const next = 10 + size + (view.getUint8(5) & 16 ? 10 : 0);
+  return next < view.byteLength ? next : 0;
+}
+
+function wave(view: DataView): Stated | null {
+  let bytesPerSecond = 0;
+  for (let at = 12; at + 8 <= view.byteLength; ) {
+    const size = view.getUint32(at + 4, true);
+    if (text(view, at, 4) === 'fmt ') bytesPerSecond = view.getUint32(at + 16, true);
+    if (text(view, at, 4) === 'data') {
+      if (size === 0 || size > UNKNOWN_SIZE || !bytesPerSecond) return null;
+      const cut = at + 8 + size > view.byteLength;
+      return { seconds: cut ? size / bytesPerSecond : null, cut };
+    }
+    at += 8 + size + (size % 2);
+  }
+  return null;
+}
+
+function aiff(view: DataView): Stated | null {
+  let seconds: number | null = null;
+  for (let at = 12; at + 8 <= view.byteLength; ) {
+    const size = view.getUint32(at + 4);
+    if (text(view, at, 4) === 'COMM') {
+      seconds = view.getUint32(at + 10) / extended(view, at + 16);
+    }
+    if (text(view, at, 4) === 'SSND') {
+      const cut = at + 8 + size > view.byteLength;
+      return { seconds: cut ? seconds : null, cut };
+    }
+    at += 8 + size + (size % 2);
+  }
+  return null;
+}
+
+/** The number of 80 bits that AIFF gives its sample rate in. */
+export function extended(view: DataView, at: number): number {
+  const exponent = (view.getUint16(at) & 0x7fff) - 16_383;
+  return (view.getUint32(at + 2) + view.getUint32(at + 6) / 2 ** 32) * 2 ** (exponent - 31);
+}
+
+function flac(view: DataView): Stated | null {
+  // The first block always describes the stream: 20 bits of rate, then 3, 5 and 36 bits of length.
+  if ((view.getUint8(4) & 127) !== 0) return null;
+  const rate = view.getUint32(18) >>> 12;
+  const samples = (view.getUint8(21) & 15) * 2 ** 32 + view.getUint32(22);
+  return samples > 0 && rate > 0 ? { seconds: samples / rate, cut: false } : null;
+}
+
+function ogg(view: DataView): Stated {
+  let last = 0;
+  for (let at = 0; at + 27 <= view.byteLength; ) {
+    if (text(view, at, 4) !== 'OggS') {
+      at++;
+      continue;
+    }
+    last = view.getUint8(at + 5);
+    const segments = view.getUint8(at + 26);
+    if (at + 27 + segments > view.byteLength) return { seconds: null, cut: true };
+    let size = 27 + segments;
+    for (let i = 0; i < segments; i++) size += view.getUint8(at + 27 + i);
+    at += size;
+    if (at > view.byteLength) return { seconds: null, cut: true };
+  }
+  // The last page is marked as such.
+  return { seconds: null, cut: (last & 4) === 0 };
+}
+
+function mp4(view: DataView): Stated {
+  let [seconds, index, cut]: [number | null, boolean, boolean] = [null, false, false];
+  for (let at = 0; at + 8 <= view.byteLength; ) {
+    const short = view.getUint32(at);
+    const size = short === 1 ? Number(view.getBigUint64(at + 8)) : short || view.byteLength - at;
+    if (size < 8) break;
+    const kind = text(view, at + 4, 4);
+    if (kind === 'moov') {
+      index = true;
+      // Its first box is the one that says how long everything is.
+      if (text(view, at + 12, 4) === 'mvhd') {
+        const long = view.getUint8(at + 16) === 1;
+        const scale = view.getUint32(at + (long ? 36 : 28));
+        const length = long ? Number(view.getBigUint64(at + 40)) : view.getUint32(at + 32);
+        if (scale > 0 && length > 0) seconds = length / scale;
+      }
+    }
+    at += size;
+    cut = at > view.byteLength;
+  }
+  cut ||= !index;
+  // With a picture in it, the film can be longer than its sound.
+  return { seconds: cut ? seconds : null, cut };
+}
+
+function webm(view: DataView): Stated | null {
+  /** The value after its marker of length, and where it ends. All ones means unknown. */
+  const size = (at: number) => {
+    const first = view.getUint8(at);
+    const length = Math.clz32(first) - 23;
+    let value = first & (0xff >> length);
+    let ones = value === 0xff >> length;
+    for (let i = 1; i < length; i++) {
+      const byte = view.getUint8(at + i);
+      ones &&= byte === 0xff;
+      value = value * 256 + byte;
+    }
+    return { value: ones ? null : value, end: at + length };
+  };
+  const head = size(4);
+  if (head.value === null) return null;
+  const segment = head.end + head.value;
+  if (view.getUint32(segment) !== 0x18538067) return null;
+  const { value, end } = size(segment + 4);
+  return value === null ? null : { seconds: null, cut: end + value > view.byteLength };
+}
+
+/** Encoders put the number of frames into the first one, which holds no sound itself. */
+function mp3(view: DataView): Stated | null {
+  let at = 0;
+  while (at < Math.min(4096, view.byteLength - 4) && view.getUint8(at) === 0) at++;
+  const [first, second, third] = [0, 1, 2].map((i) => view.getUint8(at + i)) as [
+    number,
+    number,
+    number,
+  ];
+  // Only layer 3 has such a frame.
+  if (first !== 0xff || second >> 5 !== 7 || ((second >> 1) & 3) !== 1) return null;
+  const version = (second >> 3) & 3;
+  const rate = [44_100, 48_000, 32_000][(third >> 2) & 3];
+  if (version === 1 || !rate) return null;
+  const mono = view.getUint8(at + 3) >> 6 === 3;
+  const side = version === 3 ? (mono ? 17 : 32) : mono ? 9 : 17;
+  const tag = at + 4 + side;
+  if (!['Xing', 'Info'].includes(text(view, tag, 4)) || !(view.getUint32(tag + 4) & 1)) return null;
+  const samples = view.getUint32(tag + 8) * (version === 3 ? 1152 : 576);
+  return { seconds: samples / (rate / (version === 3 ? 1 : version === 2 ? 2 : 4)), cut: false };
+}

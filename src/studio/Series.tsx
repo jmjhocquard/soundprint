@@ -288,7 +288,7 @@ function Board(props: BoardProps) {
           type="file"
           hidden
           multiple
-          accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm"
+          accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm,.aif,.aiff,.aifc"
           aria-label="Audio files of the series"
           onChange={({ target }) => {
             const files = [...(target.files ?? [])];

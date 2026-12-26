@@ -1,9 +1,11 @@
 import { abortable } from './abortable.ts';
+import { wavOfAiff } from './aiff.ts';
 import { readChannelCount } from './channels.ts';
 import { measureInWorker } from './measure.ts';
 import { mp3Seconds } from './mp3.ts';
 import type { SoundMap } from './soundmap.ts';
 import { readWavInfo } from './wav.ts';
+import { type Missing, missingOf, type Stated, statedBy } from './whole.ts';
 
 const MB = 1024 * 1024;
 
@@ -26,6 +28,8 @@ export type ImportFailure =
   | 'too-heavy'
   | 'unknown-length'
   | 'unreadable'
+  /** It could not be read, and it ends before it should. */
+  | 'cut'
   | 'not-measured';
 
 export class AudioImportError extends Error {
@@ -43,22 +47,37 @@ export interface ImportOptions {
   onProgress?: (progress: number) => void;
 }
 
+export interface Imported {
+  map: SoundMap;
+  /** Set when the file holds less than it should. */
+  missing: Missing | null;
+  /** What the browser can play: the file itself, or the same sound in another wrapping. */
+  playable: File;
+}
+
 /**
- * Decodes and measures a local file. Only the small SoundMap outlives this
- * call: the file bytes are detached by the decoder, and the decoded buffer and
+ * Decodes and measures a local file. Little more than the small SoundMap outlives
+ * this call: the file bytes are detached by the decoder, and the decoded buffer and
  * offline context go out of scope on return. An OfflineAudioContext holds no
  * audio device and has nothing to close.
  */
-export async function importAudio(file: File, options: ImportOptions): Promise<SoundMap> {
+export async function importAudio(file: File, options: ImportOptions): Promise<Imported> {
   const { signal } = options;
   if (file.size === 0) throw new AudioImportError('empty');
   if (file.size > LIMITS.fileBytes) throw new AudioImportError('file-too-large');
 
-  const bytes = await abortable(file.arrayBuffer(), signal);
+  const original = await abortable(file.arrayBuffer(), signal);
+  const stated = statedBy(original);
+  const unwrapped = wavOfAiff(original);
+  const bytes = unwrapped ?? original;
+  // Taken now, because the decoder empties the bytes it is given.
+  const playable = unwrapped ? new File([unwrapped], file.name, { type: 'audio/wav' }) : file;
   const wav = readWavInfo(bytes);
   // The browser believes the header of an MP3, which can say anything or nothing.
   const seconds =
-    wav?.duration ?? mp3Seconds(bytes) ?? (await abortable(probeDuration(file, signal), signal));
+    wav?.duration ??
+    mp3Seconds(bytes) ??
+    (await abortable(probeDuration(file, signal), signal).catch(blame(stated)));
   if (seconds > LIMITS.seconds) throw new AudioImportError('too-long');
   // Decoders call a WAV without samples broken, but it is only empty.
   if (wav && seconds === 0) throw new AudioImportError('empty');
@@ -69,7 +88,7 @@ export async function importAudio(file: File, options: ImportOptions): Promise<S
     throw new AudioImportError('too-heavy');
   }
 
-  const buffer = await decodeInTurn(bytes, rate, signal);
+  const buffer = await decodeInTurn(bytes, rate, signal).catch(blame(stated));
   // The header can be wrong, so check what really came out.
   if (buffer.duration > LIMITS.seconds) throw new AudioImportError('too-long');
   if (buffer.length * buffer.numberOfChannels * 4 > LIMITS.decodedBytes) {
@@ -78,12 +97,21 @@ export async function importAudio(file: File, options: ImportOptions): Promise<S
 
   if (buffer.length === 0) throw new AudioImportError('empty');
   try {
-    return await measureInWorker(buffer, options);
+    const missing = missingOf(stated, buffer.duration);
+    return { map: await measureInWorker(buffer, options), missing, playable };
   } catch (error) {
     if (signal.aborted) throw error;
     throw new AudioImportError('not-measured', { cause: error });
   }
 }
+
+/** Says why a file could not be read, where the file itself tells. */
+const blame =
+  (stated: Stated | null) =>
+  (error: unknown): never => {
+    const unreadable = error instanceof AudioImportError && error.reason === 'unreadable';
+    throw unreadable && stated?.cut ? new AudioImportError('cut', { cause: error }) : error;
+  };
 
 /** Settles when the latest decode has. It never holds on to the decoded audio. */
 let lastDecode: Promise<void> = Promise.resolve();
