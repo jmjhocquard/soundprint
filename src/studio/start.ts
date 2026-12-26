@@ -1,9 +1,9 @@
 import { DEMOS, type Demo } from '../audio/demos.ts';
 import { fromClassic } from '../doc/classic.ts';
+import { NAMED_PALETTES } from '../doc/palettes.ts';
 import type { Doc } from '../doc/types.ts';
-import { inOrder } from '../editor/presets.ts';
+import { inOrder, PRESETS } from '../editor/presets.ts';
 import { type KeptFile, Store, StoreError, type StoreTrouble } from '../storage/store.ts';
-import { PRESETS } from '../v1/presets.ts';
 import { openingSettings } from '../v1/settings.ts';
 import { pictureOf } from './files.ts';
 import { Keeper, type Notes } from './keeper.ts';
@@ -24,15 +24,20 @@ import { keyOf, loadDemo } from './sources.ts';
 /** What the studio opens with: a finished sheet of the first demo. */
 export function openingDoc(): Doc {
   const [demo] = DEMOS as readonly [Demo, ...Demo[]];
-  const sheet = fromClassic(
-    openingSettings(
-      { title: demo.title, artist: 'Soundprint demo', note: '' },
-      PRESETS[1]?.id ?? '',
-    ),
-    { id: demo.id, name: demo.title },
-  );
-  const layout = sheet.layout && { ...sheet.layout, artist: 2.2, rules: 2 };
-  return { ...sheet, layout, objects: inOrder(sheet.objects) };
+  const [headland, sky] = [
+    PRESETS.find(({ id }) => id === 'headland'),
+    NAMED_PALETTES.find(({ id }) => id === 'oxblood-and-sky'),
+  ];
+  if (!headland || !sky) throw new RangeError('The first sheet names a preset that is gone.');
+  const words = { title: demo.title, artist: 'Soundprint demo', note: '' };
+  const plain = fromClassic(openingSettings(words, headland.id), {
+    id: demo.id,
+    name: demo.title,
+  });
+  const sheet = headland.apply(plain);
+  const { id, paper, inks } = sky;
+  const layout = sheet.layout && { ...sheet.layout, artist: 2.2, rules: 3 };
+  return { ...sheet, palette: { id, paper, inks }, layout, objects: inOrder(sheet.objects) };
 }
 
 /** What this window had open, and what any window had open last. Empty for a sheet nobody touched. */

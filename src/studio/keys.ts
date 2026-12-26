@@ -2,7 +2,7 @@ import { nudgeOf } from '../doc/formats.ts';
 import * as act from '../editor/actions.ts';
 import type { Editor } from '../editor/editor.ts';
 import { find, groupsAround, isHeld } from '../editor/tree.ts';
-import { isPressed, type Press, runKey } from './commands.ts';
+import { isPressed, letterOf, type Press, runKey } from './commands.ts';
 import type { Tool } from './hand.ts';
 
 /**
@@ -116,8 +116,8 @@ export class Keys {
     // Escape lets go of an object from its settings too. Lists and menus keep it for themselves.
     if (focus === 'control' && !press.mod && press.key !== 'Escape') return false;
     if (!press.mod && !press.alt && this.#plain(press)) return true;
-    const again = press.mod && /^[zy]$/i.test(press.key);
-    if (press.repeat && !again) return press.mod && isLetter(press);
+    const again = press.mod && /^[zy]$/.test(letterOf(press));
+    if (press.repeat && !again) return press.mod && letterOf(press) !== '';
     return runKey(editor, press);
   }
 
@@ -148,9 +148,10 @@ export class Keys {
     if (!this.#host.busy()) this.#host.editor.settle();
   }
 
-  #file({ key, shift, repeat }: KeyPress): boolean {
+  #file(press: KeyPress): boolean {
+    const { shift, repeat } = press;
     const { save, open, export: exportIt } = this.#host;
-    const letter = key.toLowerCase();
+    const letter = letterOf(press);
     const run = !shift && letter === 's' ? save : !shift && letter === 'o' ? open : null;
     const what = shift && letter === 'e' ? exportIt : run;
     if (!what) return false;
@@ -161,7 +162,7 @@ export class Keys {
   /** Of a preview one can only change how large it is, and leave it. */
   #look(press: KeyPress): boolean {
     if (press.mod || press.alt) return false;
-    if (/^p$/i.test(press.key) || press.key === 'Escape') {
+    if (letterOf(press) === 'p' || press.key === 'Escape') {
       if (!press.repeat) this.#host.toggle('preview');
       return true;
     }
@@ -224,10 +225,9 @@ export class Keys {
     return true;
   }
 
-  #tool({ key, code, shift, repeat }: KeyPress): boolean {
-    // As with shortcuts, the place of a key counts only where it has no Latin letter.
-    const letter = (/^[a-z]$/i.test(key) ? key : code.replace(/^Key/, '')).toLowerCase();
-    const tool: Tool | undefined = TOOL_KEYS[letter as keyof typeof TOOL_KEYS];
+  #tool(press: KeyPress): boolean {
+    const { shift, repeat } = press;
+    const tool: Tool | undefined = TOOL_KEYS[letterOf(press) as keyof typeof TOOL_KEYS];
     if (!tool || shift || repeat) return false;
     this.#host.tool(tool);
     return true;
@@ -259,7 +259,6 @@ export class Keys {
   }
 }
 
-const isLetter = ({ key }: Press) => /^[a-z]$/i.test(key);
 /** Whether a key writes something, unlike Enter, Delete or an arrow. */
 const isCharacter = ({ key }: Press) => key !== ' ' && [...key].length === 1;
 

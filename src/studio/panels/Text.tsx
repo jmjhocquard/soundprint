@@ -29,6 +29,7 @@ import { Length, Num, Pick, Section } from '../fields.tsx';
 import { PaintField } from '../PaintField.tsx';
 import type { Session } from '../session.ts';
 import { shared } from '../shared.ts';
+import { Unprinted } from '../Unprinted.tsx';
 import { noteUsed } from '../useTaste.ts';
 import type { PanelProps } from './Position.tsx';
 
@@ -93,7 +94,7 @@ function Content({ editor, view, objects }: TextProps) {
   const figure = FIGURES.some((item) => item.id === shows);
   const name = DETAIL_FIELDS.find((detail) => detail.id === field)?.name;
   return (
-    <Section title="Words">
+    <Section part="Type" title="Words">
       <Pick<Shows>
         label="Shows"
         hint="A detail of the track is the same wherever it is shown. A figure follows the sound."
@@ -121,6 +122,7 @@ function Content({ editor, view, objects }: TextProps) {
           />
         </div>
       )}
+      <Unprinted view={view} id={id} />
     </Section>
   );
 }
@@ -158,7 +160,7 @@ function Type({ session, editor, view, objects, edit }: Part) {
   const align = shared(objects, (object) => object.style.align);
   const leading = shared(objects, (object) => object.style.leading);
   return (
-    <Section title="Type">
+    <Section part="Type" title="Type">
       <FontPicker
         value={family}
         other={font === null ? 'Mixed' : font.replace(/^local:/, '')}
@@ -299,7 +301,7 @@ function Colour({ view, objects, edit }: Part) {
   // What is printed, because a field such as the title can hold any script.
   const printed = lines.map(({ text }) => text).join(' ');
   return (
-    <Section title="Fill and outline">
+    <Section part="Colour" title="Fill and outline">
       <PaintField
         label="Fill"
         hint="The colour of the letters."
@@ -386,7 +388,7 @@ function Frame({ view, objects, edit }: Part) {
   const several = objects.some(({ text }) => text.includes('\n'));
   const overflows = objects.some(({ id }) => view.shown.blocks.get(id)?.overflows);
   return (
-    <Section title="Text box">
+    <Section part="Place" title="Text box">
       {!curve && (
         <Choice<Sizing['mode']>
           label="Text box"
@@ -585,7 +587,7 @@ function Features({ session, objects, edit }: Part) {
   const family = session.family(font);
   if (!family) return null;
   return (
-    <Section title="Font features" open={false}>
+    <Section part="Type" title="Font features" open={false}>
       {type.featuresOf(family, first.style).map(({ tag, name, on }) => (
         <Toggle
           key={tag}

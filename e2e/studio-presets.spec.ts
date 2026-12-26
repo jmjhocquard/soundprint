@@ -1,13 +1,19 @@
 import type { Page } from '@playwright/test';
 import type { ArtObject, Doc } from '../src/doc/types.ts';
-import { expect, saveDocument, settled, stage, test } from './studio.ts';
+import { COLLECTIONS } from '../src/presets/library.ts';
+import { PRESETS as FIRST } from '../src/v1/presets.ts';
+import { expect, openPanel, saveDocument, settled, stage, test } from './studio.ts';
+
+const every = COLLECTIONS.reduce((sum, { recipes }) => sum + recipes.length, FIRST.length);
+const gallery = COLLECTIONS.find(({ name }) => name === 'Minimal Gallery')?.recipes.length ?? 0;
 
 const browser = (page: Page) => page.getByRole('dialog', { name: 'Presets' });
 const cards = (page: Page) => browser(page).locator('.preset-card');
 const card = (page: Page, id: string) => browser(page).locator(`[data-preset="${id}"]`);
 const search = (page: Page) => browser(page).getByRole('searchbox', { name: 'Search presets' });
 const open = async (page: Page) => {
-  await page.getByRole('button', { name: 'Presets', exact: true }).click();
+  await openPanel(page, 'Presets');
+  await page.getByRole('button', { name: 'See all' }).click();
   await expect(search(page)).toBeFocused();
 };
 const documentOf = async (page: Page): Promise<Doc> =>
@@ -18,7 +24,7 @@ const shown = (page: Page) =>
     const waiting = await page.locator('.preset-sample[data-state="waiting"]').evaluateAll(
       (all) =>
         all.filter((one) => {
-          const list = one.closest('.preset-list')?.getBoundingClientRect();
+          const list = one.closest('.preset-list, .preset-panel-list')?.getBoundingClientRect();
           const { top, bottom } = one.getBoundingClientRect();
           return list && bottom > list.top && top < list.bottom;
         }).length,
@@ -29,22 +35,22 @@ const shown = (page: Page) =>
 test('finds presets by words and by what they are made of', async ({ studio }) => {
   await open(studio);
   const count = browser(studio).locator('.browser-count');
-  await expect(count).toHaveText('99 presets');
+  await expect(count).toHaveText(`${every} presets`);
   await search(studio).fill('departure');
   await expect(count).toHaveText('1 preset');
   await expect(cards(studio)).toHaveCount(1);
   await expect(card(studio, 'phosphor-room')).toBeVisible();
   await search(studio).fill('');
   await browser(studio).getByRole('button', { name: 'Minimal Gallery' }).click();
-  await expect(cards(studio)).toHaveCount(4);
+  await expect(cards(studio)).toHaveCount(gallery);
   await browser(studio).getByRole('combobox', { name: 'Colour' }).click();
   await studio.getByRole('option', { name: 'Dark paper' }).click();
-  await expect(cards(studio)).toHaveCount(1);
-  await expect(card(studio, 'black-room')).toBeVisible();
+  await expect(cards(studio)).toHaveCount(2);
+  for (const id of ['black-room', 'root-note']) await expect(card(studio, id)).toBeVisible();
   await search(studio).fill('no such thing');
   await expect(browser(studio).getByText('No preset fits all of this.')).toBeVisible();
   await browser(studio).getByRole('button', { name: 'Show all presets' }).click();
-  await expect(cards(studio)).toHaveCount(99);
+  await expect(cards(studio)).toHaveCount(every);
   await shown(studio);
 });
 
@@ -139,6 +145,9 @@ test('is worked with the keyboard, and has one stop for all of its pictures', as
 });
 
 test('fetches fonts only for the pictures in sight', async ({ studio }) => {
+  // The panel beside the sheet has a few pictures of its own.
+  await openPanel(studio, 'Presets');
+  await shown(studio);
   const fetched = new Set<string>();
   studio.on('request', (request) => {
     const family = /\/fonts\/([\w-]+)\//.exec(request.url())?.[1];
@@ -147,9 +156,9 @@ test('fetches fonts only for the pictures in sight', async ({ studio }) => {
   await open(studio);
   await shown(studio);
   await expect(card(studio, 'tonhalle').locator('canvas')).toHaveAttribute('data-state', 'drawn');
-  expect(fetched).toContain('inter');
+  expect(fetched.size).toBeGreaterThan(2);
   expect(fetched).not.toContain('courier-prime');
-  expect(fetched.size).toBeLessThan(24);
+  expect(fetched.size).toBeLessThan(30);
   await card(studio, 'reel-box').scrollIntoViewIfNeeded();
   await expect(card(studio, 'reel-box').locator('canvas')).toHaveAttribute('data-state', 'drawn', {
     timeout: 20_000,

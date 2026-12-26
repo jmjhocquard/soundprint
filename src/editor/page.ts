@@ -74,7 +74,7 @@ export function setLayout(doc: Doc, shown: Evaluated, id: string | null): Doc {
   }
   if (!layoutOf(id)) return doc;
   const choice: LayoutChoice = {
-    ...(doc.layout ?? { title: 1, caption: 0.0165, rules: 2 }),
+    ...(doc.layout ?? { title: 1, caption: 0.0165, rules: 3 }),
     id,
   };
   const next = { ...withParts(doc, id), layout: choice };

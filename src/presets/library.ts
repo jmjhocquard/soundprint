@@ -56,6 +56,9 @@ export interface PresetCollection {
   recipes: readonly Recipe[];
 }
 
+/** Lifts a quiet break, which would stand between two loud blocks as a bare column. */
+const EVEN = { reading: { floor: 0.2, contrast: 1.2, even: 1 } } as const;
+
 const SLEEVE: readonly Use[] = ['Sleeve'];
 const POSTER: readonly Use[] = ['Poster'];
 const BOTH: readonly Use[] = ['Sleeve', 'Poster'];
@@ -107,7 +110,7 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       {
         ...{ id: 'murmur', name: 'Murmur', art: 'field/eddies', by: 'one' },
         ...{ palette: 'lilac-issue', layout: 'column', font: 'le-murmure', text: 'spectral' },
-        ...{ leading: 0.86, uses: POSTER },
+        ...{ ...EVEN, leading: 0.86, uses: POSTER },
       },
       {
         ...{ id: 'shutter', name: 'Shutter', art: 'optic/nest', by: 'one' },
@@ -147,6 +150,11 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ params: { pieces: 110, variety: 95, gap: 6, round: 70 }, palette: 'plum-and-moss' },
         ...{ layout: 'open', font: 'kaisei-decol' },
         ...{ text: 'klee-one', figures: 2, uses: WALL },
+      },
+      {
+        ...{ id: 'bare-plum', name: 'Bare plum', art: 'growth/roots', by: 'one' },
+        ...{ params: { from: 2, bend: 80, thick: 70 }, palette: 'vermilion', layout: 'obi' },
+        ...{ font: 'zen-kurenaido', text: 'zen-kurenaido', finish: 'rag', uses: BOTH },
       },
     ],
   },
@@ -244,8 +252,8 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ leading: 0.98, text: 'space-mono', finish: 'copy', uses: POSTER },
       },
       {
-        ...{ id: 'formwork', name: 'Formwork', art: 'loom/cloth', by: 'section' },
-        ...{ params: { threads: 14, fields: 3, gap: 2, fringe: 0 } },
+        ...{ id: 'formwork', name: 'Formwork', art: 'loom/cloth', by: 'pitch' },
+        ...{ params: { threads: 20, fields: 5, gap: 2, fringe: 0 } },
         ...{ palette: 'board-marks', layout: 'loud', font: 'mattone', letters: 'upper' },
         ...{ text: 'dm-mono', uses: POSTER },
       },
@@ -258,6 +266,12 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ id: 'red-alarm', name: 'Red alarm', art: 'polar/bends', by: 'section' },
         ...{ palette: 'raw-red', layout: 'masthead', font: 'boldonse', letters: 'upper' },
         ...{ text: 'ibm-plex-mono', uses: POSTER },
+      },
+      {
+        ...{ id: 'tower-blocks', name: 'Tower blocks', art: 'solids/cubes', by: 'level' },
+        ...{ params: { across: 5, height: 12, tops: 0, stripes: 7 }, palette: 'concrete' },
+        ...{ layout: 'loud', font: 'archivo', cut: { wght: 900 }, letters: 'upper' },
+        ...{ text: 'archivo', finish: 'copy', uses: BOTH },
       },
     ],
   },
@@ -293,6 +307,11 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ overprint: true, palette: 'sunflower-drum', layout: 'label', font: 'chunk' },
         ...{ text: 'work-sans', finish: 'riso', uses: BOTH },
       },
+      {
+        ...{ id: 'seed-head', name: 'Seed head', art: 'growth/bloom', by: 'level' },
+        ...{ params: { petals: 420, open: 30, half: 70 }, palette: 'sunflower-drum' },
+        ...{ layout: 'band', font: 'cooper', text: 'space-mono', finish: 'riso', uses: POSTER },
+      },
     ],
   },
   {
@@ -321,6 +340,11 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ id: 'grey-stage-play', name: 'Stage plan', art: 'tiles/fans', by: 'section' },
         ...{ params: { across: 3, split: 30, lines: 2, weight: 100 }, palette: 'workshop' },
         ...{ layout: 'overhang', font: 'staatliches', letters: 'upper', text: 'jost', uses: HALL },
+      },
+      {
+        ...{ id: 'skyline', name: 'Skyline', art: 'solids/cubes', by: 'pitch' },
+        ...{ palette: 'workshop', layout: 'plate', font: 'jost', cut: { wght: 700 } },
+        ...{ letters: 'lower', text: 'jost', uses: POSTER },
       },
     ],
   },
@@ -371,7 +395,7 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'night-spectrum', name: 'Night spectrum', art: 'field/eddies', by: 'pitch' },
-        ...{ ramp: ['hues', 10], palette: 'signal', layout: 'split', font: 'sora' },
+        ...{ ...EVEN, ramp: ['hues', 10], palette: 'signal', layout: 'split', font: 'sora' },
         ...{ cut: { wght: 600 }, text: 'dm-mono', uses: WALL },
       },
       {
@@ -443,6 +467,11 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ palette: 'bone-on-black', layout: 'round', title: 0.8, font: 'josefin-sans' },
         ...{ text: 'raleway', figures: 1, uses: WALL },
       },
+      {
+        ...{ id: 'root-note', name: 'Root note', art: 'growth/roots', by: 'pitch' },
+        ...{ params: { detail: 100, tips: 9, thick: 40 }, palette: 'graphite', layout: 'mat' },
+        ...{ font: 'spectral', text: 'spectral', finish: 'rag', uses: WALL },
+      },
     ],
   },
   {
@@ -456,8 +485,8 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ uses: BOTH },
       },
       {
-        ...{ id: 'magenta-choir', name: 'Magenta choir', art: 'field/eddies', by: 'section' },
-        ...{ params: { weight: 5, lines: 60, swell: 90 }, palette: 'magenta-sky' },
+        ...{ id: 'magenta-choir', name: 'Magenta choir', art: 'field/eddies', by: 'pitch' },
+        ...{ ...EVEN, params: { weight: 5, lines: 60, swell: 90 }, palette: 'magenta-sky' },
         ...{ layout: 'masthead', font: 'gulax', text: 'space-grotesk', uses: POSTER },
       },
       {
@@ -469,6 +498,11 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ id: 'marmalade-sun', name: 'Marmalade sun', art: 'polar/burst', by: 'section' },
         ...{ palette: 'marmalade', layout: 'spine' },
         ...{ font: 'manosque', text: 'josefin-sans', uses: BOTH },
+      },
+      {
+        ...{ id: 'dahlia', name: 'Dahlia', art: 'growth/bloom', by: 'section' },
+        ...{ palette: 'magenta-sky', layout: 'overhang', font: 'gravitas-one' },
+        ...{ text: 'work-sans', uses: BOTH },
       },
     ],
   },
@@ -614,7 +648,11 @@ export const COLLECTIONS: readonly PresetCollection[] = [
       },
       {
         ...{ id: 'black-letter-mass', name: 'Black letter', art: 'loom/knot', by: 'section' },
-        ...{ params: { threads: 4, weight: 90 }, palette: 'oxblood-and-sky', layout: 'spine' },
+        ...{
+          params: { threads: 5, weight: 90, clear: 0, open: 18 },
+          palette: 'oxblood-and-sky',
+          layout: 'spine',
+        },
         ...{ font: 'grenze-gotisch', cut: { wght: 700 }, text: 'ibm-plex-sans', uses: BOTH },
       },
       {

@@ -1,13 +1,16 @@
 import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { DiceFiveIcon } from '@phosphor-icons/react/dist/csr/DiceFive';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { ShuffleIcon } from '@phosphor-icons/react/dist/csr/Shuffle';
+import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
+import { useContext, useState } from 'react';
 import { familyOf } from '../../art/families.ts';
 import { FEATURE_IDS, FEATURES } from '../../art/features.ts';
 import type { InkMode } from '../../art/inks.ts';
 import { reactsTo } from '../../art/reacts.ts';
-import type { ParamSpec } from '../../art/types.ts';
+import { type ParamSpec, settingOf } from '../../art/types.ts';
 import { same } from '../../doc/page.ts';
 import type { ArtColours, ArtObject, Leaf } from '../../doc/types.ts';
 import { adjust } from '../../editor/adjust.ts';
@@ -16,7 +19,7 @@ import { startOf } from '../../editor/make.ts';
 import { mappingTo } from '../../editor/mappings.ts';
 import { Button, Choice, Fader, Toggle } from '../controls.tsx';
 import { FORMS, FormPicker } from '../FormPicker.tsx';
-import { Length, Pick, Section } from '../fields.tsx';
+import { GoToPart, Length, Pick, Section } from '../fields.tsx';
 import { InkField, StopsField } from '../PaintField.tsx';
 import type { Session } from '../session.ts';
 import type { PanelProps } from './Position.tsx';
@@ -26,14 +29,18 @@ interface ArtworkProps extends PanelProps {
   session: Session;
   /** As they are seen. At least one. */
   objects: readonly ArtObject[];
+  /** Where the playhead is, as a share of the passage. */
+  moment(): number;
 }
 
 const isSwitch = ({ min, max, step }: ParamSpec) => min === 0 && max === 1 && step === 1;
 
 /** What an artwork draws, from which part of the sound, and in which colours. */
-export function Artwork({ session, editor, view, objects }: ArtworkProps) {
+export function Artwork({ session, editor, view, objects, moment }: ArtworkProps) {
   const [first] = objects as readonly [ArtObject, ...ArtObject[]];
   const { family, form, params, reading } = first;
+  const goTo = useContext(GoToPart);
+  const [steering, setSteering] = useState<string | null>(null);
   const edit = (label: string, change: (object: ArtObject) => ArtObject, gesture?: string) =>
     editor.edit(
       label,
@@ -48,10 +55,16 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
   const { forms, hint } = familyOf(family);
   const start = startOf(family, form);
   const reacts = reactsTo(family, form);
+  const varying = art.paramsOf(family, form).filter(({ names }) => !names);
+  const empty = view.shown.notices.some(
+    ({ id, kind }) => kind === 'empty' && objects.some((object) => object.id === id),
+  );
+  const raised = alike && reacts.floor && reading.floor > start.reading.floor;
   const changed = !same(params, start.params) || !same(reading, start.reading);
   return (
     <>
       <Section
+        part="Drawing"
         title="Artwork"
         extra={
           alike && (
@@ -92,6 +105,26 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
         {oneFamily && (
           <>
             <p className="quiet">{hint}</p>
+            {empty && (
+              <div className="empty-art">
+                <p role="status">
+                  This drawing finds nothing to draw here.{' '}
+                  {raised
+                    ? 'Quiet sound is left out by the threshold.'
+                    : 'Try another drawing, or another passage of the sound.'}
+                </p>
+                {raised && (
+                  <Button
+                    label="Put the threshold back"
+                    onClick={() =>
+                      edit('Change threshold', (o) =>
+                        art.setReading(o, { floor: start.reading.floor }),
+                      )
+                    }
+                  />
+                )}
+              </div>
+            )}
             {forms.length > 1 && (
               <Choice<string>
                 label="Form"
@@ -106,17 +139,39 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
         {alike &&
           art.paramsOf(family, form).map((spec) => {
             const { id, label, hint: says, min, max, step, unit } = spec;
-            const value = params[id] ?? min;
+            const value = settingOf(params, spec);
             const steered = mappingTo(first, id);
             if (steered && !steered.off) {
               return (
-                <p key={id} className="follows">
-                  <span>{label}</span> follows {FEATURES[steered.from].name.toLowerCase()}
-                </p>
+                <div key={id} className="follows">
+                  <p>
+                    <span>{label}</span> follows {FEATURES[steered.from].name.toLowerCase()}
+                  </p>
+                  <Button
+                    bare
+                    label={`Change what ${label.toLowerCase()} follows`}
+                    icon={<SlidersHorizontalIcon size={16} />}
+                    onClick={() => {
+                      setSteering(id);
+                      goTo('Sound');
+                    }}
+                  />
+                </div>
               );
             }
             const set = (next: number, gesture?: string) =>
               edit(`Change ${label.toLowerCase()}`, (o) => art.setParam(o, id, next), gesture);
+            if (spec.names) {
+              return (
+                <Choice<string>
+                  key={id}
+                  {...{ label, hint: says }}
+                  value={String(value)}
+                  options={spec.names.map((name, i) => ({ id: String(min + i), name }))}
+                  onChange={(next) => set(Number(next))}
+                />
+              );
+            }
             return isSwitch(spec) ? (
               <Toggle
                 key={id}
@@ -135,7 +190,7 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
           })}
       </Section>
       {alike && (
-        <Section title="Variation">
+        <Section part="Drawing" title="Variation">
           <Button
             className="hold"
             label="Vary the settings"
@@ -145,9 +200,10 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
           />
           <details className="steered-more">
             <summary>
+              <CaretRightIcon size={11} weight="bold" />
               Settings that stay{first.held?.length ? ` (${first.held.length})` : ''}
             </summary>
-            {art.paramsOf(family, form).map(({ id, label }) => (
+            {varying.map(({ id, label }) => (
               <Toggle
                 key={id}
                 label={label}
@@ -162,7 +218,7 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
         </Section>
       )}
       {alike && reacts.floor && (
-        <Section title="Reading">
+        <Section part="Sound" title="Reading">
           <Fader
             label="Threshold"
             hint="Sound quieter than this leaves no mark."
@@ -185,11 +241,25 @@ export function Artwork({ session, editor, view, objects }: ArtworkProps) {
               }
             />
           )}
+          {reacts.even && (
+            <Fader
+              label="Evenness"
+              hint="Lifts quiet stretches towards loud ones, so that a break shows what is played in it."
+              value={Math.round((reading.even ?? 0) * 100)}
+              rest={Math.round((start.reading.even ?? 0) * 100)}
+              {...{ min: 0, max: 100, step: 1, unit: '%' }}
+              onChange={(value) =>
+                edit('Change evenness', (o) => art.setReading(o, { even: value / 100 }), 'even')
+              }
+            />
+          )}
         </Section>
       )}
       {alike && (
         <Steering
-          {...{ session, objects, edit }}
+          open={steering}
+          onOpen={setSteering}
+          {...{ session, objects, moment, edit }}
           usual={{ sound: view.doc.sound?.id, range: view.doc.range }}
         />
       )}
@@ -209,7 +279,7 @@ const RULES = [
   },
 ];
 
-interface ColoursProps extends Omit<ArtworkProps, 'session' | 'editor'> {
+interface ColoursProps extends Omit<ArtworkProps, 'session' | 'editor' | 'moment'> {
   edit(label: string, change: (object: ArtObject) => ArtObject, gesture?: string): void;
 }
 
@@ -226,7 +296,7 @@ function Colours({ view, objects, edit }: ColoursProps) {
   const rule = art.INK_RULES.find(({ id }) => id === by);
   const says = rule?.hint ?? FEATURES[by as keyof typeof FEATURES].hint;
   return (
-    <Section title="Colours">
+    <Section part="Colour" title="Colours">
       <Choice<ArtColours['kind']>
         label="Colours from"
         value={colours.kind}

@@ -11,15 +11,32 @@ export interface Player {
   now(): number;
 }
 
+/** How a person listens. It belongs to them, not to the document. */
+export interface Hearing {
+  /** From 0 to 1. */
+  volume: number;
+  muted: boolean;
+  /** Whether the passage begins again at its end. */
+  repeat: boolean;
+}
+export const HEARING: Hearing = { volume: 1, muted: false, repeat: true };
+
 const RETRY_MS = [200, 800] as const;
 
-/** Plays the passage in a loop until stopped. */
-export function usePlayer(url: string | null, duration: number, range: Range): Player {
+/** Plays the passage, in a loop unless told otherwise. Nothing but a person starts it. */
+export function usePlayer(
+  url: string | null,
+  duration: number,
+  range: Range,
+  hearing: Hearing = HEARING,
+): Player {
   const audio = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   const bounds = useRef(range);
   bounds.current = range;
+  const heard = useRef(hearing);
+  heard.current = hearing;
   const position = useRef(range.from);
   /** Play was pressed and nothing has stopped it since. Loading may still be under way. */
   const wanted = useRef(false);
@@ -30,6 +47,8 @@ export function usePlayer(url: string | null, duration: number, range: Range): P
     const element = new Audio();
     element.preload = 'auto';
     element.src = url;
+    element.volume = heard.current.volume;
+    element.muted = heard.current.muted;
     audio.current = element;
     position.current = bounds.current.from;
     setFailed(false);
@@ -82,7 +101,9 @@ export function usePlayer(url: string | null, duration: number, range: Range): P
       'ended',
       () => {
         element.currentTime = bounds.current.from * duration;
-        void element.play().catch(() => {});
+        position.current = bounds.current.from;
+        if (heard.current.repeat) void element.play().catch(() => {});
+        else wanted.current = false;
       },
       { signal },
     );
@@ -98,7 +119,14 @@ export function usePlayer(url: string | null, duration: number, range: Range): P
     };
   }, [url, duration]);
 
-  // Wraps at the end of the passage.
+  const { volume, muted } = hearing;
+  useEffect(() => {
+    if (!audio.current) return;
+    audio.current.volume = volume;
+    audio.current.muted = muted;
+  }, [volume, muted]);
+
+  // Goes back at the end of the passage, and stops there when it is not to be repeated.
   useEffect(() => {
     if (!playing) return;
     const element = audio.current;
@@ -107,7 +135,15 @@ export function usePlayer(url: string | null, duration: number, range: Range): P
     const wrap = () => {
       const { from, to } = bounds.current;
       const time = element.currentTime / duration;
-      if (time >= to || time < from - 0.01) element.currentTime = from * duration;
+      if (time >= to || time < from - 0.01) {
+        element.currentTime = from * duration;
+        if (time >= to && !heard.current.repeat) {
+          position.current = from;
+          // At once, or the jump back could start it again before the pause is told.
+          wanted.current = false;
+          return element.pause();
+        }
+      }
       position.current = Math.min(to, Math.max(from, element.currentTime / duration));
     };
     const watch = () => {

@@ -9,11 +9,12 @@ import { isGradient, resolveColour } from '../doc/colour.ts';
 import type { Colour, Gradient, Paint, Palette, Stop } from '../doc/types.ts';
 import * as paints from '../editor/paint.ts';
 import { RAMPS } from '../editor/palettes.ts';
-import { ColourField } from './ColourField.tsx';
+import { HexField } from './ColourField.tsx';
 import { Button, Choice, Fader, useHint } from './controls.tsx';
 import { Num } from './fields.tsx';
 import { Mixer } from './Mixer.tsx';
-import { useBeside } from './useBeside.ts';
+import { PopupTop } from './PopupTop.tsx';
+import { useInPlace } from './useBeside.ts';
 
 /** `held` says that more of the same is coming, as while a slider is dragged. */
 type Change<T> = (value: T, held: boolean) => void;
@@ -43,12 +44,15 @@ export function ColourPick({ label, value, palette, onChange }: ColourPickProps)
         }))}
         onChange={(slot) => onChange(slot, false)}
       />
-      <ColourField
-        label="Own colour"
-        hint="A colour that stays when the palette changes."
-        value={hex}
-        onChange={(next) => onChange(paints.withAlpha(next, alpha), true)}
-      />
+      <div className="colour">
+        <span className="chip" style={{ background: hex }} />
+        <HexField
+          label="Own colour"
+          hint="A colour that stays when the palette changes."
+          value={hex}
+          onChange={(next) => onChange(paints.withAlpha(next, alpha), true)}
+        />
+      </div>
       <Mixer
         value={hex}
         paper={palette.paper}
@@ -216,7 +220,7 @@ interface FieldProps {
 function PaintRow({ label, hint, chip, says, plain, extra, children }: FieldProps) {
   const id = useId();
   const row = useRef<HTMLDivElement>(null);
-  const beside = useBeside(22);
+  const { compact, place } = useInPlace(22, row);
   const about = useHint(hint);
   return (
     <div ref={row} className="pick paint" data-hint={hint} data-plain={plain || undefined}>
@@ -244,9 +248,9 @@ function PaintRow({ label, hint, chip, says, plain, extra, children }: FieldProp
           </span>
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Positioner className="popup-positioner" anchor={row} {...beside}>
-            <Popover.Popup className="popup paint-popup">
-              <Popover.Title className="popup-title">{label}</Popover.Title>
+          <Popover.Positioner className="popup-positioner" {...place}>
+            <Popover.Popup className="popup paint-popup" data-in-place={compact || undefined}>
+              <PopupTop title={label} back={compact} />
               {children}
             </Popover.Popup>
           </Popover.Positioner>

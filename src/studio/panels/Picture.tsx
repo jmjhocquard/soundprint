@@ -55,7 +55,7 @@ export function PicturePanel({ session, editor, view, objects, onPicture }: Pict
         : [zoom !== 1 || share > 1.001, zoom !== 1 || share < 0.999];
   const lost = objects.some(({ asset }) => !session.pictures.get(asset));
   return (
-    <Section title="Picture">
+    <Section part="Picture" title="Picture">
       {lost && <p className="caution">This picture is missing. Choose it again to show it.</p>}
       {objects.length === 1 && (
         <Button
@@ -157,6 +157,7 @@ export function TexturePanel({ editor, view, objects }: TextureProps) {
     );
   return (
     <Section
+      part="Texture"
       title="Texture"
       extra={
         <Button

@@ -49,9 +49,11 @@ Brightness is not the textbook centroid, which is an average in hertz. This one 
 
 ## Files
 
-The content of a file decides how it is read, not its name. WAV, MP3, FLAC, AAC, M4A, Ogg Vorbis, Opus and WebM were read in Chromium and Firefox, up to 5.1 channels, also with a wrong extension. AIFF, ALAC and ADPCM WAV were refused by both. Safari was not tried. A file that was cut off is measured as far as the browser decodes it: MP3, Opus and WAV work, Ogg Vorbis and M4A do not, and FLAC depends on the browser. Nothing tells the listener that the rest is missing.
+The content of a file decides how it is read, not its name. WAV, MP3, FLAC, AAC, M4A, Ogg Vorbis, Opus and WebM were read in Chromium and Firefox, up to 5.1 channels, also with a wrong extension. AIFF, and AIFC that is not packed, are turned into WAV on your computer first, because only Safari knows them. ALAC and ADPCM WAV were refused by both. Safari was not tried.
 
-Samples that are not numbers count as silence. A damaged floating point WAV can hold enormous ones, and its peak is then given as it is, hundreds of decibels over full scale. Files over 120 MB, 10 minutes or 256 MB of decoded audio are refused, before decoding wherever the file states its length and channels. AAC does not, so a long surround file is only refused after it was decoded.
+A file that was cut off is measured as far as the browser decodes it: MP3, Opus and WAV work, Ogg Vorbis and M4A do not. A FLAC is first trimmed to its last whole frame, because Firefox refuses it otherwise. Soundprint then says that something is missing, and how much where the file states its own length. It finds out from the file: the length that FLAC and most MP3 files state, the size that WAV, AIFF, M4A and WebM state, and the mark that Ogg puts on its last page. An MP3 without such a header, an AAC stream and a WebM of a live recording say nothing about their end, so nothing can be said about it.
+
+Samples that are not numbers count as silence, and so do those above ten thousand million, which only a damaged floating point file holds. Files over 120 MB, 10 minutes or 256 MB of decoded audio are refused, before decoding wherever the file states its length and channels. AAC does not, so a long surround file is only refused after it was decoded.
 
 `tests/ingestion.test.ts` measures silence, single samples, random bits, 32 channels and other odd input, draws each, and checks that every coordinate is finite.
 

@@ -73,7 +73,17 @@ describe('shortcuts', () => {
     expect(pressed('Shift+]', { key: '}', code: 'BracketRight' })).toBe(true);
   });
 
+  it('take brackets however a keyboard writes them', () => {
+    // AltGr counts as Control and Alt in some browsers, and Option as Alt on a Mac.
+    expect(isPressed(']', { ...press('Mod+Alt+]'), code: 'Minus' })).toBe(true);
+    expect(isPressed('[', { ...press('Shift+Alt+['), code: 'Digit5' })).toBe(true);
+    expect(isPressed('Shift+[', { ...press('Shift+Alt+['), code: 'Digit5' })).toBe(false);
+  });
+
   it('need exactly their own modifiers', () => {
+    // On Dvorak the place of Z holds a semicolon. On a Mac, Option writes signs that no key shows.
+    expect(isPressed('Mod+Z', { ...press('Mod+;'), code: 'KeyZ' })).toBe(false);
+    expect(isPressed('Mod+Alt+L', { ...press('Mod+Alt+@'), code: 'KeyL' })).toBe(true);
     expect(isPressed('Mod+Z', press('Mod+Shift+z'))).toBe(false);
     expect(isPressed('Shift+H', press('h'))).toBe(false);
     expect(isPressed('Delete', press('Backspace'))).toBe(true);
@@ -151,6 +161,16 @@ describe('commands', () => {
     expect(ids(editor)).toStrictEqual(['a']);
     editor.select(['a']);
     expect(runKey(editor, press('Delete'))).toBe(false);
+    // The lock of a group holds what is in it.
+    const inside = start({ ...box('a', 20, 20) }, box('b', 60, 60));
+    inside.select(['a', 'b']);
+    COMMANDS.group.run(inside);
+    const [group] = ids(inside);
+    inside.edit('Lock', (doc) =>
+      tree.update(doc, [group as string], (o) => ({ ...o, locked: true })),
+    );
+    inside.select(['a'], group as string);
+    expect(runKey(inside, press('Delete'))).toBe(false);
   });
 
   it('keep the browser from undoing something of its own when there is nothing to undo', () => {
@@ -267,6 +287,17 @@ describe('keys', () => {
     }
     expect(down('Mod+d', 'control')).toBe(true);
     expect(editor.doc.objects).toHaveLength(3);
+  });
+
+  it('work on a keyboard that writes no Latin letters', () => {
+    const cyrillic = (name: string, code: string) => down(name, 'sheet', { code });
+    expect(cyrillic('Mod+ы', 'KeyS')).toBe(true);
+    expect(cyrillic('Mod+щ', 'KeyO')).toBe(true);
+    expect(cyrillic('Mod+Shift+У', 'KeyE')).toBe(true);
+    for (const done of [host.save, host.open, host.export]) expect(done).toHaveBeenCalledOnce();
+    previewing = true;
+    expect(cyrillic('з', 'KeyP')).toBe(true);
+    expect(host.toggle).toHaveBeenCalledWith('preview');
   });
 
   it('hold down only what makes sense to repeat', () => {
@@ -837,7 +868,9 @@ describe('an export', () => {
     expect(seen.state).toBe('done');
     const { doc, shown } = await result;
     expect(shown.missing).toHaveLength(0);
-    expect(shown.notices.filter(({ kind }) => kind !== 'outside')).toHaveLength(0);
+    expect(shown.notices.filter(({ kind }) => kind !== 'outside' && kind !== 'empty')).toHaveLength(
+      0,
+    );
     expect(doc).toBe(session.editor.doc);
   });
 
@@ -876,6 +909,11 @@ describe('an export', () => {
     expect(revoke.mock.calls).toEqual([['blob:s-1']]);
     // It is not kept yet, so nobody could bring it back.
     expect(session.sound('s-own')).not.toBeNull();
+    // Once it is kept, it goes like the others.
+    session.keptSounds(['s-own', 's-2']);
+    session.forgetSounds();
+    expect(session.sound('s-own')).toBeNull();
+    expect(session.sound('s-2')).not.toBeNull();
     session.editor.open(own('s-1'));
     await tick();
     expect(session.sound('s-1')?.url).toBe('blob:s-1');
@@ -964,7 +1002,9 @@ describe('an export', () => {
     await settle('ready');
     expect(seen.state).toBe('done');
     const shown = await session.sample(sheet(), signal);
-    expect(shown?.notices.filter(({ kind }) => kind !== 'outside')).toHaveLength(0);
+    expect(
+      shown?.notices.filter(({ kind }) => kind !== 'outside' && kind !== 'empty'),
+    ).toHaveLength(0);
     expect(shown?.missing).toHaveLength(0);
     expect(samples()).toHaveLength(1);
   });
@@ -1006,7 +1046,9 @@ describe('an export', () => {
         session.completeOf(other('a'), signal),
       ]);
       for (const shown of [one, two, file]) {
-        expect(shown?.notices.filter(({ kind }) => kind !== 'outside')).toHaveLength(0);
+        expect(
+          shown?.notices.filter(({ kind }) => kind !== 'outside' && kind !== 'empty'),
+        ).toHaveLength(0);
         expect(shown?.missing).toHaveLength(0);
       }
       await session.bring(['a', 'b', 'gone']);
@@ -1139,9 +1181,9 @@ describe('the room of the panels', () => {
   });
   it('is one panel on a small screen, as a share of the height or a width', () => {
     const phone = roomsFor('under', { width: 390, height: 844 }, SIZES, both).panel;
-    expect(phone).toEqual({ value: 321, min: 120, max: 554 });
+    expect(phone).toEqual({ value: 321, min: 120, max: 610 });
     const small = roomsFor('under', { width: 320, height: 500 }, { ...SIZES, under: 0.8 }, both);
-    expect(small.panel.value).toBe(210);
+    expect(small.panel.value).toBe(266);
     const turned = roomsFor('beside', { width: 667, height: 375 }, { ...SIZES, beside: 480 }, both);
     expect(turned.panel).toEqual({ value: 403, min: 240, max: 403 });
   });

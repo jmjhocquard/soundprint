@@ -1,3 +1,4 @@
+import { scriptOf } from '../text/shape.ts';
 import type { CatalogueFamily } from './catalogue.ts';
 
 /** What a family is called after in lists, in the order they are shown. */
@@ -35,6 +36,20 @@ export const SCRIPT_NAMES: Readonly<Record<string, string>> = {
   ...{ bengali: 'Bengali', georgian: 'Georgian', gujarati: 'Gujarati' },
   'chinese-simplified': 'Chinese, simplified',
 };
+
+const WRITTEN: Readonly<Record<string, readonly string[]>> = {
+  ...{ Latn: ['latin'], Grek: ['greek'], Cyrl: ['cyrillic'], Arab: ['arabic'], Hebr: ['hebrew'] },
+  ...{ Deva: ['devanagari'], Beng: ['bengali'], Taml: ['tamil'], Thai: ['thai'] },
+  ...{ Geor: ['georgian'], Armn: ['armenian'], Hang: ['korean'] },
+  ...{ Hira: ['japanese'], Kana: ['japanese'], Hani: ['japanese', 'chinese-simplified'] },
+};
+
+/** Whether a family has the letters of some words, as far as its scripts tell. */
+export const canWrite = ({ scripts }: Pick<CatalogueFamily, 'scripts'>, words: string): boolean =>
+  [...new Set(words)].every((character) => {
+    const wanted = WRITTEN[scriptOf(character) ?? ''];
+    return !wanted || scripts.length === 0 || wanted.some((script) => scripts.includes(script));
+  });
 
 /** Short lists put together by hand, each for one job on a poster or a sleeve. */
 export interface Collection {

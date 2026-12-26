@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SnapTo } from '../editor/snap.ts';
-import { BOUNDS, DOCKED, type Docked, SIZES, type Sizes } from './shell.ts';
+import { BOUNDS, DOCKED, type Docked, SIZES, type Side, type Sizes } from './shell.ts';
+import { HEARING, type Hearing } from './usePlayer.ts';
 
 /** What somebody sees while they work. It belongs to the person, not to the document. */
 export interface Sights {
@@ -12,9 +13,13 @@ export interface Sights {
   /** Whether the panels beside the sheet are open, where there is room for both. */
   layers: boolean;
   settings: boolean;
+  /** What the panel on the left shows. */
+  side: Side;
   sizes: Sizes;
   /** Whether the artwork goes along while the sound plays. */
   moves: boolean;
+  /** How the sound is played. */
+  hearing: Hearing;
   /** Whether single letters are shortcuts. */
   singles: boolean;
   /** The one panel that is open on a small screen. Null until somebody has chosen. */
@@ -25,6 +30,8 @@ const START: Sights = {
   ...{ rulers: false, guides: true, snap: true },
   snapTo: { sheet: true, guides: true, grid: true, objects: true },
   ...{ layers: true, settings: true, moves: true, singles: true, sizes: SIZES, dock: null },
+  side: 'presets',
+  hearing: HEARING,
 };
 const KEY = 'soundprint-sights';
 
@@ -53,9 +60,12 @@ export function readSights(text: string | null): Sights {
   if (!isObject(raw)) return START;
   const sizes = isObject(raw.sizes) ? raw.sizes : {};
   const { dock } = raw;
+  const { volume } = isObject(raw.hearing) ? raw.hearing : {};
+  const loud = typeof volume === 'number' && volume >= 0 && volume <= 1 ? volume : HEARING.volume;
   return {
     ...taken(START, raw),
     snapTo: taken(START.snapTo, raw.snapTo),
+    hearing: { ...taken(HEARING, raw.hearing), volume: loud },
     sizes: Object.fromEntries(
       Object.entries(BOUNDS).map(([key, [min, max]]) => {
         const size = sizes[key];
@@ -63,6 +73,7 @@ export function readSights(text: string | null): Sights {
         return [key, sound ? size : SIZES[key as keyof Sizes]];
       }),
     ) as unknown as Sizes,
+    side: raw.side === 'layers' ? 'layers' : 'presets',
     dock: dock === 'none' || DOCKED.includes(dock as Docked) ? (dock as Sights['dock']) : null,
   };
 }

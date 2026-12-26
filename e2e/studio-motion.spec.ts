@@ -13,6 +13,7 @@ import {
   has,
   kept,
   openPanel,
+  openPart,
   type Saved,
   saveDocument,
   settled,
@@ -93,6 +94,7 @@ test('moves with its sound, and stands still at a moment that is kept', async ({
   await expect.poll(() => look(studio)).toBe(whole);
 
   await openPanel(studio, 'Settings');
+  await openPart(studio, 'Motion');
   await settled(studio);
   const finished = await look(studio);
   await studio.getByRole('button', { name: 'Keep this moment' }).click();

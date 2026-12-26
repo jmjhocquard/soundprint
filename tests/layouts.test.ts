@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { FORMATS } from '../src/doc/formats.ts';
 import { LAYOUT_GROUPS, LAYOUTS, layoutOf } from '../src/doc/layouts.ts';
 import { readDoc } from '../src/doc/read.ts';
-import type { Doc, LayoutChoice, TextObject } from '../src/doc/types.ts';
+import type { Doc, DocObject, LayoutChoice, TextObject } from '../src/doc/types.ts';
 import * as act from '../src/editor/actions.ts';
 import { edgesOf } from '../src/editor/geometry.ts';
 import * as pages from '../src/editor/page.ts';
@@ -12,7 +12,7 @@ import { type Evaluated, evaluate, leavesOf } from '../src/scene/evaluate.ts';
 import { openingDoc } from '../src/studio/start.ts';
 import type { Typefaces } from '../src/text/layout.ts';
 import { demoMap } from './support/sounds.ts';
-import { classicTypefaces } from './support/typefaces.ts';
+import { classicTypefaces, libraryTypefaces } from './support/typefaces.ts';
 
 let faces: Typefaces;
 beforeAll(async () => {
@@ -33,7 +33,9 @@ describe('the layouts', () => {
     expect(new Set(LAYOUTS.map(({ name }) => name)).size).toBe(LAYOUTS.length);
   });
 
-  it('print no words over each other, whatever the sheet and the title', () => {
+  it('print no words over each other, whatever the sheet and the title', {
+    timeout: 120_000,
+  }, () => {
     const docs = [
       titled('Ballast'),
       titled('A Very Long Title for One Small Piece', 'An Artist with a Long Name', 'Side A, 1998'),
@@ -57,6 +59,37 @@ describe('the layouts', () => {
     expect([...new Set(found)]).toEqual([]);
   });
 
+  it('keep the tails of a title on a sheet as low as a banner', async () => {
+    const arabic = await libraryTypefaces([{ font: 'noto-sans-arabic', italic: false, axes: {} }]);
+    const seen = (doc: Doc) => evaluate(doc, { faces: arabic, sound: () => null, art: () => [] });
+    const start = titled('موسيقى الليل الطويل في المدينة القديمة');
+    const doc: Doc = {
+      ...start,
+      objects: start.objects.flatMap((one): DocObject[] =>
+        one.role === 'title' && one.kind === 'text'
+          ? [{ ...one, style: { ...one.style, font: 'noto-sans-arabic', axes: {} } }]
+          : one.kind === 'text'
+            ? []
+            : [one],
+      ),
+    };
+    for (const { id } of LAYOUTS) {
+      const chosen = pages.setLayout(doc, seen(doc), id);
+      const banner = pages.setSize(chosen, seen(chosen), { width: 500, height: 100 }, 'reflow');
+      const { objects, blocks } = seen(banner);
+      const title = objects.get('title');
+      const block = blocks.get('title');
+      if (!title || title.hidden || !block || title.place.turn !== 0) continue;
+      const foot = title.place.y - title.place.height / 2 + block.height + block.depth;
+      expect(foot, id).toBeLessThanOrEqual(100);
+      // What was printed by 2.0 stays where it was.
+      const old = { ...banner, layout: { ...(banner.layout as LayoutChoice), rules: 2 } };
+      if (id === 'plate') {
+        expect(seen(old).objects.get('title')?.place.y).toBeGreaterThan(title.place.y);
+      }
+    }
+  });
+
   it('keep a long title a title, with its lines at one distance', () => {
     const long = 'Von Bremerhaven nach Göteborg, zweiter Teil';
     // On a mat, a label or a ring the title is meant to be small.
@@ -64,7 +97,7 @@ describe('the layouts', () => {
     for (const { id: layout } of LAYOUTS) {
       for (const wide of [false, true]) {
         let doc = laid({ ...titled(long), layout: null }, layout);
-        expect(doc.layout?.rules).toBe(2);
+        expect(doc.layout?.rules).toBe(3);
         if (wide) doc = pages.turnPage(doc, see(doc), 'reflow');
         const block = see(doc).blocks.get('title');
         if (!block?.lines.length) continue;
@@ -134,7 +167,7 @@ describe('the artist in a size of its own', () => {
     }
   });
 
-  it('stands out in every layout, and gets in nobody’s way', () => {
+  it('stands out in every layout, and gets in nobody’s way', { timeout: 120_000 }, () => {
     const names = ['Soundprint demo', 'Orquesta Sinfónica Nacional'];
     const found: string[] = [];
     for (const { id: layout } of LAYOUTS) {

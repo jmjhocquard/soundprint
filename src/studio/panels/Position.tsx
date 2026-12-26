@@ -67,7 +67,7 @@ export function Position({ editor, view }: PanelProps) {
   const [even, setEven] = useState(true);
   if (!box) {
     return (
-      <Section title="Position">
+      <Section part="Place" title="Position">
         <p className="quiet">
           {leaf?.hidden && leaf.auto
             ? 'The layout has no place for this. Choose another layout, or none, to see it.'
@@ -99,7 +99,7 @@ export function Position({ editor, view }: PanelProps) {
   const inLayout =
     doc.layout !== null && leavesIn(doc, selection).some(({ role, auto }) => role && auto);
   return (
-    <Section title="Position">
+    <Section part="Place" title="Position">
       <div className="row-icons">
         {ALIGN.map(({ command, icon }) => (
           <CommandKey key={command.id} {...{ editor, command, icon }} />
@@ -247,7 +247,7 @@ export function Holding({ editor, view }: PanelProps) {
     );
   };
   return (
-    <Section title="On another sheet" open={false}>
+    <Section part="Place" title="On another sheet" open={false}>
       {pick('x', 'Hold across')}
       {pick('y', 'Hold down')}
     </Section>
@@ -287,7 +287,7 @@ export function Mixing({ editor, view }: PanelProps) {
     );
   const blend = objects.every((object) => object.blend === first.blend) ? first.blend : null;
   return (
-    <Section title="Mixing">
+    <Section part="Colour" title="Mixing">
       <Fader
         label="Opacity"
         hint="How much of what lies under it shows through."

@@ -17,7 +17,7 @@ import {
   turned,
 } from './geometry.ts';
 import { type Alignment, type Axis, alignBy, distributeBy } from './snap.ts';
-import { find, insert, leavesIn, namer, outermost, renamed, update, walk } from './tree.ts';
+import { find, insert, isHeld, leavesIn, namer, outermost, renamed, update, walk } from './tree.ts';
 
 /** What a person does to objects, as steps from one document to the next. */
 
@@ -40,6 +40,9 @@ export function boxOf(doc: Doc, shown: Evaluated, ids: readonly string[]): Place
   return edges && frameOf(edges);
 }
 
+/** The ones that nobody has locked, which are the only ones that move. */
+const free = (doc: Doc, ids: Ids): string[] => [...ids].filter((id) => !isHeld(doc, id));
+
 export const move = (doc: Doc, shown: Evaluated, ids: Ids, dx: number, dy: number): Doc =>
   dx === 0 && dy === 0 ? doc : adjust(doc, shown, ids, (object) => moved(object, dx, dy));
 
@@ -49,7 +52,8 @@ export const turn = (doc: Doc, shown: Evaluated, ids: readonly string[], degrees
   return adjust(doc, shown, ids, (object) => turned(object, box.x, box.y, degrees));
 };
 
-export const flip = (doc: Doc, shown: Evaluated, ids: readonly string[], axis: Axis): Doc => {
+export const flip = (doc: Doc, shown: Evaluated, all: Ids, axis: Axis): Doc => {
+  const ids = free(doc, all);
   const box = boxOf(doc, shown, ids);
   return box ? adjust(doc, shown, ids, (object) => mirrored(object, axis, box[axis])) : doc;
 };
@@ -84,11 +88,12 @@ export type Measure = 'x' | 'y' | 'width' | 'height' | 'turn';
 export function measure(
   doc: Doc,
   shown: Evaluated,
-  ids: readonly string[],
+  all: Ids,
   what: Measure,
   value: number,
   even: boolean,
 ): Doc {
+  const ids = free(doc, all);
   const box = boxOf(doc, shown, ids);
   if (!box) return doc;
   if (what === 'turn') return turn(doc, shown, ids, value - box.turn);
@@ -115,7 +120,10 @@ export function measure(
   return resize(doc, shown, ids, handle, sized(box, handle, value, value));
 }
 
-/** Moves every selected object as one thing, groups whole, by steps worked out from their boxes. */
+/**
+ * Moves every selected object as one thing, groups whole, by steps worked out from their boxes.
+ * One that is locked stays where it is, and the others are lined up with it.
+ */
 function moveEach(
   doc: Doc,
   shown: Evaluated,
@@ -129,7 +137,7 @@ function moveEach(
   const by = steps(parts.map(({ box }) => box));
   return parts.reduce((next, { id }, i) => {
     const { dx, dy } = by[i] as { dx: number; dy: number };
-    return Math.hypot(dx, dy) < 1e-9 ? next : move(next, shown, [id], dx, dy);
+    return Math.hypot(dx, dy) < 1e-9 || isHeld(doc, id) ? next : move(next, shown, [id], dx, dy);
   }, doc);
 }
 

@@ -1,16 +1,31 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import type { ArtObject, Doc } from '../src/doc/types.ts';
-import { apart, expect, exportAs, type Rect, saveDocument, settled, test } from './studio.ts';
+import {
+  apart,
+  expect,
+  exportAs,
+  openPart,
+  type Rect,
+  saveDocument,
+  settled,
+  test,
+} from './studio.ts';
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Settings' });
 const palettes = (page: Page) => page.getByRole('dialog', { name: 'Palettes' });
 const openPalettes = async (page: Page) => {
   // One that is still closing would take the click for itself.
   await expect(palettes(page)).toBeHidden();
+  await openPart(page, 'Colour');
   await panel(page)
     .getByRole('button', { name: /^Palette/ })
     .click();
+};
+const fromMenu = async (page: Page, name: string) => {
+  await palettes(page).getByRole('button', { name: 'Save and open palettes' }).click();
+  await page.getByRole('menuitem', { name }).click();
+  await expect(page.getByRole('menu')).toBeHidden();
 };
 const documentOf = async (page: Page): Promise<Doc> =>
   JSON.parse((await saveDocument(page)).bytes.toString());
@@ -34,6 +49,7 @@ const stripes = (page: Page, colours: readonly string[]) =>
 
 test('mixes an ink in three ways, and a slider that is held is one step', async ({ studio }) => {
   const before = (await documentOf(studio)).palette;
+  await openPart(studio, 'Colour');
   await panel(studio).getByRole('button', { name: 'Mix ink 2' }).click();
   const mixer = studio.getByRole('dialog', { name: 'Ink 2' });
   const hue = mixer.getByRole('slider', { name: 'Hue' });
@@ -71,6 +87,10 @@ test('takes a palette from a list, a picture, a sound and a file, and keeps it',
   studio,
 }) => {
   await openPalettes(studio);
+  // The list opens where the present palette is, however far down that is.
+  const chosen = palettes(studio).getByRole('radio', { checked: true });
+  await expect(chosen).toBeInViewport({ ratio: 1 });
+  await expect(chosen).toBeFocused();
   await palettes(studio).getByRole('radio', { name: 'Liquid light' }).click();
   expect((await documentOf(studio)).palette).toMatchObject({
     ...{ id: 'liquid-light', paper: '#3b0f66' },
@@ -85,7 +105,7 @@ test('takes a palette from a list, a picture, a sound and a file, and keeps it',
       buffer: Buffer.from(png, 'base64'),
     });
   await expect(palettes(studio).getByRole('status')).toHaveText('Colours taken from shore.png.');
-  await palettes(studio).getByRole('button', { name: 'Save this one' }).click();
+  await fromMenu(studio, 'Keep these colours');
   await expect(palettes(studio).getByRole('radio', { name: 'My palette 1' })).toBeChecked();
   await palettes(studio)
     .getByLabel('Picture for a palette')
@@ -102,7 +122,7 @@ test('takes a palette from a list, a picture, a sound and a file, and keeps it',
     });
   await expect(palettes(studio).getByRole('radio', { name: 'Harbour' })).toBeChecked();
   const pending = studio.waitForEvent('download');
-  await palettes(studio).getByRole('button', { name: 'Save file' }).click();
+  await fromMenu(studio, 'Save mine as a file');
   const file = await pending;
   const saved = JSON.parse(readFileSync(await file.path(), 'utf8'));
   expect(saved.palettes.map(({ name }: { name: string }) => name)).toEqual([
@@ -124,7 +144,9 @@ test('takes a palette from a list, a picture, a sound and a file, and keeps it',
 });
 
 test('prints in fewer colours, with a finish, and exports what is seen', async ({ studio }) => {
+  await openPart(studio, 'Colour');
   await panel(studio).getByRole('button', { name: 'One', exact: true }).click();
+  await openPart(studio, 'Print');
   await panel(studio).getByRole('radio', { name: 'Risograph' }).click();
   await settled(studio);
   const doc = await documentOf(studio);
@@ -137,7 +159,7 @@ test('prints in fewer colours, with a finish, and exports what is seen', async (
   ]);
   expect(png).toBeLessThan(0.02);
   expect(svg).toBeLessThan(0.02);
-  await panel(studio).getByRole('radio', { name: 'None', exact: true }).last().click();
+  await panel(studio).getByRole('radio', { name: 'None', exact: true }).click();
   await settled(studio);
   expect((await documentOf(studio)).objects.some(({ kind }) => kind === 'texture')).toBe(false);
 });
@@ -145,6 +167,7 @@ test('prints in fewer colours, with a finish, and exports what is seen', async (
 test('starts a gradient from one that is ready', async ({ studio }) => {
   const { x, y, width, height } = (await studio.locator('.desk-sheet').boundingBox()) as Rect;
   await studio.mouse.click(x + width * 0.5, y + height * 0.9);
+  await openPart(studio, 'Colour');
   await panel(studio).getByRole('radio', { name: 'Gradient', exact: true }).click();
   await panel(studio).getByRole('button', { name: 'Around the hues' }).click();
   await settled(studio);
@@ -156,6 +179,7 @@ test('starts a gradient from one that is ready', async ({ studio }) => {
 
 test('says when words are hard to read, and makes them readable', async ({ studio }) => {
   const { palette } = await documentOf(studio);
+  await openPart(studio, 'Colour');
   await expect(panel(studio).getByText('hard to read on this paper')).toHaveCount(0);
   await panel(studio)
     .getByRole('textbox', { name: 'Main ink, hex value' })

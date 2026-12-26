@@ -1,8 +1,8 @@
 {
   "name": "soundprint",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
-  "description": "A studio for posters and record sleeves drawn from sound, entirely in your browser.",
+  "description": "A creative studio for turning sound into distinctive posters, record sleeves and generative artwork, entirely in your browser.",
   "license": "MIT",
   "author": "jmjhocquard",
   "type": "module",
@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",
-    "@fontsource/ibm-plex-sans": "5.3.1",
+    "@fontsource-variable/archivo": "5.3.1",
     "@phosphor-icons/react": "2.1.10",
     "bidi-js": "1.1.0",
     "clipper2-ts": "3.0.1",

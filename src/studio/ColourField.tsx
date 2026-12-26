@@ -65,19 +65,3 @@ export function HexField({ label, hint, value, onChange }: HexFieldProps) {
     </>
   );
 }
-
-/** A colour to pick with what the system has for it, or to type. */
-export function ColourField(props: HexFieldProps) {
-  const { label, value, onChange } = props;
-  return (
-    <div className="colour">
-      <input
-        type="color"
-        aria-label={`${label}, pick`}
-        value={value.slice(0, 7).toLowerCase()}
-        onChange={({ target }) => onChange(target.value.toLowerCase())}
-      />
-      <HexField {...props} />
-    </div>
-  );
-}

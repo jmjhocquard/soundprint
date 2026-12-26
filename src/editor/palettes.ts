@@ -3,7 +3,6 @@ import { BANDS, COLUMNS } from '../audio/soundmap.ts';
 import {
   contrast,
   fromOklch,
-  isHex,
   luminance,
   mix,
   type Resolved,
@@ -16,6 +15,7 @@ import type { NamedPalette } from '../doc/palettes.ts';
 import type { Colour, Doc, Palette, Stop } from '../doc/types.ts';
 import type { Raster } from '../output/rasters.ts';
 import { MOST_INKS } from './page.ts';
+import { readSwatches } from './swatches.ts';
 
 /** Where the colours of a sheet can come from, apart from a person who picks them one by one. */
 
@@ -237,6 +237,8 @@ export function fromSound(map: SoundMap, scheme: number): Colours {
 
 const long = (hex: string) =>
   `#${hex.length === 3 ? hex.replace(/./g, '$&$&') : hex.slice(0, 6)}`.toLowerCase();
+/** With or without doubled digits, and with a share of see-through that is left out. */
+const HEX = /^#(?:[\da-f]{3}|[\da-f]{6}|[\da-f]{8})$/i;
 const MOST_READ = 200;
 const MOST_NAME = 60;
 
@@ -246,13 +248,11 @@ function readOne(raw: unknown, name: string): NamedPalette | null {
   const hexes = (value: unknown) =>
     (Array.isArray(value) ? value : [])
       .slice(0, MOST_READ)
-      .filter((hex): hex is string => typeof hex === 'string' && isHex(hex))
-      .map((hex) => hex.slice(0, 7).toLowerCase());
-  const { paper } = given;
+      .filter((hex): hex is string => typeof hex === 'string' && HEX.test(hex))
+      .map((hex) => long(hex.slice(1)));
+  const [paper] = hexes([given.paper]);
   const inks = hexes(given.inks).slice(0, MOST_INKS);
-  if (typeof paper === 'string' && isHex(paper) && inks.length > 0) {
-    return { id: 'custom', name: called || name, paper: paper.slice(0, 7).toLowerCase(), inks };
-  }
+  if (paper && inks.length > 0) return { id: 'custom', name: called || name, paper, inks };
   const list = hexes(Array.isArray(raw) ? raw : (given.colors ?? given.colours));
   return fromList(list, called || name);
 }
@@ -306,6 +306,17 @@ export function readPalettes(text: string, name = 'Imported'): NamedPalette[] {
     : (chain?.[1]?.split('-') ?? []).map(long);
   const read = fromList(hexes.slice(0, MOST_READ), name);
   return read ? [read] : [];
+}
+
+/** Palettes from the bytes of a file: Adobe swatches, or anything `readPalettes` reads. */
+export function readPaletteFile(bytes: ArrayBuffer, name: string): NamedPalette[] {
+  if (bytes.byteLength > 2_000_000) return [];
+  const groups = readSwatches(bytes);
+  if (!groups) return readPalettes(new TextDecoder().decode(bytes), name);
+  return groups.slice(0, MOST_READ).flatMap((group) => {
+    const read = fromList(group.colours, group.name.trim().slice(0, MOST_NAME) || name);
+    return read ? [read] : [];
+  });
 }
 
 export const writePalettes = (palettes: readonly NamedPalette[]): string =>

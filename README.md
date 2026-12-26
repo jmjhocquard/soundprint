@@ -10,7 +10,7 @@ Open a track, a field recording or a voice memo. Soundprint measures it, draws i
 
 ## Drawn from the sound
 
-Every line comes from something in the recording. There are 24 families of drawing with 56 forms between them, and each one reads the sound in its own way. The same file and settings always give the same sheet.
+Every line comes from something in the recording. There are 26 families of drawing with 59 forms between them, and each one reads the sound in its own way. The same file and settings always give the same sheet.
 
 ![Ten posters made with Soundprint, each from a preset](docs/screenshots/gallery.png)
 
@@ -18,7 +18,7 @@ Any setting of a drawing can follow what happens in the sound: loudness, bass, t
 
 ## Composed like a poster
 
-- **Presets.** 99 finished designs in 20 collections, from Swiss Modernism to Underground Techno, all shown with your own sound. Keep your colours or your lettering while you try them, and save presets of your own.
+- **Presets.** 105 finished designs in 20 collections, from Swiss Modernism to Underground Techno, all shown with your own sound. Keep your colours or your lettering while you try them, and save presets of your own.
 - **Layouts.** 22 of them, which answer to the size of the sheet and the length of the words. Drag anything out of the layout, and put it back.
 - **Objects.** Text, artwork, shapes, pictures and textures, with layers, groups, masks, blend modes, snapping, guides and undo for everything.
 - **Colour.** 56 palettes, gradients, overprint, misprint, and finishes such as Risograph, screen print and newsprint. Take a palette from a picture or from the sound itself.
@@ -46,7 +46,7 @@ All under free licences, sorted by style, job, foundry and language, and shown i
 | ZIP        | A whole series: every track of an album, or versions of one track                               |
 
 <p>
-  <img src="docs/screenshots/tablet.png" height="420" alt="The studio on a tablet, with the settings beside the sheet" />
+  <img src="docs/screenshots/tablet.png" height="420" alt="The studio on a tablet, with the settings under the sheet" />
   <img src="docs/screenshots/mobile.png" height="420" alt="The studio on a phone, with the sheet above a panel of settings" />
 </p>
 
@@ -60,7 +60,7 @@ Links and saved files hold what the sheet says, **the file name of the sound** a
 
 ## Limits
 
-- **Audio:** up to 120 MB and 10 minutes. WAV and MP3 open in every current browser. FLAC, Ogg, Opus, AAC and M4A depend on yours.
+- **Audio:** up to 120 MB and 10 minutes. WAV, AIFF and MP3 open in every current browser. FLAC, Ogg, Opus, AAC and M4A depend on yours. A file that was cut off is drawn as far as it goes, and you are told.
 - **Measurements** are honest about what they cannot know. Tempo is an estimate that can be half or double what you would tap. Keys, chords, instruments and genres are not named. [What is measured, and how well](docs/analysis.md)
 - **Colour** is RGB in every file. A print shop converts it, and strong colours can lose some of their force. There is no CMYK and no PDF/X.
 - **Pictures and textures** stay pixels in a PDF and an SVG. The export panel says so.
@@ -82,7 +82,7 @@ pnpm dev        # http://localhost:4332/soundprint/
 
 ## Credits
 
-- **Typefaces** by the designers and foundries named in [the list of fonts](docs/fonts.md), under the SIL Open Font License and other free licences. The files are packed as WOFF2 and otherwise unchanged. The interface is set in IBM Plex Sans.
+- **Typefaces** by the designers and foundries named in [the list of fonts](docs/fonts.md), under the SIL Open Font License and other free licences. The files are packed as WOFF2 and otherwise unchanged. The interface is set in Archivo by Omnibus-Type, and so is the wordmark.
 - **Sounds:** the three built-in pieces, _Ballast_, _Tidewater_ and _Glasswork_, are computed in code when they are first needed. Nothing is sampled.
 - **Pictures** in this file are the studio's own output.
 - **Code:** [React](https://react.dev), [Base UI](https://base-ui.com), [Phosphor Icons](https://phosphoricons.com), [HarfBuzz](https://harfbuzz.github.io), [bidi-js](https://github.com/lojjic/bidi-js), [fft.js](https://github.com/indutny/fft.js), [d3-contour](https://github.com/d3/d3-contour), [simplex-noise](https://github.com/jwagner/simplex-noise.js), [clipper2-ts](https://github.com/countertype/clipper2-ts), [Mediabunny](https://mediabunny.dev), [idb](https://github.com/jakearchibald/idb) and [woff2](https://github.com/google/woff2).

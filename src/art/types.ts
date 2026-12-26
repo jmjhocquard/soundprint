@@ -29,6 +29,10 @@ export interface ParamSpec {
   vary?: number;
   /** The forms that ask `dial` for it, so that sound can steer it. `true` for all. */
   live?: true | readonly string[];
+  /** Separate choices instead of an amount, named from `min` on. Variations leave them alone. */
+  names?: readonly string[];
+  /** What it was before it could be set. Older sheets do not name it, and stay as they are. */
+  absent?: number;
 }
 
 export interface FormSpec {
@@ -75,6 +79,10 @@ export interface Family {
   params: readonly ParamSpec[];
   draw(input: ArtInput): Layer[];
 }
+
+/** A setting as it is, also on a sheet that is older than the setting. */
+export const settingOf = (params: Params, { id, min, absent }: ParamSpec): number =>
+  params[id] ?? absent ?? min;
 
 /** Whether a form reads a parameter through `dial`. */
 export const isLive = ({ live, forms }: ParamSpec, form: string): boolean =>

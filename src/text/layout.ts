@@ -3,18 +3,21 @@ import { fill, furthest, narrowest, narrowestOfMany } from './breaks.ts';
 import type { Cut } from './engine.ts';
 import { pointsOf } from './path.ts';
 import {
+  isDense,
   joined,
   type Piece,
   type PlacedGlyph,
   pieces,
+  runsOn,
   type Shaped,
   shapeLine,
   splitGraphemes,
 } from './shape.ts';
 
-/** Finds the open fonts for a style: the chosen one, then stand-ins for what it lacks. */
+/** Finds the open fonts for a style: the chosen one, then stand-ins for what it lacks of a text. */
 export interface Typefaces {
-  cuts(style: Pick<TextStyle, 'font' | 'italic' | 'axes'>): readonly Cut[];
+  /** None while one of them is on its way. */
+  cuts(style: Pick<TextStyle, 'font' | 'italic' | 'axes'>, text?: string): readonly Cut[];
   /** Corrections to what a font says about itself. */
   notes?(font: string): { cap?: number; loose?: RegExp } | undefined;
 }
@@ -81,6 +84,11 @@ export function unbrokenWidth({ lines, size }: TextBlock): number {
 const CLEARANCE = 0.035;
 /** Longer words may be broken when fitting, or one long file name would shrink the whole title. */
 const LONG_WORD = 13;
+/** The same for writing without spaces, whose characters are wide and may be parted almost anywhere. */
+const LONG_DENSE = 6;
+const MOST_PARTS = 24;
+/** Broken without a sign. */
+const UNHYPHENATED = /[-_./\p{Script=Hangul}\p{Script=Hebrew}]$/u;
 /** Up to here every way to break a text is tried with its real widths. */
 const FEW = { words: 40, letters: 600 };
 const FEW_TO_EVEN = { words: 60, letters: 1200 };
@@ -104,9 +112,9 @@ class Setter {
   readonly #lines = new Map<string, Shaped>();
   readonly #widths = new Map<string, number>();
 
-  constructor(style: TextStyle, faces: Typefaces) {
+  constructor(style: TextStyle, faces: Typefaces, text: string) {
     this.style = style;
-    this.cuts = faces.cuts(style);
+    this.cuts = faces.cuts(style, text);
     const notes = faces.notes?.(style.font);
     this.#loose = notes?.loose;
     this.#cap = notes?.cap ?? this.cuts[0]?.metrics.cap ?? 0.7;
@@ -140,10 +148,17 @@ class Setter {
   }
 }
 
+/** Whether words cannot be set yet, because one of their fonts is not there. */
+export const unset = (text: string, style: TextStyle, faces: Typefaces): boolean =>
+  text.trim() !== '' && faces.cuts(style, printed(text, style)).length === 0;
+
+/** The letters that are printed of a text. */
+const printed = (text: string, style: TextStyle) => applyCase(text.normalize('NFC'), style.case);
+
 /** Sets a text in its box. The same request always gives the same block. */
 export function layOutText(request: TextRequest, faces: Typefaces): TextBlock {
-  const setter = new Setter(request.style, faces);
-  const text = applyCase(request.text.normalize('NFC'), request.style.case);
+  const text = printed(request.text, request.style);
+  const setter = new Setter(request.style, faces, text);
   const box = { width: request.width, height: request.height };
   if (setter.cuts.length === 0 || !text.trim()) {
     const { size } = request.style;
@@ -185,7 +200,7 @@ function fitted(
   setter: Setter,
   text: string,
   box: { width: number; height: number },
-  { lines: most, exact, even = false }: Extract<Sizing, { mode: 'fit' }>,
+  { lines: most, exact, even = false, careful = false }: Extract<Sizing, { mode: 'fit' }>,
 ): TextBlock {
   const { cap, style } = setter;
   const typed = text
@@ -220,15 +235,15 @@ function fitted(
   };
   if (typed.length > 1) consider(typed, 1);
   else {
-    const whole = (typed[0] ?? '').split(/\s+/).filter(Boolean);
-    const broken = whole.flatMap(breakWord);
+    const whole = (typed[0] ?? '').split(/\s+/).filter(Boolean).map(asWord);
+    const broken = whole.flatMap((word) => (careful ? breakInScript(word) : breakWord(word)));
     const attempts = broken.length === whole.length ? [whole] : [whole, broken];
     // Another line has to be worth it, and a broken word even more so.
     const edges = [even ? 1.12 : 1.04, 1.35];
     if (broken.length <= FEW.words && text.length <= FEW.letters) {
       for (const [attempt, words] of attempts.entries()) {
         const last = Math.min(Math.max(1, most), words.length);
-        const width = (from: number, to: number) => setter.width(words.slice(from, to).join(' '));
+        const width = (from: number, to: number) => setter.width(joined(words.slice(from, to)));
         let count = 0;
         for (const starts of narrowest(words.length, last, width)) {
           count++;
@@ -271,9 +286,30 @@ function fitted(
 const missingIn = (setter: Setter, lines: readonly string[]) =>
   lines.map((line) => setter.line(line).missing).join('');
 
-function breakWord(word: string): string[] {
+const asWord = (text: string): Piece => ({ text, glue: ' ', hyphen: '' });
+
+/** The parts a long word may be broken into, where the lines would be too long without. */
+function breakInScript(word: Piece): Piece[] {
+  const { text } = word;
+  if (isDense(text)) {
+    const small = pieces(text);
+    if (splitGraphemes(text).length < LONG_DENSE || small.length < 2) return [word];
+    // Few enough parts that every way to break them can be tried.
+    const each = Math.ceil(small.length / MOST_PARTS);
+    const out = Array.from({ length: Math.ceil(small.length / each) }, (_, i) => ({
+      text: joined(small.slice(i * each, (i + 1) * each)),
+      glue: '',
+      hyphen: '',
+    }));
+    return [...out.slice(0, -1), asWord((out.at(-1) as Piece).text)];
+  }
+  return runsOn(text) ? [word] : breakWord(word, UNHYPHENATED);
+}
+
+/** The same without a thought for the script. No sign is added after what `bare` finds. */
+function breakWord({ text: word }: Piece, bare = /[-_./]$/): Piece[] {
   const parts = splitGraphemes(word);
-  if (parts.length < LONG_WORD) return [word];
+  if (parts.length < LONG_WORD) return [asWord(word)];
   // Prefer a break the word already has, such as after a hyphen.
   const middle = parts.length / 2;
   let cut = Math.ceil(middle);
@@ -285,16 +321,16 @@ function breakWord(word: string): string[] {
     }
   });
   const [first, rest] = [parts.slice(0, cut).join(''), parts.slice(cut).join('')];
-  return [/[-_./]$/.test(first) ? first : `${first}-`, rest];
+  return [asWord(bare.test(first) ? first : `${first}-`), asWord(rest)];
 }
 
-const linesFrom = (words: readonly string[], starts: readonly number[]) =>
-  starts.map((from, i) => words.slice(from, starts[i + 1] ?? words.length).join(' '));
+const linesFrom = (words: readonly Piece[], starts: readonly number[]) =>
+  starts.map((from, i) => joined(words.slice(from, starts[i + 1] ?? words.length)));
 
 /** Breaks a long text for its box. Judges by the sizes of its words and sets no line to try it. */
 function breakMany(
   setter: Setter,
-  attempts: readonly (readonly string[])[],
+  attempts: readonly (readonly Piece[])[],
   edges: readonly number[],
   box: { width: number; height: number },
   most: number,
@@ -305,7 +341,7 @@ function breakMany(
   let best = { size: 0, lines: [] as string[] };
   for (const [attempt, words] of attempts.entries()) {
     let [ascent, descent] = [cap, 0];
-    for (const word of new Set(words)) {
+    for (const word of new Set(words.map(({ text }) => text))) {
       const ink = inkOf(setter.line(word).glyphs);
       ascent = Math.max(ascent, ink.ascent);
       descent = Math.max(descent, ink.descent);
@@ -314,7 +350,11 @@ function breakMany(
     const last = Math.min(Math.max(1, most), words.length);
     let chosen: number[] | null = null;
     let count = 0;
-    for (const { starts, width } of narrowestOfMany(words.map(setter.width), gap, last)) {
+    for (const { starts, width } of narrowestOfMany(
+      words.map(({ text }) => setter.width(text)),
+      gap,
+      last,
+    )) {
       count++;
       if (exact && count < last) continue;
       const size = Math.min(

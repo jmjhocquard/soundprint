@@ -1,5 +1,5 @@
-import type { Page } from '@playwright/test';
-import { bar, choice, clock, drawFrom, toneFile } from './sound.ts';
+import type { Locator, Page } from '@playwright/test';
+import { bar, choice, clock, documentOf, drawFrom, toneFile } from './sound.ts';
 import { expect, HOME, openPanel, settled, test } from './studio.ts';
 
 test.use({ panel: 'Sound' });
@@ -33,6 +33,122 @@ test('loops the chosen passage', async ({ studio }) => {
   // It went back at least once.
   expect(heard.some((time, i) => i > 0 && time < (heard[i - 1] as number))).toBe(true);
   await expect(pause(studio)).toBeVisible();
+});
+
+test('plays a passage once, more quietly or not at all, and keeps the choice', async ({ page }) => {
+  test.slow();
+  await page.addInitScript(() => {
+    const RealAudio = window.Audio;
+    const made: HTMLAudioElement[] = [];
+    Object.assign(window, { made });
+    window.Audio = new Proxy(RealAudio, {
+      construct(Target, args) {
+        const element = Reflect.construct(Target, args) as HTMLAudioElement;
+        made.push(element);
+        return element;
+      },
+    });
+  });
+  const heard = () =>
+    page.evaluate(() => {
+      const { made } = window as unknown as { made: HTMLAudioElement[] };
+      const last = made.filter(({ src }) => src).at(-1) as HTMLAudioElement;
+      return {
+        volume: Number(last.volume.toFixed(2)),
+        muted: last.muted,
+        playing: made.filter(({ paused }) => !paused).length,
+      };
+    });
+  await page.goto(HOME);
+  await settled(page);
+  await openPanel(page, 'Sound');
+  await drawFrom(page, toneFile());
+  // Nothing plays that nobody has started.
+  expect(await heard()).toEqual({ volume: 1, muted: false, playing: 0 });
+  await bar(page).getByRole('button', { name: 'Listening', exact: true }).click();
+  const popup = page.getByRole('dialog', { name: 'Listening' });
+  await popup.getByRole('textbox', { name: 'Volume, exact value' }).fill('40');
+  await expect.poll(heard).toMatchObject({ volume: 0.4, muted: false });
+  await popup.getByRole('switch', { name: 'Mute' }).click();
+  await popup.getByRole('switch', { name: 'Repeat' }).click();
+  await expect.poll(heard).toMatchObject({ volume: 0.4, muted: true });
+  await page.keyboard.press('Escape');
+  await expect(bar(page).getByRole('button', { name: 'Listening, muted' })).toBeVisible();
+
+  await bar(page).getByRole('slider', { name: 'Passage end' }).fill('0.5');
+  await settled(page);
+  await play(page).click();
+  await expect(pause(page)).toBeVisible();
+  await expect(play(page)).toBeVisible();
+  expect(await clock(page)).toBe(0);
+  // It stays stopped, also after the time in which loading would be tried again.
+  await page.waitForTimeout(1200);
+  expect((await heard()).playing).toBe(0);
+  await expect(play(page)).toBeVisible();
+  // And again from the start, as often as somebody asks for it.
+  await play(page).click();
+  await expect.poll(() => clock(page)).toBeGreaterThan(0.1);
+  await pause(page).click();
+  // One press is enough with the playhead at the very end, or beyond a passage made shorter.
+  await bar(page).getByRole('slider', { name: 'Playback position' }).fill('0.5');
+  await bar(page).getByRole('slider', { name: 'Passage end' }).fill('0.4');
+  await settled(page);
+  await play(page).click();
+  await expect.poll(() => clock(page)).toBeGreaterThan(0.1);
+
+  await page.reload();
+  await settled(page);
+  await openPanel(page, 'Sound');
+  await expect.poll(heard).toEqual({ volume: 0.4, muted: true, playing: 0 });
+});
+
+test('looks closer at the sound, and keeps the playhead in sight', async ({ studio }) => {
+  const [closer, wider] = ['Look closer at the sound', 'Show more of the sound'].map((name) =>
+    bar(studio).getByRole('button', { name }),
+  ) as [Locator, Locator];
+  const seek = bar(studio).getByRole('slider', { name: 'Playback position' });
+  const frame = studio.locator('.tape-window');
+  const facts = () =>
+    studio.evaluate(() => {
+      const box = (name: string) =>
+        (document.querySelector(name) as Element).getBoundingClientRect();
+      const [outer, wave, canvas, head] = [
+        '.tape-window',
+        '.wave',
+        '.wave canvas',
+        '.playhead',
+      ].map(box) as [DOMRect, DOMRect, DOMRect, DOMRect];
+      return {
+        times: Math.round((wave.width / outer.width) * 10) / 10,
+        // The picture is no longer than what is seen of it, and lies where one looks.
+        fits: canvas.width <= outer.width + 1 && canvas.left >= outer.left - 1,
+        head: head.left >= outer.left - 3 && head.right <= outer.right + 3,
+      };
+    });
+  await expect(wider).toBeDisabled();
+  await seek.fill('0.7');
+  await closer.click();
+  await expect.poll(facts).toEqual({ times: 2, fits: true, head: true });
+  await closer.click();
+  await closer.click();
+  await expect.poll(async () => (await facts()).times).toBeGreaterThan(7.8);
+  await expect.poll(facts).toMatchObject({ fits: true, head: true });
+  await expect(closer).toBeDisabled();
+
+  // The page turns when the playhead leaves it.
+  await play(studio).click();
+  const start = await frame.evaluate((one) => one.scrollLeft);
+  await expect
+    .poll(() => frame.evaluate((one) => one.scrollLeft), { timeout: 15_000 })
+    .toBeGreaterThan(start + 20);
+  expect((await facts()).head).toBe(true);
+  await pause(studio).click();
+  // The passage is chosen in the same way, only more exactly.
+  await bar(studio).getByRole('slider', { name: 'Passage start' }).fill('0.25');
+  await settled(studio);
+  expect((await documentOf(studio)).range.from).toBeCloseTo(0.25, 3);
+  for (let i = 0; i < 3; i++) await wider.click();
+  await expect.poll(facts).toEqual({ times: 1, fits: true, head: true });
 });
 
 test('stops one sound before it loads the next', async ({ studio }) => {

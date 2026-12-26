@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { toneFile } from './sound.ts';
-import { expect, openPanel, stage, test } from './studio.ts';
+import { expect, openPanel, openPart, stage, test } from './studio.ts';
 
 /** Everything here is done without a pointer, on the desk with all its panels. */
 const layers = (page: Page) => page.getByRole('list', { name: 'Layers, front to back' });
@@ -8,13 +8,11 @@ const names = (page: Page) => layers(page).locator('.layer-name');
 const told = (page: Page) => page.getByRole('log');
 
 test('presses the button that has the focus, and plays nothing', async ({ studio }) => {
-  const name = names(studio).first();
-  await name.focus();
+  // Where a fact is hidden, the layout puts another in its place, so this is about the title.
+  await names(studio).filter({ hasText: 'BALLAST' }).focus();
   await studio.keyboard.press('ArrowRight');
   await studio.keyboard.press('ArrowRight');
-  const hide = layers(studio)
-    .getByRole('button', { name: /^Hide / })
-    .first();
+  const hide = layers(studio).getByRole('button', { name: 'Hide BALLAST' });
   await expect(hide).toBeFocused();
   for (const [key, on] of [
     ['Space', 'true'],
@@ -85,7 +83,8 @@ test('adds objects from the toolbar, by letter and from the menu', async ({ stud
 });
 
 test('has a place to go on from when what had the focus is gone', async ({ studio }) => {
-  await names(studio).first().focus();
+  // Another fact would take the place of one that is gone. Nothing takes that of the title.
+  await names(studio).filter({ hasText: 'BALLAST' }).focus();
   await studio.keyboard.press('Enter');
   const before = await names(studio).count();
   await studio.keyboard.press('Delete');
@@ -158,6 +157,7 @@ test('leaves single letters alone once they are turned off', async ({ studio }) 
 
 test('says what is wrong with the code of a colour', async ({ studio }) => {
   await openPanel(studio, 'Settings');
+  await openPart(studio, 'Colour');
   const code = studio.getByRole('textbox', { name: /hex value$/ }).first();
   const was = await code.inputValue();
   await code.fill('#12');
@@ -245,7 +245,12 @@ for (const [width, height] of [
     for (const key of ['Tab', 'Shift+Tab']) {
       for (let i = 0; i < 40; i++) {
         await studio.keyboard.press(key);
-        const stop = await look();
+        let stop = await look();
+        // WebKit scrolls to a field a moment after it has the focus.
+        for (let wait = 0; stop && !stop.seen && wait < 5; wait++) {
+          await studio.waitForTimeout(100);
+          stop = await look();
+        }
         if (stop) stops.set(`${key}: ${stop.name}`, stop.seen);
       }
     }
@@ -253,3 +258,57 @@ for (const [width, height] of [
     expect([...stops].filter(([, seen]) => !seen).map(([name]) => name)).toEqual([]);
   });
 }
+
+test('copies, cuts and pastes from the menu', async ({ studio, browserName }) => {
+  if (browserName === 'chromium') {
+    await studio.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  }
+  const count = () => names(studio).count();
+  const before = await count();
+  const choose = async (item: string) => {
+    await stage(studio).focus();
+    await stage(studio).evaluate((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      const [clientX, clientY] = [x + width / 2, y + height / 2];
+      element.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY }),
+      );
+    });
+    await studio.getByRole('menuitem', { name: new RegExp(`^${item}`) }).click();
+    await expect(studio.getByRole('menu')).toHaveCount(0);
+  };
+  await names(studio).last().focus();
+  await studio.keyboard.press('Enter');
+  await choose('Cut');
+  await expect.poll(count).toBe(before - 1);
+  await choose('Paste');
+  await expect.poll(count).toBe(before);
+  await choose('Copy');
+  await choose('Paste');
+  await expect.poll(count).toBe(before + 1);
+
+  // The preview only shows the sheet.
+  await stage(studio).focus();
+  await studio.keyboard.press('p');
+  await expect(studio.locator('.preview-end')).toBeVisible();
+  await studio.evaluate(() => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', 'Not here');
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData, cancelable: true }));
+  });
+  await studio.keyboard.press('Escape');
+  await expect.poll(count).toBe(before + 1);
+});
+
+test('copies the object that is selected after a drag strayed over the page', async ({
+  studio,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'a finger marks no text');
+  const { width, height } = studio.viewportSize() as { width: number; height: number };
+  await studio.mouse.move(width - 60, 80);
+  await studio.mouse.down();
+  await studio.mouse.move(40, height - 40, { steps: 5 });
+  await studio.mouse.up();
+  expect(await studio.evaluate(() => document.getSelection()?.toString())).toBe('');
+});

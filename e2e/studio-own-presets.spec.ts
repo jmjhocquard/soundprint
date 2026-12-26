@@ -1,12 +1,13 @@
 import type { Page } from '@playwright/test';
 import type { Doc } from '../src/doc/types.ts';
-import { expect, kept, saveDocument, settled, test } from './studio.ts';
+import { expect, kept, openPanel, saveDocument, settled, test } from './studio.ts';
 
 const browser = (page: Page) => page.getByRole('dialog', { name: 'Presets' });
 const card = (page: Page, name: string) =>
   browser(page).locator('.preset-own').filter({ hasText: name });
 const open = async (page: Page) => {
-  await page.getByRole('button', { name: 'Presets', exact: true }).click();
+  await openPanel(page, 'Presets');
+  await page.getByRole('button', { name: 'See all' }).click();
   await expect(browser(page)).toBeVisible();
 };
 const choose = async (page: Page, name: string, what: string) => {
@@ -51,8 +52,11 @@ test('makes a preset of a sheet, and keeps, groups, uses and passes it on', asyn
   expect(file.name).toBe('boat-trip.soundprint-preset.json');
   await choose(studio, 'Boat trip', 'Delete');
   await expect(browser(studio).getByText('Boat trip was deleted.')).toBeVisible();
-  await browser(studio).getByRole('button', { name: 'Undo', exact: true }).click();
+  // The keyboard goes on in the window, not behind it.
+  await expect(browser(studio).getByRole('button', { name: 'Undo', exact: true })).toBeFocused();
+  await studio.keyboard.press('Enter');
   await expect(card(studio, 'Boat trip')).toHaveCount(1);
+  await expect(card(studio, 'Boat trip').locator('.preset-card')).toBeFocused();
 
   // Another sheet after a reload.
   await browser(studio).getByRole('button', { name: 'Close' }).click();

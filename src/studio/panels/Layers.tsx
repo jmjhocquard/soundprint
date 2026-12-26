@@ -25,6 +25,7 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [naming, setNaming] = useState<string | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
+  const [apart, setApart] = useState(false);
   const list = useRef<HTMLUListElement>(null);
   /** The rows on the screen, in the order of `rows`, however deep they lie. */
   const lines = () => [...(list.current?.querySelectorAll<HTMLElement>('.layer') ?? [])];
@@ -50,7 +51,13 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
   // What is selected on the sheet has to be seen here.
   const around = new Set(selection.flatMap((id) => groupsAround(doc, id).map((group) => group.id)));
   const shut = new Set([...closed].filter((id) => !around.has(id)));
-  const rows = rowsOf(doc, shut);
+  /** Left out by the layout, not by a person: such things lie apart, where they are in nobody's way. */
+  const absent = ({ object }: Row) =>
+    object.kind !== 'group' && !object.hidden && !!shown.objects.get(object.id)?.hidden;
+  const all = rowsOf(doc, shut);
+  const left = all.filter((row) => row.parent === null && absent(row));
+  const seeLeft = apart || left.some(({ object }) => selection.includes(object.id));
+  const rows = [...all.filter((row) => !left.includes(row)), ...(seeLeft ? left : [])];
   // One stop for Tab in the whole list. The arrow keys go on from there.
   const stop = rows.find(({ object }) => selection.includes(object.id)) ?? rows[0];
 
@@ -157,13 +164,13 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
     event.preventDefault();
   };
   /** What cannot be read from the name: where it is, and why it is not seen. */
-  const factsOf = (row: Row, absent: boolean) => {
+  const factsOf = (row: Row, out: boolean) => {
     const group = row.parent === null ? null : findObject(doc, row.parent);
     return [
       group && `In ${nameOf(doc, shown, group)}.`,
       row.hidden && 'Hidden with its group.',
       row.locked && 'Locked with its group.',
-      absent && 'The layout has no place for it.',
+      out && 'The layout has no place for it.',
     ]
       .filter(Boolean)
       .join(' ');
@@ -179,25 +186,24 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
     return <p className="layers-empty">Nothing on the sheet yet. Draw something with a tool.</p>;
   }
   /** What lies in a group, or on the sheet itself. A group has a list of its own inside its item. */
-  const branch = (parent: string | null): React.ReactNode =>
+  const branch = (parent: string | null, away = false): React.ReactNode =>
     [...rows.entries()]
-      .filter(([, row]) => row.parent === parent)
+      .filter(([, row]) => row.parent === parent && left.includes(row) === away)
       .map(([at, row]) => {
         const { object, depth } = row;
         const { id } = object;
         const name = nameOf(doc, shown, object);
         const chosen = selection.includes(id);
-        // The layout can leave something out that a person has not hidden.
-        const absent = object.kind !== 'group' && !object.hidden && shown.objects.get(id)?.hidden;
+        const out = absent(row);
         const open = !shut.has(id);
-        const facts = factsOf(row, !!absent);
+        const facts = factsOf(row, out);
         return (
           <li key={id}>
             <div
               className="layer"
               style={{ '--depth': depth } as React.CSSProperties}
               data-chosen={chosen || undefined}
-              data-faint={row.hidden || object.hidden || absent || undefined}
+              data-faint={row.hidden || object.hidden || out || undefined}
               data-drop={drop?.at === at ? drop.side : undefined}
               data-layer={id}
             >
@@ -235,7 +241,7 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
                   tabIndex={row === stop ? 0 : -1}
                   aria-describedby={facts ? `${about}-${at}` : undefined}
                   aria-pressed={chosen}
-                  title={absent ? `${name}. The layout has no place for it.` : name}
+                  title={out ? `${name}. The layout has no place for it.` : name}
                   onClick={(event) =>
                     choose(row, {
                       shift: event.shiftKey,
@@ -314,6 +320,29 @@ export function Layers({ editor, view, several, onEnter }: LayersProps) {
       }}
     >
       {branch(null)}
+      {left.length > 0 && (
+        <li>
+          <button
+            type="button"
+            className="layers-left"
+            aria-expanded={seeLeft}
+            onClick={() => {
+              setApart(!seeLeft);
+              // What is selected would hold the list open.
+              if (seeLeft) {
+                editor.select(
+                  selection.filter((id) => !left.some(({ object }) => object.id === id)),
+                );
+              }
+            }}
+          >
+            <CaretRightIcon size={11} weight="bold" />
+            Not in this layout
+            <span>{left.length}</span>
+          </button>
+        </li>
+      )}
+      {branch(null, true)}
     </ul>
   );
 }

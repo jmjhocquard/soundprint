@@ -22,6 +22,8 @@ const IDS = [
   'loom',
   'script',
   'trails',
+  'solids',
+  'growth',
 ];
 
 const UNIT = 3;
@@ -363,5 +365,22 @@ describe('the tunnel', () => {
         expect(Math.max(...out), `${twist} ${across}`).toBeLessThan(0.001);
       }
     }
+  });
+});
+
+describe('cubes', () => {
+  const family = ALL_FAMILIES.find(({ id }) => id === 'solids') as Family;
+  const form = family.forms[0] as FormSpec;
+  const params = { ...form.start?.params, across: 30, height: 16, stripes: 9, clear: 0 };
+  const marks = (box: Box) =>
+    generate(
+      demoMap(DEMO_IDS[0] as (typeof DEMO_IDS)[number]),
+      request(family, form, { params, box }),
+    ).reduce((sum, { times }) => sum + times.length, 0);
+
+  it('are few enough to be saved on a long thin band', () => {
+    expect(marks({ x: 0, y: 0, width: 3000, height: 100 })).toBeLessThan(20_000);
+    // On any usual sheet there are as many as were asked for.
+    expect(marks(TALL)).toBeGreaterThan(3000);
   });
 });

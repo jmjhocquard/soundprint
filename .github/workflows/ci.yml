@@ -70,8 +70,13 @@ jobs:
       - run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
       # Firefox refuses to play without a sound output, and runners have none.
       - name: Start a virtual sound output
+        timeout-minutes: 8
         run: |
-          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils poppler-utils ffmpeg
+          # A mirror that stops answering would otherwise hold the job until it is given up.
+          for attempt in 1 2 3; do
+            sudo timeout 120 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 install -y \
+              --no-install-recommends pulseaudio pulseaudio-utils poppler-utils ffmpeg && break
+          done
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink sink_name=tests
           pactl set-default-sink tests

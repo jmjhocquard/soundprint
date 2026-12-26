@@ -18,6 +18,7 @@ import * as type from '../editor/type.ts';
 import { type CatalogueFamily, specimenOf } from '../fonts/catalogue.ts';
 import {
   COLLECTIONS,
+  canWrite,
   choose,
   foundriesOf,
   NO_WISH,
@@ -304,7 +305,8 @@ function Rows({ session, found, words, size, id, liked, onChoose }: RowsProps) {
     const [start, end] = [index * tall, (index + 1) * tall];
     if (start < element.scrollTop) element.scrollTop = start;
     else if (end > element.scrollTop + element.clientHeight) {
-      element.scrollTop = end - element.clientHeight;
+      // To a whole row, so that the one at the top is never cut through its name.
+      element.scrollTop = Math.ceil((end - element.clientHeight) / tall) * tall;
     }
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: `reveal` is made anew each time
@@ -312,7 +314,8 @@ function Rows({ session, found, words, size, id, liked, onChoose }: RowsProps) {
   // Another list or another size begins with the chosen font in the middle.
   // biome-ignore lint/correctness/useExhaustiveDependencies: moving through the list is no reason
   useLayoutEffect(() => {
-    if (box.current) box.current.scrollTop = Math.max(0, at) * tall - (height - tall) / 2;
+    const above = Math.floor((height / tall - 1) / 2);
+    if (box.current) box.current.scrollTop = Math.max(0, at - Math.max(0, above)) * tall;
   }, [found, tall, height > 0]);
 
   const press = (event: KeyboardEvent) => {
@@ -364,7 +367,11 @@ function Rows({ session, found, words, size, id, liked, onChoose }: RowsProps) {
             >
               <p className="browser-says">
                 <strong>{family.name}</strong>
-                <span>{by}</span>
+                <span>
+                  {words && canWrite(family, words) && isLarge(family)
+                    ? 'Shown by its name here, because it is a large file'
+                    : by}
+                </span>
                 {liked.includes(family.id) && <StarIcon size={13} weight="fill" />}
               </p>
               <Sample {...{ session, family, size }} text={words} />
@@ -378,6 +385,7 @@ function Rows({ session, found, words, size, id, liked, onChoose }: RowsProps) {
 
 /** Larger files than this are not fetched only to look at a line of them. */
 const LARGE = 1_500_000;
+const isLarge = (family: CatalogueFamily) => (family.faces[0]?.bytes ?? 0) > LARGE;
 
 interface SampleProps {
   session: Session;
@@ -397,8 +405,21 @@ function Sample({ session, family, size, text, cut }: SampleProps) {
   const drawn = !cut && !isLocal(family.id) && (text === '' || face.bytes > LARGE);
   const [names, setNames] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [round, setRound] = useState(0);
+  // The browser would take the letters from any font of the computer, and seem to have them.
+  const lacks = text !== '' && !canWrite(family, text);
+  const still = drawn || lacks;
+  /** Another word is a reason to try again. */
+  const again = failed ? text : '';
   useEffect(() => {
-    if (drawn) return;
+    if (!failed) return;
+    const retry = () => setRound((now) => now + 1);
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [failed]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `round` and `again` ask for another try
+  useEffect(() => {
+    if (still) return;
     let live = true;
     // Rows that only pass by while someone scrolls are not worth a download.
     const timer = setTimeout(
@@ -418,7 +439,14 @@ function Sample({ session, family, size, text, cut }: SampleProps) {
       live = false;
       clearTimeout(timer);
     };
-  }, [drawn, family, face, own, names]);
+  }, [still, family, face, own, names, round, again]);
+  if (lacks) {
+    return (
+      <p className="browser-sample" data-state="failed">
+        Lacks these letters. The sheet takes them from another font.
+      </p>
+    );
+  }
   if (drawn) {
     return (
       <img
@@ -445,7 +473,11 @@ function Sample({ session, family, size, text, cut }: SampleProps) {
       data-state={failed ? 'failed' : names ? 'ready' : 'loading'}
       style={css}
     >
-      {failed ? 'This browser cannot show this font in a list.' : text || family.name}
+      {failed
+        ? own
+          ? 'This browser cannot show this font in a list.'
+          : 'This font could not be loaded.'
+        : text || family.name}
     </p>
   );
 }

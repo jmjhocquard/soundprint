@@ -207,13 +207,16 @@ export type Sizing =
   /**
    * As large as fits, on at most so many lines, or on just as many. `even` puts all
    * lines at the same distance, where each otherwise stands as close as its letters
-   * allow, and takes another line only when it is well worth it.
+   * allow, and takes another line only when it is well worth it. `careful` breaks a
+   * long word as its script wants it. Texts of 2.0 have it not, and are broken in the
+   * middle with a hyphen, whatever they are written in.
    */
   | {
       mode: 'fit';
       lines: number;
       exact?: boolean | undefined;
       even?: boolean | undefined;
+      careful?: boolean | undefined;
     };
 
 export type Curve =
@@ -303,7 +306,6 @@ export interface GroupObject extends Base {
 
 export type DocObject =
   ArtObject | TextObject | ShapeObject | ImageObject | TextureObject | GroupObject;
-export type ObjectKind = DocObject['kind'];
 export type Leaf = Exclude<DocObject, GroupObject>;
 
 export interface LayoutChoice {
@@ -315,8 +317,9 @@ export interface LayoutChoice {
   /** Size of the artist, in sizes of the small lines. Sheets of 1.x have none: there it is one of them. */
   artist?: number | undefined;
   /**
-   * 2 for the proportions of this version, which keep a long title large and its lines
-   * at one distance. Sheets of 1.x have none and stay as they were printed.
+   * 2 since 2.0, whose proportions keep a long title large and its lines at one
+   * distance. 3 since 2.1, which breaks every script in its own way and keeps the
+   * tails of letters on low sheets. Sheets of 1.x have none. All stay as they were printed.
    */
   rules?: number | undefined;
 }
@@ -364,6 +367,12 @@ export interface Motion {
   phase: number;
   /** A moment that was kept, 0 to 1 through the passage. Null shows the whole drawing. */
   still: number | null;
+  /**
+   * How many seconds the whole passage takes to go by, where that is not its own
+   * length, as in a film that is shorter. It belongs to a showing, not to the
+   * document, and is never read from a file.
+   */
+  seconds?: number;
 }
 
 export interface Doc {

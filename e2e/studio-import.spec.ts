@@ -1,4 +1,4 @@
-import { closeSync, openSync, truncateSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, truncateSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { encodeWav, sine } from '../tests/support/wav.ts';
@@ -12,7 +12,7 @@ import {
   type Upload,
   wavFile,
 } from './sound.ts';
-import { expect, HOME, openPanel, settled, test } from './studio.ts';
+import { expect, HOME, openPanel, openPart, settled, test } from './studio.ts';
 
 test.use({ panel: 'Sound' });
 
@@ -70,6 +70,52 @@ test('decodes an MP3, and a live recording that does not state its length', asyn
   await expect(choice(studio, 'live.webm')).toBeVisible();
   await expect(bar(studio)).toContainText('0:02 Mono');
   await settled(studio);
+});
+
+test('plays and draws an AIFF, which most browsers do not know', async ({ studio }) => {
+  await openAudio(studio, fixture('tone.aiff'));
+  await expect(choice(studio, 'tone.aiff')).toBeVisible();
+  await expect(bar(studio)).toContainText('0:01 Mono');
+  await settled(studio);
+  await expect(studio.getByRole('alert')).toBeEmpty();
+  await bar(studio).getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(bar(studio).getByRole('button', { name: 'Pause' })).toBeVisible();
+});
+
+test.describe('files that were cut off', () => {
+  test.use({ expected: [[/could not be decoded|Cannot decode/i], { scope: 'test' }] });
+
+  test('are drawn as far as they go, and never without a word', async ({ studio, browserName }) => {
+    test.slow();
+    for (const name of ['tone.flac', 'xing.mp3', 'tone.opus', 'tone.ogg', 'tone.m4a']) {
+      const whole = readFileSync(fixture(name));
+      const alert = studio.getByRole('alert');
+      await openAudio(studio, { name, mimeType: '', buffer: whole });
+      await expect(choice(studio, name).or(alert.getByText(/can't read that/))).toBeVisible();
+      if (await alert.getByText(/can't read that/).isVisible()) {
+        // Without its codec, WebKit on Linux says so. The other browsers know all of these.
+        expect(browserName, name).toBe('webkit');
+        await studio.locator('.message-alert').getByRole('button', { name: 'Close' }).click();
+        continue;
+      }
+      await settled(studio);
+      await expect(alert, name).toBeEmpty();
+      const cut = `cut ${name}`;
+      await openAudio(studio, {
+        ...{ name: cut, mimeType: '', buffer: whole.subarray(0, Math.floor(whole.length * 0.6)) },
+      });
+      // Browsers differ in what they still read. All of them say that it is not all.
+      await expect(alert, name).toContainText(/is not complete|is missing|ends too early/);
+      // Firefox refuses a torn FLAC, unless its last frame is taken off first.
+      if (name === 'tone.flac') await expect(choice(studio, cut)).toBeVisible();
+      await settled(studio);
+      await studio
+        .locator('.message-alert')
+        .filter({ hasText: /not complete|missing|too early/ })
+        .getByRole('button', { name: 'Close' })
+        .click();
+    }
+  });
 });
 
 test('checks length and channels before it decodes', async ({ studio }) => {
@@ -226,6 +272,7 @@ test('does not blame the file when measuring fails', async ({ page }) => {
 
 test('keeps words the person typed when the sound changes', async ({ studio }) => {
   await openPanel(studio, 'Settings');
+  await openPart(studio, 'Words');
   await studio.getByRole('textbox', { name: 'Title', exact: true }).fill('Mine');
   await studio.keyboard.press('Tab');
   await openPanel(studio, 'Sound');

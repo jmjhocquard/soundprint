@@ -44,7 +44,7 @@ export const toHex = (rgb: Triple): string =>
     .join('')}`;
 
 const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-const gamma = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+export const gamma = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
 
 /** Björn Ottosson's OKLab, https://bottosson.github.io/posts/oklab/ */
 export function toOklab(hex: string): Triple {

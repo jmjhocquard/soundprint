@@ -3,6 +3,7 @@ import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { CursorIcon } from '@phosphor-icons/react/dist/csr/Cursor';
 import { HandIcon } from '@phosphor-icons/react/dist/csr/Hand';
 import { ImageIcon } from '@phosphor-icons/react/dist/csr/Image';
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { ShapesIcon } from '@phosphor-icons/react/dist/csr/Shapes';
 import { TextTIcon } from '@phosphor-icons/react/dist/csr/TextT';
 import { WaveformIcon } from '@phosphor-icons/react/dist/csr/Waveform';
@@ -10,6 +11,7 @@ import { type ReactNode, useRef } from 'react';
 import { Button } from './controls.tsx';
 import type { Drawable, Tool } from './hand.ts';
 import { TOOL_KEYS } from './keys.ts';
+import { Item } from './MenuItem.tsx';
 
 const TOOLS: readonly { id: Tool; name: string; icon: ReactNode }[] = [
   { id: 'select', name: 'Select', icon: <CursorIcon size={18} /> },
@@ -33,6 +35,40 @@ const label = (id: Tool, name: string) => {
 };
 
 export const draws = (tool: Tool): tool is Drawable => tool !== 'select' && tool !== 'pan';
+
+interface AddMenuProps {
+  onAdd(tool: Drawable): void;
+  onPicture(): void;
+  onTexture(): void;
+}
+
+const THINGS = [
+  { id: 'text', name: 'Text' },
+  { id: 'art', name: 'Artwork' },
+  ...SHAPES,
+] as const satisfies readonly { id: Drawable; name: string }[];
+
+/** On a phone there is no room for tools, so whatever is new comes to the middle of the sheet. */
+export const AddMenu = ({ onAdd, onPicture, onTexture }: AddMenuProps) => (
+  <Menu.Root>
+    <Menu.Trigger className="dock-add">
+      <PlusIcon size={20} />
+      Add
+    </Menu.Trigger>
+    <Menu.Portal>
+      <Menu.Positioner className="popup-positioner" side="top" sideOffset={6} align="end">
+        <Menu.Popup className="popup menu menu-narrow">
+          {THINGS.map(({ id, name }) => (
+            <Item key={id} name={name} onClick={() => onAdd(id)} />
+          ))}
+          <Menu.Separator className="menu-separator" />
+          <Item name="Picture" onClick={onPicture} />
+          <Item name="Texture" onClick={onTexture} />
+        </Menu.Popup>
+      </Menu.Positioner>
+    </Menu.Portal>
+  </Menu.Root>
+);
 
 interface ToolbarProps {
   tool: Tool;

@@ -2,6 +2,8 @@ import { DEMOS } from '../audio/demos.ts';
 import { fromClassic } from '../doc/classic.ts';
 import { LIMITS, readDocText } from '../doc/read.ts';
 import type { Doc } from '../doc/types.ts';
+import { walk } from '../editor/tree.ts';
+import { isLocal } from '../fonts/local.ts';
 import { decodeSettings } from '../v1/settings.ts';
 import { assetsOf, soundsOf } from './files.ts';
 
@@ -75,7 +77,8 @@ export async function readLink(hash: string): Promise<Linked> {
 }
 
 /** What a link to a document leaves out, or that it cannot be made at all. */
-export type Link = { hash: string; without: ('pictures' | 'sound')[] } | { hash: null };
+export type Left = 'pictures' | 'sound' | 'fonts' | 'series';
+export type Link = { hash: string; without: Left[] } | { hash: null };
 
 /** Fields can come in another order from storage than from a link. */
 const inOneOrder = (doc: Doc): string => {
@@ -92,14 +95,21 @@ export const sameInLink = (a: Doc, b: Doc): boolean => inOneOrder(a) === inOneOr
 /** A document as the end of an address. What it shows of other files stays behind. */
 export async function linkTo(doc: Doc): Promise<Link> {
   // A series would soon be too long, and its sounds stay behind anyway.
-  const { series: _, ...one } = doc;
+  const { series, ...one } = doc;
   const text = await pack(JSON.stringify(one));
   if (text.length > MOST_LETTERS) return { hash: null };
-  const without: ('pictures' | 'sound')[] = [
-    ...(assetsOf(one.objects).length > 0 ? (['pictures'] as const) : []),
-    ...(soundsOf(one).length > 0 ? (['sound'] as const) : []),
-  ];
-  return { hash: KEY + text, without };
+  const left: Record<Left, boolean> = {
+    pictures: assetsOf(one.objects).length > 0,
+    sound: soundsOf(one).length > 0,
+    fonts: [...walk(one.objects)].some(
+      ({ object }) => object.kind === 'text' && isLocal(object.style.font),
+    ),
+    series: (series?.sheets.length ?? 0) > 0,
+  };
+  return {
+    hash: KEY + text,
+    without: (Object.keys(left) as Left[]).filter((what) => left[what]),
+  };
 }
 
 const through = (data: BlobPart, stream: CompressionStream | DecompressionStream) =>

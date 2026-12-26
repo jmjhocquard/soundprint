@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { drag, expect, openPanel, type Rect, settled, stage, test } from './studio.ts';
+import { drag, expect, openPanel, openPart, type Rect, settled, stage, test } from './studio.ts';
 
 const SIZES = (
   '320x640 375x667 390x844 430x932 768x1024 667x375 844x390 932x430 ' +
@@ -12,6 +12,7 @@ const SIZES = (
 const boxOf = async (page: Page, selector: string) =>
   (await page.locator(selector).boundingBox()) as Rect;
 const panels = {
+  Presets: (page: Page) => page.getByRole('complementary', { name: 'Presets' }),
   Settings: (page: Page) => page.getByRole('complementary', { name: 'Settings' }),
   Layers: (page: Page) => page.getByRole('complementary', { name: 'Layers' }),
   Sound: (page: Page) => page.getByRole('region', { name: 'Playback and passage' }),
@@ -59,7 +60,7 @@ const wrong = (page: Page) =>
       }
     }
     // Panels scroll down, never sideways.
-    for (const name of ['.inspector-body', '.layers', '.desk-sound']) {
+    for (const name of ['.inspector-body', '.preset-panel-list', '.layers', '.desk-sound']) {
       const panel = document.querySelector(name);
       if (panel && seen(panel) && panel.scrollWidth > panel.clientWidth + 1) {
         found.push(`${name} scrolls sideways`);
@@ -118,6 +119,7 @@ test('is as small as a window zoomed to 400%, and still reaches everything', asy
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
   expect(await sideways()).toBe(0);
+  await openPart(studio, 'Print');
   await panels.Settings(studio).getByRole('button', { name: 'Print finish' }).click();
   await openPanel(studio, 'Layers');
   await panels
@@ -126,6 +128,7 @@ test('is as small as a window zoomed to 400%, and still reaches everything', asy
     .first()
     .click();
   await openPanel(studio, 'Settings');
+  await openPart(studio, 'Place');
   await expect(panels.Settings(studio).getByRole('button', { name: 'Position' })).toBeVisible();
   expect(await sideways()).toBe(0);
 });
@@ -161,7 +164,7 @@ test('makes panels larger, closes them and brings them back', async ({ studio, i
   await expect(panels.Settings(studio)).toBeHidden();
   await studio.getByRole('button', { name: 'Show settings' }).click();
   await expect(studio.getByRole('button', { name: 'Close settings' })).toBeFocused();
-  await studio.getByRole('button', { name: 'Close layers' }).click();
+  await studio.getByRole('button', { name: 'Close presets and layers' }).click();
   await expect(panels.Layers(studio)).toBeHidden();
   await stage(studio).press('Shift+L');
   await expect(panels.Layers(studio)).toBeVisible();

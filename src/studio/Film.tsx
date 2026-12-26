@@ -37,7 +37,7 @@ export function Film({ open, onOpen, ...rest }: FilmProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpen}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="shade" />
+        <Dialog.Backdrop className="shade shade-clear" />
         <Dialog.Popup className="film" initialFocus={close}>
           <Settings {...rest} close={close} onClose={() => onOpen(false)} />
         </Dialog.Popup>
@@ -240,7 +240,7 @@ function Settings({ session, view, close, onClose, onStop }: SettingsProps) {
             solid
             label={kind === 'png' ? 'Save frames' : `Save ${kind === 'mp4' ? 'MP4' : 'WebM'}`}
             disabled={tooMany || (kind !== 'png' && !way)}
-            onClick={save}
+            onClick={onSinglePress(save)}
           />
         )}
         <p

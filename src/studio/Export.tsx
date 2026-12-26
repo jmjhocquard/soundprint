@@ -30,6 +30,7 @@ import {
   toFile,
 } from './files.ts';
 import { NotReadyError, type Session } from './session.ts';
+import { Unprinted } from './Unprinted.tsx';
 
 interface ExportProps {
   session: Session;
@@ -132,7 +133,10 @@ export function Export({ session, view, open, onOpen, onEnd, onFilm }: ExportPro
             // Reading out every step would help nobody.
             if (Math.floor(share * 10) <= tenths) return;
             tenths = Math.floor(share * 10);
-            setSaid({ tone: 'busy', text: `Making ${fileName}, ${tenths * 10}%` });
+            // A browser can pack a large picture for half a minute, and says nothing of it.
+            const text =
+              tenths < 10 ? `Making ${fileName}, ${tenths * 10}%` : `Packing ${fileName}…`;
+            setSaid({ tone: 'busy', text });
           },
         },
       );
@@ -288,6 +292,7 @@ export function Export({ session, view, open, onOpen, onEnd, onFilm }: ExportPro
                 {facts}
                 {about && <span>{about}</span>}
               </p>
+              <Unprinted view={view} />
             </Choices>
             <div className="export-foot">
               {busy ? (
@@ -297,7 +302,12 @@ export function Export({ session, view, open, onOpen, onEnd, onFilm }: ExportPro
                   onClick={onSinglePress(() => running.current?.abort())}
                 />
               ) : (
-                <Button solid className="export-save" label={`Save ${type}`} onClick={save} />
+                <Button
+                  solid
+                  className="export-save"
+                  label={`Save ${type}`}
+                  onClick={onSinglePress(save)}
+                />
               )}
               <p className="export-status" role="status" data-tone={said?.tone}>
                 {said?.text}

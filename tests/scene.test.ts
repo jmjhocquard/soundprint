@@ -76,9 +76,11 @@ describe('evaluate', () => {
     expect(evaluate(doc, resources()).notices.some(({ kind }) => kind === 'font')).toBe(false);
     // A layout without a title needs no font for it, and a hidden title neither.
     const bare = { ...doc, layout: { title: 1, caption: 0.0165, id: 'bare' } };
-    expect(evaluate(bare, resources({ faces: late })).notices).toEqual([]);
+    const about = (one: Doc) =>
+      evaluate(one, resources({ faces: late })).notices.filter(({ kind }) => kind !== 'empty');
+    expect(about(bare)).toEqual([]);
     const hidden = doc.objects.map((one) => (one.id === title.id ? { ...one, hidden: true } : one));
-    expect(evaluate({ ...doc, objects: hidden }, resources({ faces: late })).notices).toEqual([]);
+    expect(about({ ...doc, objects: hidden })).toEqual([]);
   });
 
   it('lists artwork that is not drawn yet, and shows the last one stretched into the frame', () => {
@@ -172,6 +174,14 @@ describe('evaluate', () => {
     expect(evaluate(withObjects(both), resources()).scene.nodes).toMatchObject([
       { kind: 'branch', alpha: 0.5, children: [{ kind: 'path', alpha: 1 }] },
     ]);
+  });
+
+  it('says when an artwork is drawn and has nothing to show', () => {
+    const doc = opening();
+    const empties = (change: Partial<Resources>) =>
+      evaluate(doc, resources(change)).notices.filter(({ kind }) => kind === 'empty');
+    expect(empties({ art: () => [] })).toEqual([{ id: artOf(doc).id, kind: 'empty', detail: '' }]);
+    expect(empties({ art: () => undefined })).toEqual([]);
   });
 
   it('says what is wrong instead of dropping it', () => {

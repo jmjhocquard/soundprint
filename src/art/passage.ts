@@ -21,6 +21,8 @@ export interface Reading {
   floor: number;
   /** Above 1 keeps only the loudest marks. Below 1 lifts quiet ones. */
   contrast: number;
+  /** How far quiet passages are lifted towards loud ones, 0 to 1. Left out, not at all. */
+  even?: number;
 }
 
 export interface Grid {
@@ -184,6 +186,7 @@ export class Passage {
         columns,
       );
     }
+    if (reading.even) evenOut(values, columns, reading.even);
     // Scale to the passage, so a quiet verse prints as fully as a loud one.
     let most = 0;
     for (const value of values) most = Math.max(most, value);
@@ -353,6 +356,37 @@ export function smooth(
     from = to;
   }
   return from;
+}
+
+/** Sound this far below the loudest is background, and is not lifted any further. */
+const BACKGROUND = 0.12;
+
+/**
+ * Lifts quiet stretches of every row together, so that a break shows what is
+ * played in it and not a hole between two blocks. What stands out within a
+ * stretch still does.
+ */
+export function evenOut(values: Float32Array | Float64Array, columns: number, share: number): void {
+  const peaks = new Float32Array(columns);
+  for (let i = 0; i < values.length; i++) {
+    const c = i % columns;
+    peaks[c] = Math.max(peaks[c] as number, values[i] as number);
+  }
+  const most = peaks.reduce((a, b) => Math.max(a, b), 0);
+  if (most <= 0) return;
+  // The loudest of what is near, so that single notes keep their shape.
+  const reach = Math.max(1, Math.round(columns * 0.03));
+  const near = peaks.map((_, c) => {
+    let top = 0;
+    for (let k = Math.max(0, c - reach); k <= Math.min(columns - 1, c + reach); k++) {
+      top = Math.max(top, peaks[k] as number);
+    }
+    return Math.max(top / most, BACKGROUND);
+  });
+  const around = smooth(near, columns, 1, columns * 0.012);
+  for (let i = 0; i < values.length; i++) {
+    (values[i] as number) *= (around[i % columns] as number) ** -share;
+  }
 }
 
 function transpose(values: Float32Array, columns: number, rows: number): Float32Array<ArrayBuffer> {

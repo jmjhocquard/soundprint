@@ -108,6 +108,13 @@ export function setMapping(object: ArtObject, to: string, part: Partial<Mapping>
   };
 }
 
+/** As it was when it was added, without what was changed since. */
+export function restartMapping(object: ArtObject, to: string): ArtObject {
+  const target = targetsOf(object.family, object.form).find(({ id }) => id === to);
+  return target ? setMapping(object, to, { ...PLAIN, ...startMapping(object, target) }) : object;
+}
+const PLAIN: Partial<Mapping> = { with: undefined, off: undefined };
+
 export function dropMapping(object: ArtObject, to: string): ArtObject {
   const mappings = object.mappings.filter((mapping) => mapping.to !== to);
   return mappings.length === object.mappings.length ? object : { ...object, mappings };

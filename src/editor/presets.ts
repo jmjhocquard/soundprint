@@ -1,4 +1,6 @@
 import type { FamilyId } from '../art/families.ts';
+import type { Reading } from '../art/passage.ts';
+import type { Params } from '../art/types.ts';
 import { fromClassic } from '../doc/classic.ts';
 import { NAMED_PALETTES } from '../doc/palettes.ts';
 import type { ArtObject, Doc, DocObject, TextObject } from '../doc/types.ts';
@@ -25,15 +27,39 @@ type Look = Pick<Doc, 'palette' | 'layout'> & {
   finish: string;
 };
 
+/**
+ * Presets of the first edition whose drawing stood up as two bare slabs when a
+ * piece had one quiet break. Sheets and links made with them keep the old one.
+ */
+const REDRAWN: Readonly<Record<string, { params: Params; reading: Reading }>> = {
+  headland: {
+    params: { rows: 15, relief: 92, lean: -34, soften: 40 },
+    reading: { floor: 0.16, contrast: 1.3, even: 1 },
+  },
+  longshore: {
+    params: { rows: 44, relief: 44, lean: -46, soften: 20, weight: 3 },
+    reading: { floor: 0.3, contrast: 1.2, even: 1 },
+  },
+  survey: { params: { strips: 2 }, reading: { floor: 0.2, contrast: 1, even: 1 } },
+  undertow: { params: {}, reading: { floor: 0.24, contrast: 1.2, even: 1 } },
+  screenprint: { params: { way: 2 }, reading: { floor: 0.26, contrast: 1.2 } },
+  burin: {
+    params: { way: 2, strips: 3, pitch: 96, gain: 130 },
+    reading: { floor: 0.2, contrast: 1.2, even: 0.8 },
+  },
+};
+
 /** The parts of every sheet, as the first edition set them. */
 function partsOf(doc: Doc, first: string): Look {
   const { details, page } = doc;
   const { title = '', artist = '', note = '' } = details;
   const sheet = fromClassic(openingSettings({ title, artist, note }, first), doc.sound);
   const line = Math.min(page.width, page.height) / 1000;
-  const objects = sheet.objects.map(
-    (object): DocObject => (object.kind === 'art' ? { ...object, line } : object),
-  );
+  const objects = sheet.objects.map((object): DocObject => {
+    if (object.kind !== 'art') return object;
+    const { params, reading } = { ...object, ...REDRAWN[first] };
+    return { ...object, line, params: { ...object.params, ...params }, reading };
+  });
   return { palette: sheet.palette, layout: sheet.layout, objects, finish: 'none' };
 }
 
@@ -75,7 +101,7 @@ function lookOf(doc: Doc, recipe: Recipe): Look {
       ...{ id: layout, title: recipe.title ?? 1 },
       caption: (recipe.small ?? 16.5) / 1000,
       artist: recipe.artist ?? ARTIST[layout] ?? 1,
-      rules: 2,
+      rules: 3,
     },
     finish: recipe.finish ?? 'none',
     objects: inOrder(objects).map((object): DocObject => {

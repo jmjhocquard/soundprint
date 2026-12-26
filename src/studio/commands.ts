@@ -16,6 +16,9 @@ export interface Command {
 }
 
 const some = ({ view }: Editor) => view.selection.length > 0;
+/** Something that may be moved. */
+const loose = ({ view: { doc, selection } }: Editor) =>
+  selection.some((id) => !tree.isHeld(doc, id));
 const several = ({ view }: Editor) => view.selection.length > 1;
 const objects = ({ view: { doc, selection } }: Editor) =>
   selection.flatMap((id) => tree.find(doc, id) ?? []);
@@ -50,7 +53,7 @@ const order = (step: tree.Step, name: string, keys: string): Command => ({
 });
 
 const align = (how: Alignment, name: string): Command => ({
-  ...{ id: `align-${how}`, name, can: some },
+  ...{ id: `align-${how}`, name, can: loose },
   run: (editor) =>
     editor.edit('Align', (doc, shown) =>
       act.align(doc, shown, editor.view.selection, how, several(editor) ? 'selection' : 'margins'),
@@ -79,9 +82,9 @@ export const COMMANDS = {
   },
   remove: {
     ...{ id: 'delete', name: 'Delete', keys: 'Delete' },
-    can: (editor) => objects(editor).some(({ locked }) => !locked),
+    can: (editor) => objects(editor).some(({ id }) => !tree.isLocked(editor.doc, id)),
     run: (editor) => {
-      const ids = objects(editor).flatMap(({ id, locked }) => (locked ? [] : [id]));
+      const ids = objects(editor).flatMap(({ id }) => (tree.isLocked(editor.doc, id) ? [] : [id]));
       editor.edit('Delete', (doc) => tree.remove(doc, ids));
     },
   },
@@ -165,12 +168,12 @@ export const COMMANDS = {
     run: (editor) => editor.edit('Hide', (doc) => act.show(doc, editor.view.selection, false)),
   },
   flipX: {
-    ...{ id: 'flip-x', name: 'Flip across', keys: 'Shift+H', can: some },
+    ...{ id: 'flip-x', name: 'Flip across', keys: 'Shift+H', can: loose },
     run: (editor) =>
       editor.edit('Flip', (doc, shown) => act.flip(doc, shown, editor.view.selection, 'x')),
   },
   flipY: {
-    ...{ id: 'flip-y', name: 'Flip upside down', keys: 'Shift+V', can: some },
+    ...{ id: 'flip-y', name: 'Flip upside down', keys: 'Shift+V', can: loose },
     run: (editor) =>
       editor.edit('Flip', (doc, shown) => act.flip(doc, shown, editor.view.selection, 'y')),
   },
@@ -197,7 +200,7 @@ export const COMMANDS = {
   alignBottom: align('bottom', 'Align bottom'),
   spreadAcross: {
     ...{ id: 'spread-x', name: 'Space evenly across' },
-    can: ({ view }) => view.selection.length > 2,
+    can: (editor) => editor.view.selection.length > 2 && loose(editor),
     run: (editor) =>
       editor.edit('Distribute', (doc, shown) =>
         act.distribute(doc, shown, editor.view.selection, 'x'),
@@ -205,7 +208,7 @@ export const COMMANDS = {
   },
   spreadDown: {
     ...{ id: 'spread-y', name: 'Space evenly down' },
-    can: ({ view }) => view.selection.length > 2,
+    can: (editor) => editor.view.selection.length > 2 && loose(editor),
     run: (editor) =>
       editor.edit('Distribute', (doc, shown) =>
         act.distribute(doc, shown, editor.view.selection, 'y'),
@@ -223,25 +226,37 @@ export interface Press {
   alt: boolean;
 }
 
+/**
+ * The Latin letter of a key, in lower case. What is written on it counts. Its
+ * place is only for keyboards that write no Latin letters, and for a Mac's
+ * Option key, which turns them into signs.
+ */
+export const letterOf = ({ key, code, alt }: Pick<Press, 'key' | 'code' | 'alt'>): string => {
+  if (/^[a-z]$/i.test(key)) return key.toLowerCase();
+  // On Dvorak a semicolon is where others have their Z, and is a semicolon all the same.
+  if (/^[!-~]$/.test(key) && !alt) return '';
+  return (/^Key([A-Z])$/.exec(code)?.[1] ?? '').toLowerCase();
+};
+
 /** Whether a shortcut such as `Mod+Shift+G` was pressed. */
 export function isPressed(keys: string, press: Press): boolean {
   const parts = keys.split('+');
   const key = parts.at(-1) as string;
+  // Many keyboards write a bracket with AltGr or Option, which are no part of the shortcut then.
+  if (/^[[\]]$/.test(press.key) && press.alt) return keys === press.key;
   if (parts.includes('Mod') !== press.mod) return false;
   if (parts.includes('Shift') !== press.shift || parts.includes('Alt') !== press.alt) return false;
   if (key === 'Delete') return press.key === 'Delete' || press.key === 'Backspace';
   // Brackets move with the keyboard's language, their place on it does not.
   if (key === ']') return press.key === ']' || press.code === 'BracketRight';
   if (key === '[') return press.key === '[' || press.code === 'BracketLeft';
-  // The letter on the key counts. Its place is only for keyboards that write no Latin letters.
-  if (/^[a-z]$/i.test(press.key)) return press.key.toLowerCase() === key.toLowerCase();
-  return press.code === `Key${key}`;
+  return letterOf(press) === key.toLowerCase();
 }
 
 /** Runs the command that belongs to a key. False when there is none, or nothing for it to do. */
 export function runKey(editor: Editor, press: Press): boolean {
   const { undo, redo } = COMMANDS;
-  if (press.mod && !press.shift && !press.alt && press.key.toLowerCase() === 'y') {
+  if (press.mod && !press.shift && !press.alt && letterOf(press) === 'y') {
     if (redo.can(editor)) redo.run(editor);
     return true;
   }

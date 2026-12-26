@@ -3,6 +3,7 @@ import { DEMOS, type DemoId } from '../audio/demos.ts';
 import { AudioImportError, importAudio } from '../audio/import.ts';
 import { measureDemo } from '../audio/measure.ts';
 import type { SoundMap } from '../audio/soundmap.ts';
+import type { Missing } from '../audio/whole.ts';
 import { importMessage } from './messages.ts';
 
 export interface Source {
@@ -17,8 +18,10 @@ export interface Source {
   map: SoundMap;
   /** Points at audio in this page's own memory. */
   url: string;
-  /** The file it was read from. Demos have none. */
+  /** What it is played from. Demos have none. */
   file?: File;
+  /** Set when the file held less than it should. */
+  missing?: Missing;
 }
 
 export type Activity =
@@ -110,7 +113,7 @@ export function useLoader(onLoaded: (source: Source) => void) {
 
   const openFile = (file: File) =>
     run(file.name, file.size, async (signal, onProgress) => {
-      const map = await importAudio(file, { signal, onProgress });
+      const { map, missing, playable } = await importAudio(file, { signal, onProgress });
       const key = await keyOf(file);
       return {
         id: `sound-${++serial}`,
@@ -118,8 +121,9 @@ export function useLoader(onLoaded: (source: Source) => void) {
         ...(key && { key }),
         name: file.name,
         map,
-        url: URL.createObjectURL(file),
-        file,
+        url: URL.createObjectURL(playable),
+        file: playable,
+        ...(missing && { missing }),
       };
     });
 

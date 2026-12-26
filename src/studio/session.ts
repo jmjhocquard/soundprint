@@ -70,7 +70,7 @@ export class Session {
   readonly #sounds = new Map<string, Sound>();
   readonly #loading = new Map<string, Promise<void>>();
   readonly #failed = new Set<string>();
-  /** Sounds whose audio came from the store, which can give it again. */
+  /** Sounds that came from the store or are kept there, so that it can give them again. */
   readonly #fetched = new Set<string>();
   /** Sounds that were looked for and are not here. */
   readonly #gone = new Set<string>();
@@ -152,11 +152,16 @@ export class Session {
     this.#refresh();
   }
 
-  /** Lets go of audio that no state of the document names and that can be had again. */
+  /** Told which sounds the browser holds whole, so that they can be had again. */
+  keptSounds(ids: Iterable<string>): void {
+    for (const id of ids) this.#fetched.add(id);
+  }
+
+  /** Lets go of sounds that no state of the document names and that can be had again. */
   forgetSounds(): void {
     const named = new Set(this.editor.states.flatMap(soundsOf));
     for (const id of this.#fetched) {
-      if (named.has(id)) continue;
+      if (named.has(id) || !this.#sounds.has(id)) continue;
       const { url } = this.#sounds.get(id) ?? {};
       if (url) URL.revokeObjectURL(url);
       this.#sounds.delete(id);
@@ -190,7 +195,12 @@ export class Session {
       const text = 'Fonts could not be loaded, so words are missing. Check the connection.';
       return { text, again: true };
     }
-    return null;
+    return this.#lettersLost(shown) ? { text: LETTERS, again: true } : null;
+  }
+
+  /** Characters are missing that a font would have which could not be loaded. */
+  #lettersLost({ notices }: Evaluated): boolean {
+    return this.library.short && notices.some(({ kind }) => kind === 'characters');
   }
 
   #wordless(shown: Evaluated): boolean {
@@ -267,7 +277,9 @@ export class Session {
    */
   async momentOf(doc: Doc, at: number, signal: AbortSignal): Promise<Evaluated | null> {
     try {
-      return await this.#look(stillAt(doc, at), signal, () => null, false);
+      const { from, to } = doc.range;
+      const seconds = (this.sound(doc.sound?.id)?.map.duration ?? 0) * (to - from);
+      return await this.#look(stillAt(doc, at, seconds), signal, () => null, false);
     } catch (error) {
       if (signal.aborted || error instanceof NotReadyError) return null;
       throw error;
@@ -310,7 +322,10 @@ export class Session {
         art: (key) => drawn.get(key) ?? art.get(key),
       });
       const styles = shownStyles(shown);
-      if (styles.some((style) => ['idle', 'loading'].includes(library.state(style)))) {
+      if (
+        library.lending ||
+        styles.some((style) => ['idle', 'loading'].includes(library.state(style)))
+      ) {
         await abortable(library.load(styles), signal);
         continue;
       }
@@ -357,7 +372,7 @@ export class Session {
       return `The font ${name} is not here. Add its file under “Browse all fonts”, or choose another font.`;
     }
     const failed = styles.find((style) => this.library.state(style) === 'failed');
-    if (!failed) return null;
+    if (!failed) return this.#lettersLost(shown) ? LETTERS : null;
     const name = this.family(failed.font)?.name ?? failed.font;
     return `The typeface ${name} could not be loaded. Check the connection and try again.`;
   }
@@ -381,8 +396,12 @@ export class Session {
    */
   async complete(signal?: AbortSignal): Promise<{ doc: Doc; shown: Evaluated }> {
     const { editor, library, art } = this;
-    if (shownStyles(editor.shown).some((style) => library.state(style) === 'failed')) {
+    if (
+      this.#lettersLost(editor.shown) ||
+      shownStyles(editor.shown).some((style) => library.state(style) === 'failed')
+    ) {
       library.retry();
+      editor.refresh();
     }
     let rounds = 0;
     for (;;) {
@@ -392,7 +411,11 @@ export class Session {
       const font = this.#fontTrouble(shown);
       if (font) throw new NotReadyError(font);
       const unset = shown.notices.some(({ kind }) => kind === 'font');
-      if (unset || styles.some((style) => ['idle', 'loading'].includes(library.state(style)))) {
+      if (
+        unset ||
+        library.lending ||
+        styles.some((style) => ['idle', 'loading'].includes(library.state(style)))
+      ) {
         // One font can lead to another, but not for ever.
         if (++rounds > 8) throw new NotReadyError(UNSET);
         await (signal ? abortable(library.load(styles), signal) : library.load(styles));
@@ -427,6 +450,8 @@ export class Session {
 }
 
 const UNSET = 'The words could not be set in their font.';
+const LETTERS =
+  'Some characters need another font, which could not be loaded. Check the connection and try again.';
 const UNDRAWN = 'An artwork could not be drawn. Change one of its settings.';
 
 /** Sounds that an artwork is drawn from and that are not here. Empty for one that was never given any. */

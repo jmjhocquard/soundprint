@@ -33,8 +33,10 @@ import { Length, Num, Pick, Section } from '../fields.tsx';
 import { LayoutPicker } from '../LayoutPicker.tsx';
 import { Mixer } from '../Mixer.tsx';
 import { PalettePicker } from '../PalettePicker.tsx';
+import { PopupTop } from '../PopupTop.tsx';
 import type { Session } from '../session.ts';
-import { useBeside } from '../useBeside.ts';
+import { Unprinted } from '../Unprinted.tsx';
+import { useInPlace } from '../useBeside.ts';
 import type { PanelProps } from './Position.tsx';
 
 const STRATEGIES: readonly { id: Strategy; name: string; hint: string }[] = [
@@ -93,7 +95,7 @@ function Size({ editor, view, strategy, onStrategy }: SheetProps) {
   const custom = { id: 'custom', name: 'Custom size' };
   const longest = Math.min(page.width, page.height) / 2;
   return (
-    <Section title="Size">
+    <Section part="Sheet" title="Size">
       <Pick
         label="Format"
         value={page.format}
@@ -223,7 +225,7 @@ function Layout({ session, editor, view }: SheetProps) {
   const problems = problemsOf(doc, shown);
   const wrong = [...new Set(problems.flatMap(({ ids }) => ids))];
   return (
-    <Section title="Layout">
+    <Section part="Sheet" title="Layout">
       <LayoutPicker {...{ session, editor, doc }} />
       {layout && (
         <>
@@ -301,6 +303,7 @@ function Colours({ session, editor, view }: PanelProps & { session: Session }) {
   const faint = faintWords(view.doc, view.shown);
   return (
     <Section
+      part="Colour"
       title="Colours"
       extra={
         <div className="row-icons">
@@ -428,7 +431,7 @@ const NO_FINISH = { id: 'none', name: 'None', hint: 'Flat, even ink on smooth st
 function Finish({ editor, view }: PanelProps) {
   const finish = finishOf(view.doc);
   return (
-    <Section title="Print finish">
+    <Section part="Print" title="Print finish">
       <Choice<string>
         label="Print finish"
         className="keys keys-wrap"
@@ -454,7 +457,7 @@ function MotionPart({ editor, view, session, moment, onFilm }: SheetProps) {
     editor.edit(label, (now) => setMotion(now, part), gesture);
   const percent = { min: 0, max: 100, step: 1, unit: '%' } as const;
   return (
-    <Section title="Motion">
+    <Section part="Motion" title="Motion">
       <Choice<MotionId>
         label="Motion"
         value={how}
@@ -565,8 +568,8 @@ interface PaletteColourProps {
 
 /** A colour of the palette: the chip opens the mixer, the code can be typed. */
 function PaletteColour({ label, hint, value, paper, more, extra, onChange }: PaletteColourProps) {
-  const beside = useBeside(22);
   const row = useRef<HTMLDivElement>(null);
+  const { compact, place } = useInPlace(22, row);
   return (
     <div ref={row} className="palette-colour">
       <Popover.Root>
@@ -574,9 +577,9 @@ function PaletteColour({ label, hint, value, paper, more, extra, onChange }: Pal
           <span className="chip" style={{ background: value }} />
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Positioner className="popup-positioner" anchor={row} {...beside}>
-            <Popover.Popup className="popup paint-popup">
-              <Popover.Title className="popup-title">{label}</Popover.Title>
+          <Popover.Positioner className="popup-positioner" {...place}>
+            <Popover.Popup className="popup paint-popup" data-in-place={compact || undefined}>
+              <PopupTop title={label} back={compact} />
               <Mixer value={value} paper={paper} onChange={onChange} />
               {more}
             </Popover.Popup>
@@ -592,7 +595,7 @@ function PaletteColour({ label, hint, value, paper, more, extra, onChange }: Pal
 function Details({ editor, view }: PanelProps) {
   const { details } = view.doc;
   return (
-    <Section title="Words">
+    <Section part="Words" title="Words">
       <div className="details">
         {DETAIL_FIELDS.map(({ id, name }) => (
           <TextField
@@ -607,6 +610,7 @@ function Details({ editor, view }: PanelProps) {
           />
         ))}
       </div>
+      <Unprinted view={view} />
     </Section>
   );
 }
@@ -617,7 +621,7 @@ function GridPart({ editor, view }: PanelProps) {
     editor.edit('Change grid', (now) => ({ ...now, grid: { ...now.grid, ...part } }));
   const lines = guides.across.length + guides.down.length;
   return (
-    <Section title="Grid and guides" open={false}>
+    <Section part="Sheet" title="Grid and guides" open={false}>
       <Toggle
         label="Show the grid"
         hint="Columns, rows and baselines to line things up with. They are never printed."

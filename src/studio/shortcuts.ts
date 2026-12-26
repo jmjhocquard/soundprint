@@ -52,16 +52,21 @@ export const SHORTCUTS: readonly { name: string; shortcuts: readonly Shortcut[] 
     ],
   },
   {
-    name: 'Selected objects',
+    name: 'Edit',
     shortcuts: [
-      { name: 'Move a little', keys: ['Arrows'] },
-      { name: 'Move ten times as far', keys: ['Shift+Arrows'] },
       { name: 'Edit words, or go into a group', keys: ['Enter'] },
       { name: 'Let go, one step out', keys: ['Escape'] },
       { name: 'Copy', keys: ['Mod+C'] },
       { name: 'Cut', keys: ['Mod+X'] },
       { name: 'Paste', keys: ['Mod+V'] },
       ...of(COMMANDS.duplicate, COMMANDS.remove, COMMANDS.selectAll),
+    ],
+  },
+  {
+    name: 'Arrange',
+    shortcuts: [
+      { name: 'Move a little', keys: ['Arrows'] },
+      { name: 'Move ten times as far', keys: ['Shift+Arrows'] },
       ...of(COMMANDS.group, COMMANDS.ungroup, COMMANDS.mask),
       ...of(COMMANDS.front, COMMANDS.forward, COMMANDS.backward, COMMANDS.back),
       ...of(COMMANDS.lock, COMMANDS.unlock, COMMANDS.hide, COMMANDS.flipX, COMMANDS.flipY),

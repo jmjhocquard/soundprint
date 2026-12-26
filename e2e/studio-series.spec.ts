@@ -82,6 +82,35 @@ const album = [
   wavFile('02 - 夜の海.wav', [sine(3, 44_100, 440, 0.5)], 44_100),
 ];
 
+/** What may differ lies in a fold on small screens. */
+async function unfold(page: Page): Promise<void> {
+  const fold = dialog(page).locator('.series-rail summary');
+  if (await fold.isVisible()) await fold.click();
+}
+
+test('begins with one sheet, and takes tracks that are dropped on it', async ({ studio }) => {
+  await open(studio);
+  await expect(dialog(studio).getByRole('switch')).toHaveCount(0);
+  await dialog(studio).getByRole('button', { name: 'Draw this one four ways' }).click();
+  await drawn(studio, 4);
+  await unfold(studio);
+  await expect(dialog(studio).getByRole('switch', { name: 'Settings', exact: true })).toBeChecked();
+  const files = album.map(({ name, buffer }) => [name, buffer.toString('base64')] as const);
+  await studio.evaluate((all) => {
+    const dataTransfer = new DataTransfer();
+    for (const [name, text] of all) {
+      const bytes = Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));
+      dataTransfer.items.add(new File([bytes], name, { type: 'audio/wav' }));
+    }
+    for (const type of ['dragenter', 'drop'])
+      document.body.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true }));
+  }, files);
+  await expect(cards(studio)).toHaveCount(6);
+  // The open sheet is still drawn from its own sound.
+  await close(studio);
+  expect((await documentOf(studio)).sound?.id).toBe('ballast');
+});
+
 test('makes a series of an album, and saves every sheet in one file', async ({ studio }) => {
   await open(studio);
   await dialog(studio).getByLabel('Audio files of the series').setInputFiles(album);
@@ -132,6 +161,7 @@ test('lets chosen things differ, moves sheets and takes back a removal', async (
   await drawn(studio, 1);
   await choose(studio, 1, 'Another version');
   await expect(dialog(studio)).toContainText('look the same as long as nothing may differ');
+  await unfold(studio);
   await dialog(studio).getByRole('switch', { name: 'Colours' }).click();
   await dialog(studio).getByRole('switch', { name: 'Settings', exact: true }).click();
   await expect(dialog(studio)).not.toContainText('look the same');

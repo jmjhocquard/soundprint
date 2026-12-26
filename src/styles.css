@@ -1,29 +1,36 @@
 /*
- * The studio is a grey enclosure around a sheet of paper. Colour belongs to
- * the artwork; the only accent here is the playhead. Anything switched on is
- * solid ink.
+ * A light table, true grey so that colours are judged as they print. The only
+ * colour in it comes from the open sheet: its paper and inks print the sound
+ * along the foot, and one ink marks what a control is set to (`plates.ts`
+ * keeps them legible). Anything chosen is solid ink.
  */
 :root {
-  --shell: #dcdeda;
-  --panel: #e7e9e5;
-  --well: #d0d3ce;
-  --well-deep: #b5b9b3;
-  --bench: #c3c6c1;
-  --line: #a9ada7;
-  --ink: #121413;
-  --soft: #474c49;
-  --strip: #131514;
-  --strip-line: #3a3f3c;
-  --strip-soft: #a3a9a5;
-  --playhead: #e4ff3a;
+  --shell: #f2f2f1;
+  --panel: #fafafa;
+  --field: #ffffff;
+  --well: #e6e6e5;
+  --well-deep: #d6d6d5;
+  --bench: #d0d0cf;
+  --line: #d3d3d2;
+  /* The outline of a thing that can be used, which has to be seen. */
+  --edge: #767675;
+  --ink: #161616;
+  --soft: #5b5b5a;
+  --off: #8b8b8a;
   --alert: #a82318;
-  --radius: 3px;
+  /* Until the sheet is open. */
+  --paper: #f2f2f1;
+  --words: #161616;
+  --accent: #161616;
+  --radius: 2px;
   --row: 32px;
-  --strip-height: 7px;
+  --fader: 38px;
+  --value: 24px;
   --gap: 6px;
+  --wide: 116%;
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: light;
-  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  font-family: "Archivo Variable", system-ui, sans-serif;
   font-size: 13px;
   line-height: 1.4;
   color: var(--ink);
@@ -79,7 +86,9 @@ button:disabled {
 [tabindex="-1"]:is(h1, h2):focus {
   outline: 0;
 }
-.transport :focus-visible,
+.transport :focus-visible {
+  outline-color: var(--words);
+}
 .message :focus-visible {
   outline-color: #fff;
 }
@@ -111,6 +120,7 @@ button:disabled {
   gap: 8px;
   padding: 0 12px;
   border-bottom: 1px solid var(--line);
+  background: var(--panel);
 }
 .header h1 {
   display: flex;
@@ -122,9 +132,11 @@ button:disabled {
   align-items: center;
   gap: 9px;
 }
+.mark-up {
+  color: var(--accent);
+}
 .wordmark-name {
-  height: 23px;
-  margin-top: 1px;
+  height: 21px;
 }
 .header-end {
   display: flex;
@@ -140,7 +152,7 @@ button:disabled {
   padding: 0 10px;
   border: 0;
   border-radius: var(--radius);
-  background: var(--well);
+  background: none;
 }
 
 /* ---------------------------------------------------------------- Buttons */
@@ -177,13 +189,13 @@ button:disabled {
 }
 .button:disabled,
 .button[aria-disabled="true"] {
-  color: #7e837f;
+  color: var(--off);
   cursor: default;
 }
 .button-solid:disabled,
 .button-solid[aria-disabled="true"] {
   color: var(--panel);
-  background: #7e837f;
+  background: var(--off);
 }
 .text-button {
   padding: 0;
@@ -195,11 +207,11 @@ button:disabled {
 @media (hover: hover) and (pointer: fine) {
   .button:hover:not(:disabled, [aria-disabled="true"], .button-solid, [aria-pressed="true"]),
   .sound:hover {
-    background: var(--well-deep);
+    background: var(--well);
   }
 
   .button-solid:hover:not(:disabled, [aria-disabled="true"]) {
-    background: #323634;
+    background: #3a3a39;
   }
 }
 
@@ -276,21 +288,12 @@ button:disabled {
 
 /* -------------------------------------------------------------- Inspector */
 
-.group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap);
-}
-.group h2 {
-  font-size: 13px;
-  font-weight: 600;
-}
 .info {
   /*
    * Always the same height. If a longer hint made it grow, the panel above would
    * move while a control is being pressed, and the press would miss.
    */
-  --lines: 3;
+  --lines: 4;
   flex: none;
   box-sizing: content-box;
   height: calc(var(--lines) * 1lh);
@@ -300,27 +303,32 @@ button:disabled {
   overflow: hidden;
   text-wrap: pretty;
 }
+/* One strip of keys, not a box for each. */
 .keys {
   display: grid;
   grid-auto-columns: 1fr;
   grid-auto-flow: column;
-  gap: 4px;
+  border-radius: var(--radius);
+  background: var(--well);
+}
+.keys .key:not([data-checked]) {
+  background: none;
 }
 .keys-wrap {
   grid-auto-flow: row;
   grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
 }
 
-/* A fader is one bar: name on it, fill behind it, number beside it. */
+/*
+ * A fader is a name and a number on one line, and a thin track under both. All
+ * of it can be grabbed, not only the track.
+ */
 .fader {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 54px;
-  gap: 4px;
 }
 .fader-slider {
   position: relative;
-  height: var(--row);
+  height: var(--fader);
 }
 .fader-control {
   height: 100%;
@@ -330,78 +338,111 @@ button:disabled {
 .fader-track {
   position: relative;
   height: 100%;
-  border-radius: var(--radius);
-  background: var(--well);
-  overflow: hidden;
+}
+.fader-track::before {
+  position: absolute;
+  inset: auto 0 6px;
+  height: 2px;
+  background: var(--well-deep);
+  content: "";
 }
 .fader-fill::before {
   position: absolute;
-  inset: auto 0 0;
-  height: var(--strip-height);
-  background: #7e837f;
+  inset: auto 0 6px;
+  height: 2px;
+  background: var(--accent);
   content: "";
 }
 .fader-thumb {
   width: 4px;
   height: 100%;
 }
-/* What each place stands for, under the name. */
+/* What each place stands for, instead of a line. */
 .fader-scale {
   position: absolute;
-  inset: auto 0 0;
-  height: calc(var(--strip-height) + 3px);
+  inset: auto 0 3px;
+  height: 8px;
 }
-/* The value line stays in the strip under the name, so it never crosses the letters. */
 .fader-thumb::before {
   position: absolute;
-  inset: auto 0 0;
-  height: calc(var(--strip-height) + 3px);
-  background: var(--ink);
+  inset: auto 0 1px;
+  height: 12px;
+  background: var(--accent);
   content: "";
 }
-/* The grab area is far wider than the line that shows the value. */
+.fader-track:has(.fader-scale) .fader-thumb::before {
+  background: var(--ink);
+  outline: 1px solid var(--panel);
+}
+/* The grab area is far wider than the bar that shows the value. */
 .fader-thumb::after {
   position: absolute;
-  inset: 0 -14px;
+  /* No further than the margin of a panel, or the panel could be pushed sideways. */
+  inset: 0 -12px;
   content: "";
 }
 .fader-slider:has(:focus-visible) {
   border-radius: var(--radius);
   outline: 2px solid var(--ink);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
+/* Where it was before anybody moved it. */
 .fader-rest {
   position: absolute;
-  bottom: 0;
+  bottom: 4px;
   width: 2px;
-  height: var(--strip-height);
-  background: var(--panel);
+  height: 6px;
+  margin-left: -1px;
+  background: var(--off);
 }
 .fader-label {
   position: absolute;
-  inset: 0 auto var(--strip-height) 9px;
-  display: flex;
-  align-items: center;
+  inset: 0 62px auto 0;
+  overflow: hidden;
+  height: var(--value);
   font-weight: 500;
+  line-height: var(--value);
+  text-overflow: ellipsis;
+  white-space: nowrap;
   pointer-events: none;
+}
+.fader .number {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: var(--value);
+  padding: 0;
+  border-radius: var(--radius);
+  background: none;
+  box-shadow: none;
+}
+.fader .number:focus-visible {
+  padding: 0 6px;
+  background: var(--field);
+}
+@media (hover: hover) and (pointer: fine) {
+  .fader .number:hover:not(:focus) {
+    background: var(--well);
+  }
 }
 /* The rule along the foot marks a field you can type in, even an empty one. */
 .number,
 .text-field input {
   height: var(--row);
   border: 0;
-  border-radius: var(--radius) var(--radius) 0 0;
+  border-radius: 0;
   background: var(--well);
-  box-shadow: inset 0 -1px 0 #6a6f6b;
+  box-shadow: inset 0 -1px 0 var(--edge);
 }
 .number {
   width: 54px;
   padding: 0 6px;
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 input[type="text"]:focus-visible {
   outline-offset: 0;
-  background: #fff;
+  background: var(--field);
 }
 
 .toggle {
@@ -423,7 +464,7 @@ input[type="text"]:focus-visible {
   height: 20px;
   border-radius: var(--radius);
   cursor: pointer;
-  background: #6a6f6b;
+  background: var(--edge);
   transition: background-color 120ms;
 }
 .switch::after {
@@ -477,10 +518,13 @@ input[type="text"]:focus-visible {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 16px;
-  min-height: 96px;
-  padding: 8px 16px 10px 12px;
-  color: #f0f2ee;
-  background: var(--strip);
+  min-height: 112px;
+  padding: 8px 16px 10px 14px;
+  color: var(--words);
+  background: var(--paper);
+  transition:
+    color 160ms,
+    background-color 160ms;
 }
 .transport-keys {
   display: flex;
@@ -495,47 +539,81 @@ input[type="text"]:focus-visible {
   width: 56px;
   height: 56px;
   border: 0;
-  border-radius: var(--radius);
-  color: var(--strip);
-  background: #f0f2ee;
+  border-radius: 50%;
+  color: var(--paper);
+  background: var(--words);
   transition: transform 120ms var(--out);
 }
 .play:disabled {
-  background: var(--strip-soft);
+  opacity: 0.5;
 }
 .clock {
   display: grid;
   flex: 1;
   font-size: 18px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
 .clock-length {
-  color: var(--strip-soft);
   font-size: 13px;
   white-space: nowrap;
 }
 .transport .button {
-  color: var(--strip-soft);
+  color: inherit;
 }
 .transport .button[aria-pressed="true"] {
-  color: var(--strip);
-  background: #f0f2ee;
+  color: var(--paper);
+  background: var(--words);
 }
 .transport .button[aria-disabled="true"] {
-  color: #6d7370;
+  opacity: 0.55;
 }
 @media (hover: hover) and (pointer: fine) {
   .transport .button:hover:not([aria-disabled="true"], [aria-pressed="true"]) {
-    color: #fff;
-    background: var(--strip-line);
+    background: color-mix(in srgb, var(--words) 14%, transparent);
   }
 }
 .transport-note {
   grid-column: 1 / -1;
 }
 .tape {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   min-width: 0;
+}
+.tape-window {
+  grid-column: 2;
+  min-width: 0;
+}
+/* Longer than its window, it scrolls. The handles at both ends keep their room. */
+.tape[data-zoomed] .tape-window {
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-color: var(--words) transparent;
+  scrollbar-width: thin;
+}
+.tape[data-zoomed] .tape-long {
+  padding: 0 6px;
+}
+.tape-long {
+  box-sizing: border-box;
+}
+.transport-more {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 2px;
+}
+.registers {
+  display: grid;
+  grid-auto-rows: 1fr;
+  grid-column: 1;
+  align-items: center;
+  align-self: end;
+  height: 70px;
+  padding: 0 10px 8px 0;
+  font-size: 11px;
+  line-height: 1;
 }
 .passage-control {
   height: 20px;
@@ -543,19 +621,18 @@ input[type="text"]:focus-visible {
   touch-action: none;
 }
 .passage-track {
-  top: 7px;
-  height: 6px;
-  background: #2a2e2c;
+  top: 9px;
+  height: 2px;
+  background: color-mix(in srgb, var(--words) 30%, transparent);
 }
 .passage-fill {
-  background: var(--strip-soft);
+  background: var(--words);
 }
 .passage-thumb {
   width: 10px;
   height: 20px;
-  border-radius: 1px;
   cursor: ew-resize;
-  background: #f0f2ee;
+  background: var(--words);
 }
 .passage-thumb::after {
   position: absolute;
@@ -576,16 +653,17 @@ input[type="text"]:focus-visible {
   inset: -8px -24px -8px 0;
 }
 .passage-thumb:has(:focus-visible) {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--words);
   outline-offset: 3px;
 }
 .wave {
   position: relative;
-  height: 54px;
+  height: 70px;
 }
 .wave canvas {
-  position: absolute;
-  inset: 0;
+  position: sticky;
+  left: 0;
+  display: block;
   width: 100%;
   height: 100%;
 }
@@ -600,7 +678,7 @@ input[type="text"]:focus-visible {
   touch-action: pan-y;
 }
 .wave:has(input:focus-visible) {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--words);
   outline-offset: 2px;
 }
 .playhead {
@@ -609,7 +687,9 @@ input[type="text"]:focus-visible {
   bottom: 0;
   left: -1px;
   width: 2px;
-  background: var(--playhead);
+  background: var(--words);
+  /* Clear of the marks on both sides, whatever their ink. */
+  box-shadow: 0 0 0 2px var(--paper);
   pointer-events: none;
 }
 
@@ -628,10 +708,9 @@ input[type="text"]:focus-visible {
   background:
     linear-gradient(var(--panel) 40%, transparent) top / 100% 28px no-repeat local,
     linear-gradient(transparent, var(--panel) 60%) bottom / 100% 28px no-repeat local,
-    linear-gradient(rgb(18 20 19 / 28%), transparent) top / 100% 9px no-repeat scroll,
-    linear-gradient(transparent, rgb(18 20 19 / 28%)) bottom / 100% 9px no-repeat scroll,
+    linear-gradient(rgb(0 0 0 / 24%), transparent) top / 100% 9px no-repeat scroll,
+    linear-gradient(transparent, rgb(0 0 0 / 24%)) bottom / 100% 9px no-repeat scroll,
     var(--panel);
-  box-shadow: 0 12px 28px -10px rgb(18 20 19 / 45%);
   overflow-y: auto;
   scroll-padding-bottom: 90px;
   transform-origin: var(--transform-origin);
@@ -647,7 +726,8 @@ input[type="text"]:focus-visible {
 .popup-title {
   margin-bottom: 8px;
   font-size: 15px;
-  font-weight: 600;
+  font-stretch: var(--wide);
+  font-weight: 650;
 }
 .menu {
   width: 300px;
@@ -686,6 +766,15 @@ input[type="text"]:focus-visible {
   padding: 7px 9px 2px;
   border-top: 1px solid var(--line);
 }
+/* A drag that strays over the interface marks none of it, or Copy would take that. */
+.desk {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.desk :is(input, textarea, .messages) {
+  user-select: text;
+  -webkit-user-select: text;
+}
 /* A finger that rests on a control reads its hint. It does not select the label. */
 [data-hint] {
   -webkit-touch-callout: none;
@@ -711,15 +800,19 @@ input[type="text"]:focus-visible {
   display: grid;
   gap: 8px;
   margin: 0 -12px -12px;
-  padding: 4px 12px 10px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--line);
   background: var(--panel);
 }
 .export-save {
   min-height: 40px;
 }
 .export-status {
-  min-height: 1.4em;
   overflow-wrap: anywhere;
+}
+/* Out of the way, but there, so that what comes into it is read out. */
+.export-status:empty {
+  position: absolute;
 }
 .export-status[data-tone="failed"] {
   color: var(--alert);
@@ -733,7 +826,7 @@ input[type="text"]:focus-visible {
   border: 6px solid var(--ink);
   font-size: 28px;
   font-weight: 600;
-  background: rgb(231 233 229 / 88%);
+  background: rgb(250 250 250 / 90%);
   pointer-events: none;
 }
 
@@ -747,10 +840,10 @@ input[type="text"]:focus-visible {
 
 @media (max-height: 760px) {
   .transport {
-    min-height: 84px;
+    min-height: 88px;
   }
   .wave {
-    height: 42px;
+    height: 48px;
   }
 }
 
@@ -802,7 +895,7 @@ input[type="text"]:focus-visible {
     width: 48px;
     height: 48px;
   }
-  .follow {
+  .registers {
     display: none;
   }
   .transport-keys {
@@ -817,7 +910,7 @@ input[type="text"]:focus-visible {
     font-size: 11.5px;
   }
   .wave {
-    height: 32px;
+    height: 40px;
   }
   .popup-positioner {
     max-width: 100vw;
@@ -875,7 +968,8 @@ input[type="text"]:focus-visible {
 @media (pointer: coarse) {
   :root {
     --row: 44px;
-    --strip-height: 12px;
+    --fader: 54px;
+    --value: 32px;
   }
   .button,
   .sound {
@@ -905,11 +999,21 @@ input[type="text"]:focus-visible {
     padding-block: 11px;
   }
 
-  .fader {
-    grid-template-columns: minmax(0, 1fr) 64px;
-  }
   .number {
     width: 64px;
+  }
+  /* Nothing to point with, so it shows by itself that it can be typed in. */
+  .fader .number {
+    padding: 0 6px;
+    background: var(--well);
+  }
+  .fader-label {
+    right: 72px;
+  }
+  .fader-thumb::before {
+    width: 8px;
+    margin-left: -2px;
+    height: 16px;
   }
 }
 
@@ -970,10 +1074,7 @@ input[type="text"]:focus-visible {
   }
   .forms-item[data-highlighted],
   .fonts-item[data-highlighted],
-  .browser-row[aria-selected="true"],
-  .browser-shelf[aria-pressed="true"],
   .layer[data-chosen],
-  .dock button[aria-pressed="true"],
   .splitter:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: -2px;

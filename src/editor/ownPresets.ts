@@ -93,30 +93,61 @@ export const writePresets = (presets: readonly Pick<OwnPreset, 'name' | 'group' 
     presets: presets.map(({ name, group, doc }) => ({ name, group, document: doc })),
   });
 
+export interface ReadPreset extends Pick<OwnPreset, 'name' | 'group' | 'doc'> {
+  /** Some of it could not be read, and was left out. */
+  partly?: true;
+}
+
+type Listed = { name?: unknown; group?: unknown; document?: unknown } | null;
+
+function listed(raw: unknown): Listed[] {
+  const given = (raw ?? {}) as { presets?: unknown; document?: unknown };
+  return Array.isArray(given.presets)
+    ? given.presets.slice(0, MOST_IN_FILE)
+    : [{ document: given.document ?? raw }];
+}
+
 const asText = (value: unknown, otherwise = ''): string =>
   (typeof value === 'string' ? value.trim().slice(0, 200) : '') || otherwise;
+
+/** Whether a file with presets holds some that a newer Soundprint made. */
+export function hasNewer(text: string): boolean {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  return listed(raw).some((one) => {
+    const read = readDoc(one?.document);
+    return !read.ok && read.reason === 'newer';
+  });
+}
 
 /**
  * Presets from a file: some that were saved, or the look of a whole document.
  * Nothing in it is trusted. Throws nothing, and leaves out what cannot be read.
  */
-export function readPresets(text: string): Pick<OwnPreset, 'name' | 'group' | 'doc'>[] {
+export function readPresets(text: string): ReadPreset[] {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch {
     return [];
   }
-  const given = (raw ?? {}) as { presets?: unknown; document?: unknown };
-  const list = Array.isArray(given.presets)
-    ? given.presets.slice(0, MOST_IN_FILE)
-    : [{ document: given.document ?? raw }];
-  return list.flatMap((one: { name?: unknown; group?: unknown; document?: unknown } | null) => {
+  return listed(raw).flatMap((one) => {
     const read: ReadResult = readDoc(one?.document);
     if (!read.ok) return [];
     // The browser would not read it back.
     if (JSON.stringify(read.doc).length > LIMITS.json) return [];
     const name = asText(one?.name, asText(read.doc.name, 'Preset'));
-    return [{ name, group: asText(one?.group), doc: presetFrom(read.doc, name) }];
+    return [
+      {
+        name,
+        group: asText(one?.group),
+        doc: presetFrom(read.doc, name),
+        ...(read.notes.length > 0 && { partly: true as const }),
+      },
+    ];
   });
 }

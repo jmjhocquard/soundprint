@@ -4,7 +4,7 @@ React, Vite and strict TypeScript, with hand-written CSS on top of [Base UI](htt
 
 ```
 src/audio     decoding, limits, measuring, the built-in pieces
-src/art       24 families of drawing: measurements in, flat layers of marks out
+src/art       26 families of drawing: measurements in, flat layers of marks out
 src/doc       the document: its types, pages, layouts, palettes, and the one way in from outside
 src/text      setting type with HarfBuzz: shaping, line breaks, lines that bend
 src/fonts     the catalogue of fonts, loading them, fonts from a person's own files
@@ -52,6 +52,8 @@ Measured on 2026-12-25 with version 2.0.0 in Chromium 1440 × 900, on a desktop 
 | Opening a stereo WAV of 4 and of 10 minutes                | 2.9 s and 5.1 s                                            |
 | Saving PDF, SVG, and PNG with 6,000 and 12,000 pixels      | 0.1 s, 0.1 s, 1.2 s and 4.9 s                              |
 | Memory of the scripts after 230 steps with 132 objects     | 15 MB, as before them                                      |
+
+Version 2.1 was measured on 2026-12-26 in the same way for what changed most. With an empty cache it was ready after 1.0 s, where 2.0 took 1.4 s. Dragging and playing ran at 60 frames a second. The scripts held 26 MB after several documents were opened one after another, and did not grow further.
 
 A phone is slower than this. The browser tests only emulate its screen and its touch, not its processor.
 

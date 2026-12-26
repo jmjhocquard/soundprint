@@ -1,5 +1,62 @@
 # Changelog
 
+## 2.1.0
+
+### Added
+
+- **Evenness,** a setting of artwork that lifts quiet stretches of a sound towards its loud ones, so that a break shows what is played in it.
+- **Halftone and engraving run three ways:** across the sheet, up it, or round a disc.
+- **A closer look at the sound.** The strip can be made up to eight times as long, to choose a passage more exactly. It has a volume, can be muted, and plays a passage once or again and again.
+- **AIFF files** open in every browser.
+- **Adobe Swatch Exchange files** can be opened as palettes.
+- **Cut, Copy and Paste** are in the menu of a right click or a long press.
+- **Files that were cut off** are recognised, and you are told how much is missing.
+- **Two new families of drawing.** Growth has roots that reach for every place where it sounds, and a flower whose petals are as full as each moment is loud. Solids piles up cubes, seen from above at a slant. That makes 26 families with 59 forms.
+- **Six new presets** for them: Skyline, Tower blocks, Bare plum, Root note, Dahlia and Seed head.
+- **What a steered setting hears** is drawn as a graph, with what becomes of it and where the playhead is on it. One press starts it over.
+- **Presets beside the sheet,** each drawn from the open sound. The whole library, with search and filters, is one press away.
+
+### Changed
+
+- **The sound is printed in the colours of the open sheet.** The strip along the foot shows lows, middles and highs, each in an ink of its own on the paper of the sheet, and changes with the palette. The rest of the studio is a true grey, so that colours are judged as they print.
+- **Settings are divided into parts,** such as Words, Colour and Print, instead of one long list.
+- **On a phone** the sheet has one row above it instead of two, and an Add button puts new things on it. A tablet held upright has the settings under the sheet.
+- **Series begin with a choice:** give each track of an album a sheet, or draw the open one four ways. On phones the switches fold away.
+- Save in motion opens beside the sheet, not over it.
+- What a layout has no place for lies in a fold at the end of the layers.
+- A new typeface, mark and first sheet.
+- Eleven presets are redrawn. With a piece that has one quiet break, several of them stood up as two bare slabs. Sheets and links made with them keep the drawing they had.
+
+### Fixed
+
+- **Words in any script are printed.** Characters that a font lacks came out as crossed boxes. They now come from another font, as 2.0 had promised, and the panels say so when no font has one. Long titles in Japanese, Chinese or Thai are broken without a hyphen, and long Arabic words are not broken at all. Sheets made with 2.0 keep their lines.
+- Letters that hang below the line, such as g and y, stay on low sheets like banners in new layouts.
+- Leaving a number field no longer rounds the number, and with it takes the object out of its layout. A decimal comma counts as a point: 12,5 was read as 125. Escape gives back the number there was. In Safari a click selects the whole number, as it does elsewhere.
+- Locked objects stay where they are when others are aligned, spaced or flipped.
+- Shortcuts work on Cyrillic and other keyboards without Latin letters, and brackets on keyboards that need AltGr for them.
+- Opening a palette file no longer pushes out palettes that were saved.
+- A preset file that can only be read in part says so.
+- Samples in the font window say when a font lacks the letters of your words or could not be loaded, and show accents whole.
+- The keyboard stays in the preset window after a preset was deleted. Tabs, fields and font names can be seen in high contrast themes.
+- Tabs and headings of the settings are large enough for a finger on touch screens.
+- **A pulse saved as a short film** is evened out for the length of the film. With the slider near its end, parts of a sheet could flash more than three times a second.
+- Stop works while a large JPEG or WebP is being packed.
+- Tracks of a series no longer stay in the memory after another document was opened.
+- Copying a link says when it leaves out fonts of your own or the other sheets of a series.
+- Delete leaves alone what is in a locked group, and Cut copies only what it takes away. Nothing is pasted while the preview is shown.
+- A picture that is pasted after “Replace” was given up is added, and replaces nothing.
+- Palettes saved in two windows are all kept, and you are told when the browser cannot keep one.
+- A preset file from a newer version says so.
+- A drag that ends outside the window no longer leaves the object at the pointer.
+- On phones, palettes, layouts and the colour mixer take the place of the settings, so the sheet stays in sight. On larger screens the palettes are a narrow list, open at the present one.
+- The hue of a dark colour can be aimed at again: its bar shows the hues, not near-black.
+- Several files dropped while a series is open are added to it. Before, the first one took the place of the sound of the open sheet.
+- When a drawing finds nothing to draw in a passage, the settings say so.
+- Damaged floating point files no longer give a peak of hundreds of decibels.
+- Settings on a narrow screen no longer slide sideways.
+- Two quick presses on a save button make one file, however soon the first one is ready.
+- The list of fonts opens and moves by whole rows, so no name is cut at its top edge.
+
 ## 2.0.0
 
 The poster maker has become a studio. Everything on a sheet is now an object that can be moved, turned, set, mixed and layered, and 1.1 is one corner of it. Links made with 1.x still open.

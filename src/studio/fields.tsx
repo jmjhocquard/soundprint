@@ -3,10 +3,18 @@ import { Select } from '@base-ui/react/select';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { UNITS } from '../doc/formats.ts';
 import type { LengthUnit } from '../doc/types.ts';
-import { useHint } from './controls.tsx';
+import { NumberInput, useHint } from './controls.tsx';
 
 interface NumProps {
   label: string;
@@ -41,6 +49,8 @@ export function Num({
   const id = useId();
   const about = useHint(hint);
   const [draft, setDraft] = useState<number | null | undefined>(undefined);
+  /** The press that is under way is what brought the focus here. */
+  const fresh = useRef(false);
   const bounds = { ...(min !== undefined && { min }), ...(max !== undefined && { max }) };
   return (
     <div className="num" data-hint={hint} data-sign={sign !== undefined || undefined}>
@@ -67,21 +77,35 @@ export function Num({
         onValueChange={(next, { reason }) => {
           if (reason === 'input-change' || reason === 'input-clear' || reason === 'input-paste') {
             setDraft(next);
-          } else {
+          } else if (reason !== 'input-blur') {
             setDraft(undefined);
             if (next !== null) onCommit(next);
           }
         }}
-        onValueCommitted={(next) => {
+        onValueCommitted={(next, { reason }) => {
           setDraft(undefined);
-          if (next !== null && next !== value) onCommit(next);
+          // A field that was only visited shows a rounded number, which is not a change.
+          if (draft === undefined || reason !== 'input-blur' || next === null) return;
+          if (value === null || next !== Number(value.toFixed(digits))) onCommit(next);
         }}
       >
-        <NumberField.Input
+        <NumberInput
           className="number"
+          whole={digits === 0}
           aria-describedby={about.id}
           placeholder={value === null ? 'Mixed' : ''}
           onFocus={({ target }) => target.select()}
+          onPointerDown={({ currentTarget }) => {
+            fresh.current = document.activeElement !== currentTarget;
+          }}
+          onMouseUp={(event) => {
+            const { selectionStart, selectionEnd, value: text } = event.currentTarget;
+            // All of the number was selected. Safari would put a caret there where the press ends.
+            const all = selectionStart === 0 && selectionEnd === text.length;
+            if (fresh.current && all) event.preventDefault();
+            fresh.current = false;
+          }}
+          onGiveUp={() => setDraft(undefined)}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
             // Leaving the field is what finishes a number.
@@ -204,8 +228,29 @@ export function Pick<T extends string>({
   );
 }
 
+/** The parts that the settings of anything are divided into. */
+export type Part =
+  | 'Sheet'
+  | 'Words'
+  | 'Drawing'
+  | 'Sound'
+  | 'Type'
+  | 'Picture'
+  | 'Texture'
+  | 'Shape'
+  | 'Colour'
+  | 'Print'
+  | 'Motion'
+  | 'Place';
+
+/** The one that is open. Null where all of them are shown. */
+export const OpenPart = createContext<Part | null>(null);
+/** Opens another part, where what belongs together lies in two of them. */
+export const GoToPart = createContext<(part: Part) => void>(() => {});
+
 interface SectionProps {
   title: string;
+  part: Part;
   /** Closed ones hold what is seldom needed. */
   open?: boolean;
   /** Beside the title. */
@@ -215,14 +260,16 @@ interface SectionProps {
 
 const remembered = new Map<string, boolean>();
 
-/** A part of the inspector that can be folded away. It stays so for the next object too. */
-export function Section({ title, open = true, extra, children }: SectionProps) {
+/** Settings that belong together. They can be folded away, and stay so for the next object too. */
+export function Section({ title, part, open = true, extra, children }: SectionProps) {
   const id = useId();
+  const current = useContext(OpenPart);
   const [shown, setShown] = useState(remembered.get(title) ?? open);
   const toggle = () => {
     remembered.set(title, !shown);
     setShown(!shown);
   };
+  if (current !== null && current !== part) return null;
   return (
     <section className="section" aria-labelledby={id}>
       <div className="section-head">

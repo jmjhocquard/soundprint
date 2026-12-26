@@ -35,12 +35,8 @@ export function setForm(object: ArtObject, form: string): ArtObject {
   );
   const keep = (key: keyof Reading) =>
     alike(object.reading[key], before.reading[key]) ? after.reading[key] : object.reading[key];
-  return {
-    ...object,
-    form,
-    params,
-    reading: { floor: keep('floor'), contrast: keep('contrast') },
-  };
+  const reading = { floor: keep('floor'), contrast: keep('contrast') } as Partial<Reading>;
+  return setReading({ ...object, form, params }, reading);
 }
 
 /** Another family. Its settings mean other things, so they all start afresh. */
@@ -65,10 +61,11 @@ export const setParam = (object: ArtObject, id: string, value: number): ArtObjec
   params: { ...object.params, [id]: value },
 });
 
-export const setReading = (object: ArtObject, part: Partial<Reading>): ArtObject => ({
-  ...object,
-  reading: { ...object.reading, ...part },
-});
+export function setReading(object: ArtObject, part: Partial<Reading>): ArtObject {
+  const { even = 0, ...reading } = { ...object.reading, ...part };
+  // Nothing evened out is how every sheet was before it could be set.
+  return { ...object, reading: { ...reading, ...(even > 0 && { even }) } };
+}
 
 /** Every setting of the form back to where it started. */
 export function resetForm(object: ArtObject): ArtObject {

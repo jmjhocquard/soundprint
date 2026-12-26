@@ -2,9 +2,10 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { DEMOS } from '../audio/demos.ts';
 import { type DetailField, type Doc, type SeriesSheet, VARIES } from '../doc/types.ts';
 import { paramsOf } from '../editor/artwork.ts';
@@ -28,15 +29,25 @@ import { toPdf } from '../output/pdf.ts';
 import { toPng } from '../output/png.ts';
 import { ZipError } from '../output/zip.ts';
 import { StoreError } from '../storage/store.ts';
-import { Button, Toggle } from './controls.tsx';
+import { Button, onSinglePress, Toggle } from './controls.tsx';
 import { sizeOf, TROUBLES } from './Documents.tsx';
 import { download } from './download.ts';
 import { Pick } from './fields.tsx';
-import { exportFailure, FILE_KINDS, type FileKind, pngChoices, stemOf } from './files.ts';
+import {
+  AUDIO_FILES,
+  exportFailure,
+  FILE_KINDS,
+  type FileKind,
+  pngChoices,
+  stemOf,
+} from './files.ts';
 import type { Keeper } from './keeper.ts';
+import { Item } from './MenuItem.tsx';
 import { SheetSample } from './SheetSample.tsx';
 import { contactScene, keepSheets, type Progress, seriesZip } from './seriesFiles.ts';
 import { NotReadyError, type Session } from './session.ts';
+import { COMPACT } from './shell.ts';
+import { useMedia } from './useMedia.ts';
 import { useTracks } from './useTracks.ts';
 
 interface SeriesProps {
@@ -47,21 +58,27 @@ interface SeriesProps {
   onOpen(open: boolean): void;
   /** Opens a kept document in the place of this one. */
   onPick(id: string): void;
-  /** It was closed while files were being made, which ends that. */
   /** What became of the work that was still going on when this was closed. */
   onStop(says: string): void;
+  /** Is given what takes files that are dropped on the page. */
+  tracks: RefObject<((files: readonly File[]) => void) | null>;
 }
 
 /** Several sheets from one pattern: an album, or one track drawn several ways. */
-export function Series({ open, onOpen, ...rest }: SeriesProps) {
+export function Series({ open, onOpen, tracks: dropped, ...rest }: SeriesProps) {
   const close = useRef<HTMLButtonElement>(null);
   // Out here, so that files go on being measured while the dialog is closed.
   const tracks = useTracks(rest.session, rest.keeper);
+  useImperativeHandle(dropped, () => tracks.add);
   return (
     <Dialog.Root open={open} onOpenChange={onOpen}>
       <Dialog.Portal>
         <Dialog.Backdrop className="shade" />
-        <Dialog.Popup className="browser series" initialFocus={close}>
+        <Dialog.Popup
+          className="browser series"
+          data-alone={sheetsOf(rest.view.doc).length < 2 || undefined}
+          initialFocus={close}
+        >
           <Board {...rest} tracks={tracks} close={close} onClose={() => onOpen(false)} />
         </Dialog.Popup>
       </Dialog.Portal>
@@ -69,13 +86,13 @@ export function Series({ open, onOpen, ...rest }: SeriesProps) {
   );
 }
 
-type BoardProps = Omit<SeriesProps, 'open' | 'onOpen'> & {
+type BoardProps = Omit<SeriesProps, 'open' | 'onOpen' | 'tracks'> & {
   tracks: ReturnType<typeof useTracks>;
   close: React.RefObject<HTMLButtonElement | null>;
   onClose(): void;
 };
 
-type Said = { tone: 'busy' | 'done' | 'failed'; text: string; undo?: boolean };
+type Said = { tone: 'busy' | 'done' | 'failed'; text: string; after?: Doc | null };
 type Part = 'back' | 'on' | 'more';
 
 function Board(props: BoardProps) {
@@ -146,7 +163,7 @@ function Board(props: BoardProps) {
 
   const change = (label: string, how: (now: Doc) => Doc, text = '', undo = false) => {
     editor.edit(label, how);
-    if (!busy) setSaid(text ? { tone: 'done', text, undo } : null);
+    if (!busy) setSaid(text ? { tone: 'done', text, after: undo ? editor.doc : null } : null);
   };
   const move = (sheet: SeriesSheet, by: number, part: Part) => {
     const at = sheets.indexOf(sheet) + by;
@@ -249,6 +266,16 @@ function Board(props: BoardProps) {
       return '';
     });
 
+  const fourWays = ({ id }: SeriesSheet) =>
+    change('Draw it four ways', (now) => {
+      let next = setVary(setVary(now, 'params', true), 'palette', true);
+      for (let i = 0; i < 3; i++) next = addVersion(next, id);
+      return next;
+    });
+
+  const [only] = sheets;
+  /** With one sheet there is nothing yet that could differ. */
+  const alone = sheets.length < 2;
   const warnings = tracks.troubles;
   const same = vary.length === 0 && repeats(sheets);
   return (
@@ -288,7 +315,7 @@ function Board(props: BoardProps) {
           type="file"
           hidden
           multiple
-          accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm"
+          accept={AUDIO_FILES}
           aria-label="Audio files of the series"
           onChange={({ target }) => {
             const files = [...(target.files ?? [])];
@@ -298,25 +325,28 @@ function Board(props: BoardProps) {
         />
         <Button ref={close} bare label="Close" icon={<XIcon size={18} />} onClick={onClose} />
       </div>
-      <aside className="browser-rail series-rail" aria-label="What may differ">
-        <p>The open sheet is the pattern. Whatever you change on it changes on all of these.</p>
-        <h3>May differ</h3>
-        {VARIES.map(({ id, name, hint }) => (
-          <Toggle
-            key={id}
-            label={name}
-            hint={hint}
-            checked={vary.includes(id)}
-            onChange={(on) => change('Change series', (now) => setVary(now, id, on))}
-          />
-        ))}
-        {vary.includes('params') && (
-          <Held
-            doc={doc}
-            onHold={(id, on) => change('Hold setting', (now) => setHeld(now, id, on))}
-          />
-        )}
-      </aside>
+      {!alone && (
+        <aside className="browser-rail series-rail" aria-label="What may differ">
+          <p>The open sheet is the pattern. Whatever you change on it changes on all of these.</p>
+          <Differ count={vary.length}>
+            {VARIES.map(({ id, name, hint }) => (
+              <Toggle
+                key={id}
+                label={name}
+                hint={hint}
+                checked={vary.includes(id)}
+                onChange={(on) => change('Change series', (now) => setVary(now, id, on))}
+              />
+            ))}
+            {vary.includes('params') && (
+              <Held
+                doc={doc}
+                onHold={(id, on) => change('Hold setting', (now) => setHeld(now, id, on))}
+              />
+            )}
+          </Differ>
+        </aside>
+      )}
       <div className="browser-main series-main">
         {tracks.reading && (
           <div className="series-reading">
@@ -343,9 +373,6 @@ function Board(props: BoardProps) {
             Versions of one track look the same as long as nothing may differ. Turn on “Settings”,
             “Colours” or another choice.
           </p>
-        )}
-        {sheets.length === 0 && (
-          <p className="series-note">There is no track yet. Add some with the button at the top.</p>
         )}
         <ul className="series-list" ref={list} aria-label="Sheets">
           {sheets.map((sheet, i) => (
@@ -384,11 +411,27 @@ function Board(props: BoardProps) {
             </Card>
           ))}
         </ul>
+        {alone && (
+          <section className="series-start">
+            <h3>One design, many sheets</h3>
+            <p>
+              Give every track of an album a sheet like this one, with its own title. Or see one
+              track drawn several ways. What you change on the open sheet changes on all of them.
+            </p>
+            <Button solid label="Choose the tracks" onClick={() => picker.current?.click()} />
+            {only && <Button label="Draw this one four ways" onClick={() => fourWays(only)} />}
+            <p className="quiet">
+              Files can be dropped here too, up to {MOST_SHEETS}. They are read on this computer and
+              sent nowhere.
+            </p>
+          </section>
+        )}
       </div>
       <footer className="series-foot">
         <div className="series-said" role="status" data-tone={said?.tone}>
           {said?.text}
-          {said?.undo && (
+          {/* Once something else was done, it would undo that. */}
+          {said?.after === doc && (
             <Button
               label="Undo"
               onClick={() => {
@@ -449,10 +492,32 @@ function Board(props: BoardProps) {
           solid
           label="Save all as ZIP"
           disabled={busy || sheets.length === 0}
-          onClick={saveAll}
+          onClick={onSinglePress(saveAll)}
         />
       </footer>
     </>
+  );
+}
+
+/** The switches lie in a fold where they would push the sheets out of sight. */
+function Differ({ count, children }: { count: number; children: React.ReactNode }) {
+  const compact = useMedia(COMPACT);
+  if (!compact) {
+    return (
+      <>
+        <h3>May differ</h3>
+        {children}
+      </>
+    );
+  }
+  return (
+    <details className="steered-more">
+      <summary>
+        <CaretRightIcon size={11} weight="bold" />
+        May differ{count > 0 ? ` (${count})` : ''}
+      </summary>
+      {children}
+    </details>
   );
 }
 
@@ -493,18 +558,6 @@ function Held({ doc, onHold }: { doc: Doc; onHold(id: string, on: boolean): void
     </>
   );
 }
-
-interface ItemProps {
-  name: string;
-  disabled?: boolean;
-  onClick(): void;
-}
-
-const Item = ({ name, disabled, onClick }: ItemProps) => (
-  <Menu.Item className="menu-item menu-item-plain" disabled={disabled} onClick={onClick}>
-    {name}
-  </Menu.Item>
-);
 
 interface CardProps {
   session: Session;

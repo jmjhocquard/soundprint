@@ -127,8 +127,12 @@ export const DOC_ENDING = '.soundprint.json';
 export const isDocFile = ({ name, type }: File): boolean =>
   type === 'application/json' || /\.(json|soundprint)$/i.test(name);
 
+/** What a file picker offers as sound. Some systems know no type for these endings. */
+export const AUDIO_FILES =
+  'audio/*,.wav,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm,.aif,.aiff,.aifc';
+
 export const isAudio = ({ name, type }: File): boolean =>
-  type.startsWith('audio/') || /\.(wav|mp3|m4a|aac|og[ga]|opus|flac|webm)$/i.test(name);
+  type.startsWith('audio/') || /\.(wav|mp3|m4a|aac|og[ga]|opus|flac|webm|aiff?|aifc)$/i.test(name);
 
 /** Pictures that a document shows, each once. */
 export function assetsOf(objects: readonly DocObject[]): string[] {

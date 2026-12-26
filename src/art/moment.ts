@@ -49,6 +49,8 @@ export interface Moment {
   depth: number;
   /** Soft when nothing is said. */
   easing?: EasingId;
+  /** How long the passage takes to go by, where that is not its own length. */
+  seconds?: number;
 }
 
 /** Below this nothing is left of a mark that anyone could see. */
@@ -77,7 +79,12 @@ export function gainAt(moment: Moment, passage: Passage): (time: number) => numb
       return full(Math.max(curve(1 - past / after), curve(1 - ahead / before)));
     };
   }
-  const pulse = pulseOf(passage, length, moment.easing ?? 'soft');
+  const pulse = pulseOf(
+    passage,
+    length,
+    moment.easing ?? 'soft',
+    moment.seconds ?? passage.seconds,
+  );
   const now = full(pulse[Math.min(STEPS - 1, Math.floor(at * STEPS))] as number);
   return () => now;
 }
@@ -109,11 +116,16 @@ export function flashesIn(levels: Float32Array, stretch: number): number {
 const pulses = new WeakMap<object, Map<string, Float32Array>>();
 
 /** The loudness of a passage, evened out until it cannot flash more than three times a second. */
-function pulseOf(passage: Passage, length: number, easing: EasingId): Float32Array {
-  const { map, range, seconds } = passage;
+function pulseOf(
+  passage: Passage,
+  length: number,
+  easing: EasingId,
+  seconds: number,
+): Float32Array {
+  const { map, range } = passage;
   const known = pulses.get(map) ?? new Map<string, Float32Array>();
   pulses.set(map, known);
-  const key = [range.from, range.to, length, easing].join();
+  const key = [range.from, range.to, length, easing, seconds].join();
   let pulse = known.get(key);
   if (!pulse) {
     const loudness = passage.loudness(STEPS);

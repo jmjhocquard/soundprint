@@ -29,7 +29,13 @@ import type {
   ShapeObject,
   TextObject,
 } from '../doc/types.ts';
-import { layOutText, type TextBlock, type TextRequest, type Typefaces } from '../text/layout.ts';
+import {
+  layOutText,
+  type TextBlock,
+  type TextRequest,
+  type Typefaces,
+  unset,
+} from '../text/layout.ts';
 import { runsOn } from '../text/shape.ts';
 import { type Matrix, matrixOf, times } from './matrix.ts';
 import { shapeOutline, textOutline } from './outline.ts';
@@ -76,7 +82,9 @@ export interface Notice {
     /** Its outline cannot be read. */
     | 'outline'
     /** The sound it is drawn from is not there. */
-    | 'sound';
+    | 'sound'
+    /** It is drawn, and its settings leave nothing of the sound to see. */
+    | 'empty';
   detail: string;
 }
 
@@ -219,7 +227,13 @@ function momentOf({ range, motion }: Pick<Doc, 'range' | 'motion'>, own: Range):
   const at = (range.from + drawnAt(motion, still) * span - own.from) / (own.to - own.from);
   // The end of a build-up is the whole drawing.
   if (how === 'build' && at >= 1) return null;
-  return { how, at: Math.max(0, Math.min(1, at)), length, depth, easing };
+  // There and back, the drawing goes by twice as fast.
+  const rate = motion.direction === 'both' ? 2 : 1;
+  const seconds = ((motion.seconds ?? 0) * (own.to - own.from)) / span / rate;
+  return {
+    ...{ how, at: Math.max(0, Math.min(1, at)), length, depth, easing },
+    ...(how === 'pulse' && seconds > 0 && { seconds }),
+  };
 }
 
 /**
@@ -236,11 +250,9 @@ export function evaluate(doc: Doc, resources: Resources): Evaluated {
   const unmeasured = new Set<string>();
   const set: SetText = (object, { text, style, sizing, width, height }) => {
     const look = { ...object.style, ...style };
-    const block = setText(
-      { text: filled(text ?? object.text), style: look, sizing, width, height },
-      faces,
-    );
-    if (block.lines.length === 0 && faces.cuts(look).length === 0) unmeasured.add(object.id);
+    const words = filled(text ?? object.text);
+    const block = setText({ text: words, style: look, sizing, width, height }, faces);
+    if (unset(words, look, faces)) unmeasured.add(object.id);
     return block;
   };
 
@@ -383,8 +395,10 @@ function artNodes(object: ArtObject, context: Context): SceneNode[] {
   context.art.set(id, wanted);
   let drawn: DrawnArt | undefined;
   const layers = resources.art(wanted.key);
-  if (layers) drawn = { layers, box: request.box };
-  else {
+  if (layers) {
+    drawn = { layers, box: request.box };
+    if (layers.length === 0) context.notices.push({ id, kind: 'empty', detail: '' });
+  } else {
     context.missing.push(wanted);
     drawn = resources.earlier?.(id);
   }

@@ -5,6 +5,8 @@ import { Slider } from '@base-ui/react/slider';
 import { Switch } from '@base-ui/react/switch';
 import {
   createContext,
+  type FocusEvent,
+  type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
   type Ref,
@@ -106,6 +108,82 @@ function useTouchGuard(value: number, onChange: (value: number) => void) {
   };
 }
 
+/**
+ * In half the world a comma is what comes before the tenths. In a field of whole
+ * numbers it can only stand between the thousands, and is left to it.
+ */
+const pointed = (text: string, whole: boolean) =>
+  whole ? text : text.replace(/^([^.,]*),([^.,]*)$/, '$1.$2');
+
+/** Puts a text in place of what is marked, as if it was typed. */
+const type = (text: string) =>
+  document.execCommand(text ? 'insertText' : 'delete', false, text || undefined);
+
+/**
+ * The input of a number field. A comma counts as a point, and Escape gives back
+ * the number there was before one began to type.
+ */
+export function NumberInput({
+  whole = false,
+  onGiveUp,
+  onKeyDown,
+  onFocus,
+  ...input
+}: Omit<NumberField.Input.Props, 'onFocus' | 'onKeyDown'> & {
+  whole?: boolean;
+  onGiveUp?(): void;
+  onFocus?(event: FocusEvent<HTMLInputElement>): void;
+  onKeyDown?(event: KeyboardEvent<HTMLInputElement>): void;
+}) {
+  /** What was there when somebody began to type, or null while nobody does. */
+  const before = useRef<string | null>(null);
+  const seen = useRef('');
+  return (
+    <NumberField.Input
+      {...input}
+      onFocus={(event) => {
+        before.current = null;
+        seen.current = event.currentTarget.value;
+        onFocus?.(event);
+      }}
+      onChange={({ currentTarget: field }) => {
+        before.current ??= seen.current;
+        const text = pointed(field.value, whole);
+        if (text === field.value) return;
+        const { selectionStart: at } = field;
+        field.value = text;
+        field.setSelectionRange(at, at);
+      }}
+      onPaste={(event) => {
+        const text = event.clipboardData.getData('text/plain').trim();
+        if (pointed(text, whole) === text) return;
+        event.preventDefault();
+        event.preventBaseUIHandler();
+        type(pointed(text, whole));
+      }}
+      onKeyDown={(event) => {
+        const field = event.currentTarget;
+        const old = before.current;
+        // An arrow or Enter makes a number count, and typing begins anew after it.
+        if (before.current === null) seen.current = field.value;
+        if (/^(Arrow(Up|Down)|Page(Up|Down)|Home|End|Enter)$/.test(event.key)) {
+          before.current = null;
+        }
+        if (event.key !== 'Escape' || old === null || field.value === old) {
+          return onKeyDown?.(event);
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        field.select();
+        type(old);
+        field.select();
+        before.current = null;
+        onGiveUp?.();
+      }}
+    />
+  );
+}
+
 interface FaderProps {
   label: string;
   hint: string;
@@ -136,6 +214,8 @@ export function Fader(props: FaderProps) {
   const share = (rest - min) / (max - min);
   const about = useHint(hint);
   const touch = useTouchGuard(value, onChange);
+  /** What the number was when someone began to type, or null while nobody does. */
+  const before = useRef<number | null>(null);
   const waiting = useContext(Waiting);
   return (
     <div className="fader" data-hint={hint}>
@@ -183,9 +263,28 @@ export function Fader(props: FaderProps) {
         step={step}
         locale="en"
         format={format}
-        onValueChange={(next) => next !== null && onChange(next)}
+        onValueChange={(next, { reason }) => {
+          // Leaving the field would round a number that nobody touched.
+          if (next === null || (reason === 'input-blur' && before.current === null)) return;
+          if (reason === 'input-change') before.current ??= value;
+          else if (reason === 'keyboard') before.current = null;
+          onChange(next);
+        }}
+        onValueCommitted={() => {
+          before.current = null;
+        }}
       >
-        <NumberField.Input className="number" aria-label={`${label}, exact value`} />
+        <NumberInput
+          className="number"
+          aria-label={`${label}, exact value`}
+          onKeyDown={({ key }) => {
+            if (key === 'Enter') before.current = null;
+          }}
+          onGiveUp={() => {
+            if (before.current !== null) onChange(before.current);
+            before.current = null;
+          }}
+        />
       </NumberField.Root>
     </div>
   );
@@ -359,14 +458,5 @@ export function Button({
       {bare ? null : <span>{label}</span>}
       {about.note}
     </button>
-  );
-}
-
-export function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="group" aria-label={title}>
-      <h2>{title}</h2>
-      {children}
-    </section>
   );
 }

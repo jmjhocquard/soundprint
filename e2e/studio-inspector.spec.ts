@@ -7,6 +7,7 @@ import type {
   ShapeObject,
   TextObject,
 } from '../src/doc/types.ts';
+import { drawFrom, wavFile } from './sound.ts';
 import {
   apart,
   drag,
@@ -14,6 +15,8 @@ import {
   exportAs,
   middle,
   openDocument,
+  openPanel,
+  openPart,
   type Rect,
   saveDocument,
   settled,
@@ -73,6 +76,7 @@ test('draws another artwork, sets it, and undoes each step', async ({ studio }) 
   const least = Number(await bar.getAttribute('min'));
   expect(wave.params.reach).toBeCloseTo(least + 2, 6);
 
+  await openPart(studio, 'Colour');
   await panel(studio).getByRole('radio', { name: 'Gradient', exact: true }).click();
   await panel(studio).getByRole('button', { name: 'Add a colour' }).click();
   await settled(studio);
@@ -119,12 +123,14 @@ test('sets the words of a title in another font, colour and shape', async ({ stu
   const title = (from: Doc) => from.objects.find(({ id }) => id === 'title') as TextObject;
   expect(title(doc)).toMatchObject({ text: '{title}', auto: true, style: { font: 'gloock' } });
 
+  await openPart(studio, 'Colour');
   await panel(studio).getByRole('button', { name: /^Fill/ }).last().click();
   const popup = studio.getByRole('dialog', { name: 'Fill' });
   await popup.getByRole('radio', { name: 'Colour', exact: true }).click();
   await popup.getByRole('textbox', { name: 'Own colour, hex value' }).fill('#c81e5a');
   await studio.keyboard.press('Escape');
   await expect(popup).toBeHidden();
+  await openPart(studio, 'Place');
   await panel(studio).getByRole('radio', { name: 'Circle' }).click();
   await settled(studio);
   doc = await documentOf(studio);
@@ -143,6 +149,7 @@ test('changes a drawn shape', async ({ studio, isMobile }) => {
   const points = panel(studio).getByRole('textbox', { name: 'Points' });
   await points.fill('9');
   await points.press('Enter');
+  await openPart(studio, 'Colour');
   await panel(studio)
     .getByRole('button', { name: /^Outline/ })
     .click();
@@ -236,4 +243,126 @@ test.describe('without a connection to the fonts', () => {
     await expect(panel(studio).getByText(/could not be loaded/)).toBeHidden();
     await exportAs(studio, 'SVG');
   });
+});
+
+test('says so when a drawing finds nothing to draw in a sound', async ({ studio }) => {
+  await openPanel(studio, 'Sound');
+  const clicks = new Float32Array(8 * 11_025);
+  for (const second of [1, 1.3, 2.2, 3.6, 5.5]) clicks[Math.round(second * 11_025)] = 1;
+  await drawFrom(studio, wavFile('clicks.wav', [clicks], 11_025));
+  await openPanel(studio, 'Settings');
+  await selectArt(studio);
+  const note = panel(studio).getByText('This drawing finds nothing to draw here.');
+  await expect(note).toHaveCount(0);
+  await panel(studio)
+    .getByRole('combobox', { name: /^Drawing/ })
+    .click();
+  const samples = studio.getByRole('dialog', { name: 'Drawings' });
+  await samples.getByRole('combobox', { name: 'Search drawings' }).fill('montage');
+  await samples.locator('.forms-item', { hasText: 'Montage' }).click();
+  await settled(studio);
+  // Single clicks are too short to cut a figure from.
+  await expect(note).toBeVisible();
+});
+
+test('takes a number as it is typed, and changes nothing without one', async ({
+  studio,
+  browserName,
+}) => {
+  await selectTitle(studio);
+  await openPart(studio, 'Place');
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  const height = panel(studio).getByRole('textbox', { name: 'Height' });
+  const left = panel(studio).getByRole('textbox', { name: 'Left' });
+  const was = await left.inputValue();
+  const outOf = panel(studio).getByRole('button', { name: 'Take out of the layout' });
+
+  await test.step('visiting a field rounds nothing', async () => {
+    for (const field of [left, height, left]) await field.click();
+    await left.press('Tab');
+    await expect(outOf).toBeVisible();
+    await expect(undo).toBeDisabled();
+  });
+
+  await test.step('Escape gives back the number', async () => {
+    await left.click();
+    await left.pressSequentially('99');
+    await left.press('Escape');
+    await expect(left).toHaveValue(was);
+    await left.press('Tab');
+    await expect(left).toHaveValue(was);
+    await expect(undo).toBeDisabled();
+  });
+
+  await test.step('a comma is a point', async () => {
+    await left.click();
+    await left.pressSequentially('12,5');
+    await left.press('Enter');
+    await expect(left).toHaveValue('12.5');
+    await studio.getByRole('button', { name: 'Undo move' }).click();
+    if (browserName === 'chromium') {
+      await studio.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+      await studio.evaluate(() => navigator.clipboard.writeText('17,5'));
+      await left.click();
+      await left.press('ControlOrMeta+v');
+      await left.press('Enter');
+      await expect(left).toHaveValue('17.5');
+      await studio.getByRole('button', { name: 'Undo move' }).click();
+    }
+    await expect(left).toHaveValue(was);
+  });
+
+  await test.step('a slider takes its number back too', async () => {
+    await openPart(studio, 'Colour');
+    const opacity = panel(studio).getByRole('textbox', { name: 'Opacity, exact value' });
+    await opacity.click();
+    await opacity.press('ControlOrMeta+a');
+    await opacity.pressSequentially('40');
+    await expect(panel(studio).getByRole('slider', { name: 'Opacity' })).toHaveValue('40');
+    await opacity.press('Escape');
+    await expect(opacity).toHaveValue('100%');
+    await expect(panel(studio).getByRole('slider', { name: 'Opacity' })).toHaveValue('100');
+  });
+
+  await test.step('and keeps one that an arrow or Enter has settled', async () => {
+    const opacity = panel(studio).getByRole('textbox', { name: 'Opacity, exact value' });
+    const slider = panel(studio).getByRole('slider', { name: 'Opacity' });
+    await opacity.click();
+    for (let i = 0; i < 3; i++) await opacity.press('ArrowDown');
+    await opacity.press('Escape');
+    await expect(opacity).toHaveValue('97%');
+    await expect(slider).toHaveValue('97');
+    await opacity.press('ControlOrMeta+a');
+    await opacity.pressSequentially('40');
+    await opacity.press('Enter');
+    await opacity.press('Escape');
+    await expect(slider).toHaveValue('40');
+    await openPart(studio, 'Place');
+    await left.click();
+    await left.press('ArrowUp');
+    const stepped = await left.inputValue();
+    await left.pressSequentially('5');
+    await left.press('Escape');
+    await expect(left).toHaveValue(stepped);
+  });
+});
+
+test('prints letters that a font lacks from another one', async ({ studio }) => {
+  test.slow();
+  await openPart(studio, 'Words');
+  const field = panel(studio).getByRole('textbox', { name: 'Title', exact: true });
+  const box = panel(studio).getByText('No font here has');
+  await field.fill('海の夜');
+  await settled(studio);
+  await expect(box).toHaveCount(0);
+  const { bytes } = await exportAs(studio, 'SVG');
+  await studio.keyboard.press('Escape');
+  // Three characters with many strokes, not three boxes with the same few lines.
+  const title = /<path[^>]*(?:aria-label|id|data-name)?[^>]*d="([^"]{400,})"/.exec(
+    bytes.toString(),
+  );
+  expect(title).not.toBeNull();
+  await field.fill('A \u{13000}');
+  await settled(studio);
+  await expect(box).toBeVisible();
 });

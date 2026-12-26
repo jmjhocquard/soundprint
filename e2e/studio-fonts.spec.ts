@@ -100,9 +100,27 @@ test('looks through hundreds of fonts without fetching them', async ({ studio })
   await studio.keyboard.press('Home');
   await expect(chosen(studio)).toHaveAccessibleName(/^Abril Fatface, by /);
   asked.clear();
-  for (let i = 0; i < 25; i++) await studio.keyboard.press('ArrowDown');
+  // As fast as a held key repeats, whatever the machine is busy with: no timer can run in between.
+  await list(studio).evaluate(async (element) => {
+    for (let i = 0; i < 25; i++) {
+      const press = { key: 'ArrowDown', bubbles: true, cancelable: true };
+      element.dispatchEvent(new KeyboardEvent('keydown', press));
+      await Promise.resolve();
+    }
+  });
   await expect(chosen(studio)).toHaveAttribute('aria-posinset', '26');
   await expect(chosen(studio)).toBeInViewport();
+  // The row at the top is whole, and so is the name above its sample.
+  const cut = () =>
+    list(studio).evaluate((element) => {
+      const { top } = element.getBoundingClientRect();
+      const rows = [...element.querySelectorAll('[role=option]')];
+      return rows.some((row) => {
+        const box = row.getBoundingClientRect();
+        return box.top < top - 1 && box.bottom > top + 1;
+      });
+    });
+  expect(await cut()).toBe(false);
   await shown(studio);
   // Only the font that the keyboard rests on.
   expect(asked.size).toBeLessThan(5);
@@ -201,5 +219,32 @@ test.describe('in the browser of somebody else', () => {
     await expect(exporting.getByText('The font Pilowlava is not here.')).toBeVisible();
     await studio.keyboard.press('Escape');
     await stage(studio).focus();
+  });
+});
+
+test('says which fonts lack the letters of somebody’s words', async ({ studio }) => {
+  await open(studio);
+  await browser(studio).getByRole('searchbox', { name: 'Search fonts' }).fill('anton');
+  await browser(studio).getByLabel('Your own words').fill('ليلة');
+  await expect(samples(studio).first()).toHaveText(/^Lacks these letters\./);
+  await browser(studio).getByLabel('Your own words').fill('Night');
+  await expect(samples(studio).first()).toHaveText('Night');
+  await shown(studio);
+});
+
+test.describe('without a connection', () => {
+  test.use({ expected: [/Failed request|Failed to load|ERR_|NetworkError|downloadable font/] });
+
+  test('fetches a font for its sample again once there is one', async ({ studio }) => {
+    await open(studio);
+    await browser(studio).getByRole('searchbox', { name: 'Search fonts' }).fill('fraunces');
+    await studio.route(/fraunces/, (route) => route.abort());
+    const words = browser(studio).getByLabel('Your own words');
+    await words.fill('Night');
+    await expect(samples(studio).first()).toHaveText('This font could not be loaded.');
+    await studio.unroute(/fraunces/);
+    await studio.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(samples(studio).first()).toHaveText('Night');
+    await expect(samples(studio).first()).toHaveAttribute('data-state', 'ready');
   });
 });

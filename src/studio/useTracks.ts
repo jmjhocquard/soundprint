@@ -4,7 +4,7 @@ import { addSounds, MOST_SHEETS, sheetsOf } from '../editor/series.ts';
 import { newId } from '../storage/store.ts';
 import { isAudio } from './files.ts';
 import type { Keeper } from './keeper.ts';
-import { importMessage } from './messages.ts';
+import { importMessage, missingMessage } from './messages.ts';
 import type { Session } from './session.ts';
 import { keyOf } from './sources.ts';
 
@@ -39,14 +39,15 @@ export function useTracks(session: Session, keeper: Keeper) {
     const { signal } = stop;
     const { id: into } = keeper;
     const gesture = `tracks ${newId()}`;
+    const waiting = queue.current;
     const trouble = (text: string) => setTroubles((now) => [...now, text]);
     setTroubles([]);
     let number = 0;
     for (;;) {
-      const file = queue.current.shift();
+      const file = waiting.shift();
       if (!file) break;
       const { name } = file;
-      const all = ++number + queue.current.length;
+      const all = ++number + waiting.length;
       setReading({ name, number, all, progress: 0 });
       if (!isAudio(file)) {
         trouble(`${name} is not a sound.`);
@@ -56,7 +57,7 @@ export function useTracks(session: Session, keeper: Keeper) {
         const onProgress = (progress: number) => {
           if (!signal.aborted) setReading({ name, number, all, progress });
         };
-        const map = await importAudio(file, { signal, onProgress });
+        const { map, missing } = await importAudio(file, { signal, onProgress });
         const id = (await keyOf(file)) ?? `s-${newId()}`;
         // The sheets were meant for the document that was open.
         if (signal.aborted || keeper.id !== into) break;
@@ -71,6 +72,7 @@ export function useTracks(session: Session, keeper: Keeper) {
           trouble(`A series holds ${MOST_SHEETS} sheets. ${name} was left out.`);
           break;
         }
+        if (missing) trouble(missingMessage(name, missing));
         if (map.peak === 0) trouble(`${name} is silent, so there is nothing to draw.`);
         editor.edit('Add tracks', (doc) => addSounds(doc, [{ id, name }]), gesture);
       } catch (error) {
@@ -80,14 +82,18 @@ export function useTracks(session: Session, keeper: Keeper) {
       }
     }
     editor.settle();
+    // After a stop, others may be coming in already.
+    if (running.current !== stop) return;
     queue.current = [];
-    if (running.current === stop) running.current = null;
+    running.current = null;
     setReading(null);
   };
 
   const cancel = useCallback(() => {
     queue.current = [];
     running.current?.abort();
+    running.current = null;
+    setReading(null);
   }, []);
   const dismiss = useCallback(() => setTroubles([]), []);
   return { reading, troubles, add, cancel, dismiss };
