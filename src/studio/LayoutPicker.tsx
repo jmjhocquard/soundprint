@@ -1,14 +1,15 @@
 import { Popover } from '@base-ui/react/popover';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { LAYOUT_GROUPS, LAYOUTS, layoutOf } from '../doc/layouts.ts';
 import type { Doc } from '../doc/types.ts';
 import type { Editor } from '../editor/editor.ts';
 import { layAll, setLayout, withParts } from '../editor/page.ts';
 import { Button, Choice, useHint } from './controls.tsx';
+import { PopupTop } from './PopupTop.tsx';
 import { SheetSample } from './SheetSample.tsx';
 import type { Session } from './session.ts';
-import { useBeside } from './useBeside.ts';
+import { atChosen, useInPlace } from './useBeside.ts';
 
 interface LayoutPickerProps {
   session: Session;
@@ -22,7 +23,8 @@ const HINT = `${LAYOUTS.length} layouts, each shown with this sheet. What you pl
 export function LayoutPicker({ session, editor, doc }: LayoutPickerProps) {
   const id = useId();
   const about = useHint(HINT);
-  const beside = useBeside(94);
+  const { compact, place } = useInPlace(94);
+  const popup = useRef<HTMLDivElement>(null);
   // The pictures stay as they were when the list was opened, or each choice would draw all again.
   const [seen, setSeen] = useState<Doc | null>(null);
   const now = doc.layout?.id ?? null;
@@ -50,17 +52,21 @@ export function LayoutPicker({ session, editor, doc }: LayoutPickerProps) {
           </span>
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Positioner className="popup-positioner" {...beside}>
-            <Popover.Popup className="popup layouts">
-              <Popover.Title className="unseen">Layouts</Popover.Title>
-              <div className="layouts-top">
+          <Popover.Positioner className="popup-positioner" {...place}>
+            <Popover.Popup
+              ref={popup}
+              className="popup layouts"
+              data-in-place={compact || undefined}
+              initialFocus={atChosen(popup)}
+            >
+              <PopupTop title="Layouts" back={compact}>
                 <Button
                   label="By hand"
                   hint="Takes everything out of the layout, exactly where it is now."
                   pressed={now === null}
                   onClick={() => now !== null && choose(null)}
                 />
-              </div>
+              </PopupTop>
               <div className="palette-groups">
                 {LAYOUT_GROUPS.map(({ name, says, layouts }) => (
                   <section key={name} className="palette-group">

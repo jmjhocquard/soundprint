@@ -17,6 +17,7 @@ export function SheetSample({ session, doc, className, again }: SheetSampleProps
   const canvas = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<'waiting' | 'drawn' | 'failed'>('waiting');
   const { width, height } = doc.page;
+  const { paper, inks } = doc.palette;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `again` is there to run it once more.
   useEffect(() => {
     const element = canvas.current;
@@ -60,7 +61,14 @@ export function SheetSample({ session, doc, className, again }: SheetSampleProps
       ref={canvas}
       className={className}
       data-state={state}
-      style={{ aspectRatio: `${width} / ${height}`, '--ratio': width / height } as CSSProperties}
+      style={
+        {
+          aspectRatio: `${width} / ${height}`,
+          '--ratio': width / height,
+          '--paper': paper,
+          '--print': inks[0],
+        } as CSSProperties
+      }
     />
   );
 }

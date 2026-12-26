@@ -800,15 +800,19 @@ input[type="text"]:focus-visible {
   display: grid;
   gap: 8px;
   margin: 0 -12px -12px;
-  padding: 4px 12px 10px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--line);
   background: var(--panel);
 }
 .export-save {
   min-height: 40px;
 }
 .export-status {
-  min-height: 1.4em;
   overflow-wrap: anywhere;
+}
+/* Out of the way, but there, so that what comes into it is read out. */
+.export-status:empty {
+  position: absolute;
 }
 .export-status[data-tone="failed"] {
   color: var(--alert);

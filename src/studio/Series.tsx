@@ -34,6 +34,7 @@ import { download } from './download.ts';
 import { Pick } from './fields.tsx';
 import { exportFailure, FILE_KINDS, type FileKind, pngChoices, stemOf } from './files.ts';
 import type { Keeper } from './keeper.ts';
+import { Item } from './MenuItem.tsx';
 import { SheetSample } from './SheetSample.tsx';
 import { contactScene, keepSheets, type Progress, seriesZip } from './seriesFiles.ts';
 import { NotReadyError, type Session } from './session.ts';
@@ -493,18 +494,6 @@ function Held({ doc, onHold }: { doc: Doc; onHold(id: string, on: boolean): void
     </>
   );
 }
-
-interface ItemProps {
-  name: string;
-  disabled?: boolean;
-  onClick(): void;
-}
-
-const Item = ({ name, disabled, onClick }: ItemProps) => (
-  <Menu.Item className="menu-item menu-item-plain" disabled={disabled} onClick={onClick}>
-    {name}
-  </Menu.Item>
-);
 
 interface CardProps {
   session: Session;

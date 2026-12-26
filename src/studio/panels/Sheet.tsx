@@ -33,8 +33,9 @@ import { Length, Num, Pick, Section } from '../fields.tsx';
 import { LayoutPicker } from '../LayoutPicker.tsx';
 import { Mixer } from '../Mixer.tsx';
 import { PalettePicker } from '../PalettePicker.tsx';
+import { PopupTop } from '../PopupTop.tsx';
 import type { Session } from '../session.ts';
-import { useBeside } from '../useBeside.ts';
+import { useInPlace } from '../useBeside.ts';
 import type { PanelProps } from './Position.tsx';
 
 const STRATEGIES: readonly { id: Strategy; name: string; hint: string }[] = [
@@ -566,8 +567,8 @@ interface PaletteColourProps {
 
 /** A colour of the palette: the chip opens the mixer, the code can be typed. */
 function PaletteColour({ label, hint, value, paper, more, extra, onChange }: PaletteColourProps) {
-  const beside = useBeside(22);
   const row = useRef<HTMLDivElement>(null);
+  const { compact, place } = useInPlace(22, row);
   return (
     <div ref={row} className="palette-colour">
       <Popover.Root>
@@ -575,9 +576,9 @@ function PaletteColour({ label, hint, value, paper, more, extra, onChange }: Pal
           <span className="chip" style={{ background: value }} />
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Positioner className="popup-positioner" anchor={row} {...beside}>
-            <Popover.Popup className="popup paint-popup">
-              <Popover.Title className="popup-title">{label}</Popover.Title>
+          <Popover.Positioner className="popup-positioner" {...place}>
+            <Popover.Popup className="popup paint-popup" data-in-place={compact || undefined}>
+              <PopupTop title={label} back={compact} />
               <Mixer value={value} paper={paper} onChange={onChange} />
               {more}
             </Popover.Popup>

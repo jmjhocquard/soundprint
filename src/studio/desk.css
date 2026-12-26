@@ -253,24 +253,9 @@ input[aria-invalid="true"] {
   width: 24px;
   margin-left: -6px;
 }
-.colour input[type="color"] {
-  width: 100%;
-  height: var(--row);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  cursor: pointer;
-}
-.colour input::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-.colour input::-webkit-color-swatch {
-  border: 1px solid rgb(0 0 0 / 22%);
-  border-radius: var(--radius);
-}
-.colour input::-moz-color-swatch {
-  border: 1px solid rgb(0 0 0 / 22%);
+.colour > .chip {
+  width: 32px;
+  height: calc(var(--row) - 4px);
   border-radius: var(--radius);
 }
 .num {
@@ -621,21 +606,65 @@ input[aria-invalid="true"] {
 .pick-field > .palette-now {
   flex: 1;
 }
+.pick-field > .swatches {
+  width: 36px;
+  gap: 1px;
+  padding: 0 3px;
+}
+
+/* The first row of a popup, with the way back where it lies over the settings */
+.popup-top {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.popup-top .popup-title {
+  flex: 1;
+  margin: 0;
+}
+:is(.palette-popup, .layouts) > .popup-top {
+  padding: 6px 6px 6px 12px;
+}
+[data-in-place] > .popup-top {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  padding: 4px 8px 4px 4px;
+  background: var(--panel);
+}
+.popup[data-in-place] {
+  box-sizing: border-box;
+  align-content: start;
+  width: var(--anchor-width);
+  max-width: none;
+  height: var(--anchor-height);
+  max-height: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.paint-popup[data-in-place] {
+  padding: 0 14px 14px;
+}
+.paint-popup[data-in-place] > .popup-top {
+  margin: 0 -14px;
+}
 .palette-popup {
   display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1fr);
-  width: min(472px, var(--available-width));
+  grid-template-rows: auto auto auto auto minmax(0, 1fr);
+  width: 264px;
   height: min(680px, var(--available-height));
   padding: 0;
   overflow: hidden;
 }
 .palette-from {
   display: flex;
-  flex-wrap: wrap;
   gap: 4px;
-  padding: 8px;
+  padding: 0 8px 8px;
 }
 .palette-from .button {
+  flex: 1;
+  padding-inline: 4px;
   background: var(--well);
 }
 .palette-popup > .caution {
@@ -645,7 +674,7 @@ input[aria-invalid="true"] {
   padding: 0 10px 8px;
 }
 .palette-groups {
-  grid-row: 4;
+  grid-row: 5;
   padding: 0 10px 14px;
   border-top: 1px solid var(--line);
   overflow-y: auto;
@@ -659,7 +688,7 @@ input[aria-invalid="true"] {
 }
 .palette-list {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 6px 8px;
   margin-top: 6px;
 }
@@ -778,11 +807,6 @@ input[aria-invalid="true"] {
     height: 44px;
   }
 }
-@media (max-width: 480px) {
-  .palette-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
 
 /* ---------------------------------------------------------------- Layouts */
 
@@ -794,10 +818,7 @@ input[aria-invalid="true"] {
   padding: 0;
   overflow: hidden;
 }
-.layouts-top {
-  padding: 8px;
-}
-.layouts-top .button {
+.layouts > .popup-top .button:not(.button-bare) {
   background: var(--well);
 }
 .layouts-top .button[aria-pressed="true"] {
@@ -836,7 +857,6 @@ input[aria-invalid="true"] {
 .layouts-sample {
   display: block;
   width: min(100cqw - 12px, (100cqh - 12px) * var(--ratio));
-  background: var(--well-deep);
 }
 .layouts-list .key[data-checked] {
   color: var(--ink);
@@ -1369,7 +1389,12 @@ input[aria-invalid="true"] {
 .preset-sample {
   display: block;
   width: min(100cqw - 20px, (100cqh - 20px) * var(--ratio));
-  background: var(--well-deep);
+}
+/* Until it is drawn, the paper and the main ink of what is coming. */
+:is(.preset-sample, .layouts-sample)[data-state="waiting"] {
+  background:
+    linear-gradient(var(--print) 0 0) 50% 88% / 76% 12% no-repeat,
+    var(--paper);
 }
 .preset-failed {
   display: none;
@@ -1792,7 +1817,7 @@ input[aria-invalid="true"] {
   color: var(--soft);
   text-wrap: pretty;
 }
-.export-foot .export-save:not(.button-solid) {
+.export-foot .button:not(.button-solid) {
   background: var(--well);
 }
 
@@ -2332,7 +2357,6 @@ input[aria-invalid="true"] {
 }
 .preset-tile .preset-sample {
   width: min(100cqw, 100cqh * var(--ratio));
-  background: var(--well);
 }
 .preset-tile-name {
   margin-top: 4px;

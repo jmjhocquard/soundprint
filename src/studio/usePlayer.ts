@@ -139,6 +139,8 @@ export function usePlayer(
         element.currentTime = from * duration;
         if (time >= to && !heard.current.repeat) {
           position.current = from;
+          // At once, or the jump back could start it again before the pause is told.
+          wanted.current = false;
           return element.pause();
         }
       }

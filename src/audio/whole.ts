@@ -107,7 +107,66 @@ function flac(view: DataView): Stated | null {
   if ((view.getUint8(4) & 127) !== 0) return null;
   const rate = view.getUint32(18) >>> 12;
   const samples = (view.getUint8(21) & 15) * 2 ** 32 + view.getUint32(22);
-  return samples > 0 && rate > 0 ? { seconds: samples / rate, cut: false } : null;
+  if (samples === 0 || rate === 0) return null;
+  const last = lastFrame(view);
+  // The last one there begins a block before the end, or closer to it.
+  const cut = last !== null && last.first + view.getUint16(10) < samples;
+  return { seconds: samples / rate, cut };
+}
+
+/** How far from the end the last frame can begin. Larger ones are allowed, but nobody makes them. */
+const FARTHEST = 1 << 19;
+
+/** Where the last frame of a FLAC begins, and which sample it begins with. */
+function lastFrame(view: DataView): { at: number; first: number } | null {
+  const end = Math.max(42, view.byteLength - FARTHEST);
+  for (let at = view.byteLength - 6; at >= end; at--) {
+    if (view.getUint8(at) !== 0xff || view.getUint8(at + 1) >> 1 !== 0x7c) continue;
+    // A number of one to seven bytes, written as in UTF-8.
+    const lead = view.getUint8(at + 4);
+    const ones = Math.clz32(~(lead << 24));
+    if (ones === 1 || ones > 7) continue;
+    const length = ones || 1;
+    const [block, rate] = [view.getUint8(at + 2) >> 4, view.getUint8(at + 2) & 15];
+    const more = (block === 6 ? 1 : block === 7 ? 2 : 0) + (rate === 12 ? 1 : rate > 12 ? 2 : 0);
+    const check = at + 4 + length + more;
+    if (block === 0 || rate === 15 || check >= view.byteLength) continue;
+    if (crc8(view, at, check) !== view.getUint8(check)) continue;
+    let number = ones ? lead & (0x7f >> ones) : lead;
+    for (let i = 1; i < length; i++) number = number * 64 + (view.getUint8(at + 4 + i) & 63);
+    // Frames of one size are counted. Those of many sizes say their first sample.
+    const counted = (view.getUint8(at + 1) & 1) === 0;
+    return { at, first: counted ? number * view.getUint16(8) : number };
+  }
+  return null;
+}
+
+function crc8(view: DataView, from: number, to: number): number {
+  let sum = 0;
+  for (let at = from; at < to; at++) {
+    sum ^= view.getUint8(at);
+    for (let bit = 0; bit < 8; bit++) sum = ((sum << 1) ^ (sum & 128 ? 7 : 0)) & 255;
+  }
+  return sum;
+}
+
+/**
+ * A FLAC that was cut off, without the frame that was torn. Firefox refuses all
+ * of it otherwise. Null for anything else.
+ */
+export function mendedFlac(file: ArrayBuffer): ArrayBuffer | null {
+  const at = pastTag(new DataView(file));
+  const view = new DataView(file, at);
+  if (view.byteLength < 64 || text(view, 0, 4) !== 'fLaC' || !statedBy(file)?.cut) return null;
+  const last = lastFrame(view);
+  if (!last?.first) return null;
+  const mended = file.slice(at, at + last.at);
+  const head = new DataView(mended);
+  head.setUint8(21, (head.getUint8(21) & 0xf0) | Math.floor(last.first / 2 ** 32));
+  head.setUint32(22, last.first >>> 0);
+  // The sum of all samples is no longer theirs. Zero means that it is not known.
+  for (let i = 26; i < 42; i++) head.setUint8(i, 0);
+  return mended;
 }
 
 function ogg(view: DataView): Stated {

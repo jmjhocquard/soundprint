@@ -22,6 +22,11 @@ const openPalettes = async (page: Page) => {
     .getByRole('button', { name: /^Palette/ })
     .click();
 };
+const fromMenu = async (page: Page, name: string) => {
+  await palettes(page).getByRole('button', { name: 'Save and open palettes' }).click();
+  await page.getByRole('menuitem', { name }).click();
+  await expect(page.getByRole('menu')).toBeHidden();
+};
 const documentOf = async (page: Page): Promise<Doc> =>
   JSON.parse((await saveDocument(page)).bytes.toString());
 
@@ -82,6 +87,10 @@ test('takes a palette from a list, a picture, a sound and a file, and keeps it',
   studio,
 }) => {
   await openPalettes(studio);
+  // The list opens where the present palette is, however far down that is.
+  const chosen = palettes(studio).getByRole('radio', { checked: true });
+  await expect(chosen).toBeInViewport({ ratio: 1 });
+  await expect(chosen).toBeFocused();
   await palettes(studio).getByRole('radio', { name: 'Liquid light' }).click();
   expect((await documentOf(studio)).palette).toMatchObject({
     ...{ id: 'liquid-light', paper: '#3b0f66' },
@@ -96,7 +105,7 @@ test('takes a palette from a list, a picture, a sound and a file, and keeps it',
       buffer: Buffer.from(png, 'base64'),
     });
   await expect(palettes(studio).getByRole('status')).toHaveText('Colours taken from shore.png.');
-  await palettes(studio).getByRole('button', { name: 'Save this one' }).click();
+  await fromMenu(studio, 'Keep these colours');
   await expect(palettes(studio).getByRole('radio', { name: 'My palette 1' })).toBeChecked();
   await palettes(studio)
     .getByLabel('Picture for a palette')
@@ -113,7 +122,7 @@ test('takes a palette from a list, a picture, a sound and a file, and keeps it',
     });
   await expect(palettes(studio).getByRole('radio', { name: 'Harbour' })).toBeChecked();
   const pending = studio.waitForEvent('download');
-  await palettes(studio).getByRole('button', { name: 'Save file' }).click();
+  await fromMenu(studio, 'Save mine as a file');
   const file = await pending;
   const saved = JSON.parse(readFileSync(await file.path(), 'utf8'));
   expect(saved.palettes.map(({ name }: { name: string }) => name)).toEqual([

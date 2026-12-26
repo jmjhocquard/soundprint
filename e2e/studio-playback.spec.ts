@@ -36,6 +36,7 @@ test('loops the chosen passage', async ({ studio }) => {
 });
 
 test('plays a passage once, more quietly or not at all, and keeps the choice', async ({ page }) => {
+  test.slow();
   await page.addInitScript(() => {
     const RealAudio = window.Audio;
     const made: HTMLAudioElement[] = [];
@@ -80,8 +81,18 @@ test('plays a passage once, more quietly or not at all, and keeps the choice', a
   await expect(pause(page)).toBeVisible();
   await expect(play(page)).toBeVisible();
   expect(await clock(page)).toBe(0);
+  // It stays stopped, also after the time in which loading would be tried again.
+  await page.waitForTimeout(1200);
   expect((await heard()).playing).toBe(0);
+  await expect(play(page)).toBeVisible();
   // And again from the start, as often as somebody asks for it.
+  await play(page).click();
+  await expect.poll(() => clock(page)).toBeGreaterThan(0.1);
+  await pause(page).click();
+  // One press is enough with the playhead at the very end, or beyond a passage made shorter.
+  await bar(page).getByRole('slider', { name: 'Playback position' }).fill('0.5');
+  await bar(page).getByRole('slider', { name: 'Passage end' }).fill('0.4');
+  await settled(page);
   await play(page).click();
   await expect.poll(() => clock(page)).toBeGreaterThan(0.1);
 

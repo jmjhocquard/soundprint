@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { wavOfAiff } from '../src/audio/aiff.ts';
 import { encodeWav, readWavInfo } from '../src/audio/wav.ts';
-import { missingOf, statedBy } from '../src/audio/whole.ts';
+import { mendedFlac, missingOf, statedBy } from '../src/audio/whole.ts';
 import { missingMessage } from '../src/studio/messages.ts';
 
 /** Four seconds, or as long as said, written by ffmpeg. */
@@ -33,6 +33,26 @@ describe('whether a file is all there', () => {
     expect(statedBy(wav)).toEqual({ seconds: null, cut: false });
     expect(statedBy(cut(wav))).toEqual({ seconds: 4, cut: true });
     expect(statedBy(cut(read('tone.aiff')))).toEqual({ seconds: 1, cut: true });
+  });
+
+  it('mends a FLAC up to its last whole frame', () => {
+    const file = read('tone.flac');
+    expect(statedBy(file)).toEqual({ seconds: 4, cut: false });
+    expect(mendedFlac(file)).toBeNull();
+    for (const share of [0.2, 0.5, 0.61, 0.9]) {
+      const torn = cut(file, share);
+      const mended = mendedFlac(torn) as ArrayBuffer;
+      expect(mended.byteLength).toBeLessThan(torn.byteLength);
+      const stated = statedBy(mended);
+      expect(stated?.cut).toBe(false);
+      // Loud and soft parts pack differently, so this is about right.
+      expect(Math.abs((stated?.seconds as number) - 4 * share)).toBeLessThan(0.4);
+    }
+    // Nothing whole is left of so little.
+    expect(mendedFlac(cut(file, 0.001))).toBeNull();
+    for (const other of ['tone.ogg', 'xing.mp3', 'tone.aiff']) {
+      expect(mendedFlac(cut(read(other)))).toBeNull();
+    }
   });
 
   it('does not take a size that a recorder left open for a cut', () => {

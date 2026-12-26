@@ -22,6 +22,8 @@ interface Space {
   from(hex: string): Triple;
   to(value: Triple): { hex: string; clipped: boolean };
   parts: readonly [Part, Part, Part];
+  /** The colour that the hue bar goes round with. In a dark one no hue could be told from another. */
+  round?: Triple;
 }
 
 const PERCENT = { max: 100, step: 1, unit: '%', by: 100 } as const;
@@ -33,6 +35,7 @@ const SPACES: Record<Model, Space> = {
     hint: 'By eye: equal steps look equal, and a hue keeps its lightness.',
     from: toOklch,
     to: fromOklch,
+    round: [0.72, 0.13, 0],
     parts: [
       { ...PERCENT, name: 'Lightness', hint: 'How light the colour looks.' },
       {
@@ -47,6 +50,7 @@ const SPACES: Record<Model, Space> = {
     hint: 'As in most design programs.',
     from: toHsl,
     to: (value) => ({ hex: fromHsl(value), clipped: false }),
+    round: [0, 0.75, 0.55],
     parts: [
       { ...HUE, hint: 'Red at 0, green at 120, blue at 240.' },
       { ...PERCENT, name: 'Saturation', hint: 'From grey to pure.' },
@@ -69,11 +73,15 @@ const MODELS = (Object.keys(SPACES) as Model[]).map((id) => ({
   ...{ id, name: SPACES[id].name, hint: SPACES[id].hint },
 }));
 
-/** What the bar shows: the colour as it would be with this one part at every place. */
-function scaleOf({ to, parts }: Space, value: Triple, index: number): string {
-  const { max, by } = parts[index] as Part;
+/**
+ * What the bar shows: the colour as it would be with this one part at every
+ * place. The hue bar shows hues, whatever the colour is.
+ */
+function scaleOf({ to, parts, round }: Space, value: Triple, index: number): string {
+  const { name, max, by } = parts[index] as Part;
+  const base = (name === HUE.name && round) || value;
   const stops = Array.from({ length: 13 }, (_, i) => {
-    const at = [...value] as [number, number, number];
+    const at = [...base] as [number, number, number];
     at[index] = ((i / 12) * max) / by;
     return to(at).hex;
   });

@@ -22,6 +22,8 @@
 
 ### Fixed
 
+- On phones, palettes, layouts and the colour mixer take the place of the settings, so the sheet stays in sight. On larger screens the palettes are a narrow list, open at the present one.
+- The hue of a dark colour can be aimed at again: its bar shows the hues, not near-black.
 - Damaged floating point files no longer give a peak of hundreds of decibels.
 - Settings on a narrow screen no longer slide sideways.
 - Two quick presses on a save button make one file, however soon the first one is ready.

@@ -17,6 +17,7 @@ import { download } from './download.ts';
 import { NameField } from './fields.tsx';
 import { DOC_ENDING, TooLargeError } from './files.ts';
 import type { Keeper } from './keeper.ts';
+import { Item } from './MenuItem.tsx';
 import { slugOf } from './messages.ts';
 import type { Session } from './session.ts';
 
@@ -304,12 +305,6 @@ const usesOwnFont = ({ editor }: Session): boolean =>
   [...editor.shown.objects.values()].some(
     (object) => object.kind === 'text' && isLocal(object.style.font),
   );
-
-const Item = ({ name, onClick }: { name: string; onClick(): void }) => (
-  <Menu.Item className="menu-item menu-item-plain" onClick={onClick}>
-    {name}
-  </Menu.Item>
-);
 
 interface CardProps {
   head: Head;

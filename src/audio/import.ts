@@ -5,7 +5,7 @@ import { measureInWorker } from './measure.ts';
 import { mp3Seconds } from './mp3.ts';
 import type { SoundMap } from './soundmap.ts';
 import { readWavInfo } from './wav.ts';
-import { type Missing, missingOf, type Stated, statedBy } from './whole.ts';
+import { type Missing, mendedFlac, missingOf, type Stated, statedBy } from './whole.ts';
 
 const MB = 1024 * 1024;
 
@@ -51,7 +51,7 @@ export interface Imported {
   map: SoundMap;
   /** Set when the file holds less than it should. */
   missing: Missing | null;
-  /** What the browser can play: the file itself, or the same sound in another wrapping. */
+  /** What the browser can play: the file itself, or the same sound in a form it knows. */
   playable: File;
 }
 
@@ -68,16 +68,17 @@ export async function importAudio(file: File, options: ImportOptions): Promise<I
 
   const original = await abortable(file.arrayBuffer(), signal);
   const stated = statedBy(original);
-  const unwrapped = wavOfAiff(original);
-  const bytes = unwrapped ?? original;
+  const [unwrapped, mended] = [wavOfAiff(original), mendedFlac(original)];
+  const bytes = unwrapped ?? mended ?? original;
   // Taken now, because the decoder empties the bytes it is given.
-  const playable = unwrapped ? new File([unwrapped], file.name, { type: 'audio/wav' }) : file;
+  const type = unwrapped ? 'audio/wav' : 'audio/flac';
+  const playable = bytes === original ? file : new File([bytes], file.name, { type });
   const wav = readWavInfo(bytes);
   // The browser believes the header of an MP3, which can say anything or nothing.
   const seconds =
     wav?.duration ??
     mp3Seconds(bytes) ??
-    (await abortable(probeDuration(file, signal), signal).catch(blame(stated)));
+    (await abortable(probeDuration(playable, signal), signal).catch(blame(stated)));
   if (seconds > LIMITS.seconds) throw new AudioImportError('too-long');
   // Decoders call a WAV without samples broken, but it is only empty.
   if (wav && seconds === 0) throw new AudioImportError('empty');
