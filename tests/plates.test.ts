@@ -14,7 +14,8 @@ const holds = (palette: Palette) => {
   for (const ground of [SHELL.panel, SHELL.well]) {
     expect(contrast(plates.accent, ground), `${name}: accent`).toBeGreaterThanOrEqual(MARKS);
   }
-  const { ground, onGround } = plates;
+  const { accent, onAccent, ground, onGround } = plates;
+  expect(contrast(onAccent, accent), `${name}: words on ${accent}`).toBeGreaterThanOrEqual(WORDS);
   expect(contrast(ground, plates.paper), `${name}: ${ground}`).toBeGreaterThanOrEqual(GROUND);
   expect(contrast(onGround, ground), `${name}: words on ${ground}`).toBeGreaterThanOrEqual(WORDS);
 };

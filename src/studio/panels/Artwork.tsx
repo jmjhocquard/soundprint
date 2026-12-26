@@ -147,6 +147,9 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
           {...{ session }}
           doc={view.doc}
           like={first}
+          // The strip of forms under it says the rest.
+          says={alike && forms.length > 1 ? familyOf(family).name : null}
+          about={oneFamily ? hint : null}
           value={alike ? (FORMS.find(({ id }) => id === `${family}/${form}`) ?? null) : null}
           onChange={(next) =>
             edit('Change artwork', (object) => art.setFamily(object, next.family, next.form))
@@ -154,7 +157,6 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
         />
         {oneFamily && (
           <>
-            <p className="quiet form-says">{hint}</p>
             {empty && (
               <div className="empty-art">
                 <p role="status">
@@ -222,7 +224,7 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
           <details className="steered-more">
             <summary>
               <CaretRightIcon size={11} weight="bold" />
-              Settings that stay{first.held?.length ? ` (${first.held.length})` : ''}
+              Keep when varying{first.held?.length ? ` (${first.held.length})` : ''}
             </summary>
             {varying.map(({ id, label }) => (
               <Toggle
@@ -399,6 +401,7 @@ function Colours({ view, objects, edit }: ColoursProps) {
             <InkField
               // biome-ignore lint/suspicious/noArrayIndexKey: a colour is its place in the row
               key={i}
+              plain
               label={`Colour ${i + 1}`}
               hint="Printed on the marks that fall to this colour."
               value={colour}

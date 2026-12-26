@@ -253,7 +253,7 @@ export function Fader(props: FaderProps) {
                 <Slider.Indicator className="fader-fill" />
                 <span
                   className="fader-rest"
-                  style={{ left: `calc(${share * 100}% + ${2 - share * 4}px)` }}
+                  style={{ left: `calc(${share * 100}% + var(--thumb) * ${0.5 - share})` }}
                 />
               </>
             )}

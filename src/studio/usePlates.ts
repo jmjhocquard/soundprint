@@ -13,6 +13,7 @@ export function usePlates(palette: Palette): Plates {
       '--paper': plates.paper,
       '--words': plates.words,
       '--accent': plates.accent,
+      '--on-accent': plates.onAccent,
       '--bench': plates.ground,
       '--on-bench': plates.onGround,
     };

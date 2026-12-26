@@ -1,8 +1,13 @@
 /*
  * The panels are a true grey. All colour comes from the open sheet: its paper
  * and inks print the sound along the top, the ground under it leans a little
- * towards that paper, and one ink marks what a control is set to (`plates.ts`
- * keeps them legible). Anything chosen is solid ink.
+ * towards that paper, and one ink marks what is chosen and what a control is set
+ * to (`plates.ts` keeps them legible).
+ *
+ * The panels are the ticket of a print job, and what can be done with a thing
+ * shows in what it is made of. What is typed stands on a rule. What is picked
+ * from a list is plain words with an arrow. What does something has an outline.
+ * Solid black is only for playing, exporting and saving.
  */
 :root {
   --shell: #f2f2f1;
@@ -24,12 +29,20 @@
   --paper: #f2f2f1;
   --words: #161616;
   --accent: #161616;
+  --on-accent: #ffffff;
   --radius: 2px;
   --row: 32px;
-  --fader: 38px;
-  --value: 24px;
+  --fader: 32px;
+  --thumb: 6px;
+  --value: 22px;
   --gap: 6px;
+  /* Names at the left of the panels, so that all values begin on one line. */
+  --label: 92px;
   --wide: 116%;
+  /* An answer to the hand, a part that changes its place, a thing that comes in. */
+  --quick: 100ms;
+  --move: 160ms;
+  --enter: 200ms;
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: light;
   font-family: "Archivo Variable", system-ui, sans-serif;
@@ -173,17 +186,51 @@ button:disabled {
   white-space: nowrap;
   background: transparent;
   transition:
-    background-color 120ms,
-    transform 120ms var(--out);
+    color var(--quick),
+    background-color var(--quick),
+    transform var(--quick) var(--out);
 }
 .button-bare {
   width: 32px;
   padding: 0;
 }
-.button-solid,
-.button[aria-pressed="true"] {
+.button-solid {
   color: var(--panel);
   background: var(--ink);
+}
+.button[aria-pressed="true"] {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+/* What does something, in panels and dialogs. */
+.hold,
+.outlined,
+:is(
+    .tones,
+    .advice,
+    .empty-art,
+    .palette-from,
+    .layouts > .popup-top,
+    .browser-top,
+    .browser-none,
+    .browser-pairs,
+    .preset-said,
+    .documents-line,
+    .documents-row,
+    .documents-foot,
+    .series-start,
+    .series-reading,
+    .series-foot,
+    .export-foot,
+    .film-foot,
+    .ask-ways,
+    .fault-ways
+  )
+  .button:not(.button-bare, .button-solid) {
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+:is(.hold, .outlined, .advice .button, .ask-ways .button)[aria-disabled="true"] {
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .button:active:not([aria-disabled="true"]),
 .play:active {
@@ -229,12 +276,9 @@ button:disabled {
   font-weight: 500;
   text-align: center;
   cursor: pointer;
-  background: var(--well);
-  transition: background-color 100ms;
-}
-.key[data-checked] {
-  color: var(--panel);
-  background: var(--ink);
+  transition:
+    color var(--quick),
+    background-color var(--quick);
 }
 .key:focus-visible {
   z-index: 1;
@@ -291,7 +335,7 @@ button:disabled {
 
 /* -------------------------------------------------------------- Inspector */
 
-/* One strip of keys, not a box for each. */
+/* One strip of keys, not a box for each. The one that is down lies on white, inked at its foot. */
 .keys {
   display: grid;
   grid-auto-columns: 1fr;
@@ -299,8 +343,17 @@ button:disabled {
   border-radius: var(--radius);
   background: var(--well);
 }
-.keys .key:not([data-checked]) {
-  background: none;
+.keys .key[data-checked] {
+  font-weight: 650;
+  background: var(--field);
+  box-shadow:
+    inset 0 -3px 0 var(--accent),
+    inset 0 0 0 1px var(--well-deep);
+}
+@media (hover: hover) and (pointer: fine) {
+  .keys .key:hover:not([data-checked]) {
+    background: var(--well-deep);
+  }
 }
 .keys-wrap {
   grid-auto-flow: row;
@@ -308,8 +361,8 @@ button:disabled {
 }
 
 /*
- * A fader is a name and a number on one line, and a thin track under both. All
- * of it can be grabbed, not only the track.
+ * A fader is a name and a number that stand on one rule, and the rule is the
+ * track: ink runs along it as far as the number goes. All of it can be grabbed.
  */
 .fader {
   position: relative;
@@ -327,36 +380,36 @@ button:disabled {
   position: relative;
   height: 100%;
 }
-.fader-track::before {
-  position: absolute;
-  inset: auto 0 6px;
-  height: 2px;
-  background: var(--well-deep);
-  content: "";
-}
+.fader-track::before,
 .fader-fill::before {
   position: absolute;
-  inset: auto 0 6px;
-  height: 2px;
-  background: var(--accent);
+  inset: auto 0 3px;
+  height: 4px;
+  background: var(--well-deep);
   content: "";
+  transition: background-color var(--quick);
+}
+.fader-fill::before {
+  background: var(--accent);
 }
 .fader-thumb {
-  width: 4px;
+  width: var(--thumb);
   height: 100%;
 }
 /* What each place stands for, instead of a line. */
 .fader-scale {
   position: absolute;
-  inset: auto 0 3px;
+  inset: auto 0 1px;
   height: 8px;
 }
 .fader-thumb::before {
   position: absolute;
-  inset: auto 0 1px;
-  height: 12px;
+  inset: auto 0 0;
+  height: 10px;
   background: var(--accent);
   content: "";
+  transition: transform var(--quick) var(--out);
+  transform-origin: bottom;
 }
 .fader-track:has(.fader-scale) .fader-thumb::before {
   background: var(--ink);
@@ -377,11 +430,11 @@ button:disabled {
 /* Where it was before anybody moved it. */
 .fader-rest {
   position: absolute;
-  bottom: 4px;
+  bottom: 1px;
   width: 2px;
-  height: 6px;
+  height: 8px;
   margin-left: -1px;
-  background: var(--off);
+  background: var(--edge);
 }
 .fader-label {
   position: absolute;
@@ -400,6 +453,8 @@ button:disabled {
   right: 0;
   height: var(--value);
   padding: 0;
+  font-size: 14px;
+  font-weight: 500;
   border-radius: var(--radius);
   background: none;
   box-shadow: none;
@@ -427,6 +482,20 @@ button:disabled {
   right: 86px;
 }
 @media (hover: hover) and (pointer: fine) {
+  /* The mark on the rule says that it was moved. The way back shows once somebody is there. */
+  .fader:not(:hover, :focus-within) .fader-back {
+    opacity: 0;
+  }
+  .fader:hover .fader-track::before {
+    background: var(--off);
+  }
+  .fader:hover .fader-fill::before {
+    background: var(--accent);
+  }
+  .fader-control:hover .fader-thumb::before,
+  .fader-control[data-dragging] .fader-thumb::before {
+    transform: scaleY(1.4);
+  }
   .fader-back:hover {
     color: var(--ink);
     background: var(--well);
@@ -441,8 +510,13 @@ button:disabled {
   height: var(--row);
   border: 0;
   border-radius: 0;
-  background: var(--well);
+  background: none;
   box-shadow: inset 0 -1px 0 var(--edge);
+}
+@media (hover: hover) and (pointer: fine) {
+  .text-field input:hover:not(:focus) {
+    box-shadow: inset 0 -2px 0 var(--ink);
+  }
 }
 .number {
   width: 54px;
@@ -475,7 +549,7 @@ input[type="text"]:focus-visible {
   border-radius: var(--radius);
   cursor: pointer;
   background: var(--edge);
-  transition: background-color 120ms;
+  transition: background-color var(--quick);
 }
 .switch::after {
   position: absolute;
@@ -483,7 +557,7 @@ input[type="text"]:focus-visible {
   content: "";
 }
 .switch[data-checked] {
-  background: var(--ink);
+  background: var(--accent);
 }
 .switch-thumb {
   display: block;
@@ -492,14 +566,14 @@ input[type="text"]:focus-visible {
   margin: 2px;
   border-radius: 1px;
   background: var(--panel);
-  transition: transform 120ms var(--out);
+  transition: transform var(--quick) var(--out);
 }
 .switch-thumb[data-checked] {
   transform: translateX(18px);
 }
 .text-field {
   display: grid;
-  grid-template-columns: 54px minmax(0, 1fr);
+  grid-template-columns: var(--label) minmax(0, 1fr);
   align-items: center;
 }
 .text-field label {
@@ -507,7 +581,7 @@ input[type="text"]:focus-visible {
 }
 .text-field input {
   width: 100%;
-  padding: 0 9px;
+  padding: 0;
 }
 
 .caution {
@@ -518,7 +592,6 @@ input[type="text"]:focus-visible {
 }
 .hold {
   justify-content: flex-start;
-  background: var(--well);
 }
 
 /* ----------------------------------------------------------------- Popups */
@@ -573,11 +646,11 @@ input[type="text"]:focus-visible {
   color: var(--soft);
 }
 .menu-item[data-highlighted] {
-  color: var(--panel);
-  background: var(--ink);
+  background: var(--well);
 }
-.menu-item[data-highlighted] span {
-  color: inherit;
+.menu-item:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
 }
 .menu-item-plain {
   grid-template-columns: 1fr auto;
@@ -729,7 +802,8 @@ input[type="text"]:focus-visible {
 @media (pointer: coarse) {
   :root {
     --row: 44px;
-    --fader: 54px;
+    --fader: 50px;
+    --thumb: 8px;
     --value: 32px;
   }
   .button,
@@ -767,6 +841,7 @@ input[type="text"]:focus-visible {
   .fader .number {
     padding: 0 6px;
     background: var(--well);
+    font-size: 16px;
   }
   .fader-label {
     right: 72px;
@@ -779,8 +854,6 @@ input[type="text"]:focus-visible {
     right: 112px;
   }
   .fader-thumb::before {
-    width: 8px;
-    margin-left: -2px;
     height: 16px;
   }
 }

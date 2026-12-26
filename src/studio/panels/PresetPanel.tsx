@@ -16,6 +16,8 @@ interface PresetPanelProps {
   view: View;
   /** Whether the open sheet is drawn. It goes before its presets. */
   ready: boolean;
+  /** The preset that the sheet was made with last. */
+  worn: string | null;
   onUse(preset: Preset): void;
   onAll(): void;
 }
@@ -28,7 +30,7 @@ const shownIn = ({ sound, range, details, page }: Doc) =>
   JSON.stringify([sound?.id, range, details, page]);
 
 /** Presets beside the sheet, each drawn from the open sound. */
-export function PresetPanel({ session, shelf, view, ready, onUse, onAll }: PresetPanelProps) {
+export function PresetPanel({ session, shelf, view, ready, worn, onUse, onAll }: PresetPanelProps) {
   const [group, setGroup] = useState('mixed');
   const mine = useSyncExternalStore(shelf.subscribe, shelf.groups);
   useEffect(() => void shelf.load(), [shelf]);
@@ -57,7 +59,11 @@ export function PresetPanel({ session, shelf, view, ready, onUse, onAll }: Prese
       <ul className="preset-panel-list" aria-label="Presets drawn from this sound">
         {presets.map((preset) => (
           <li key={preset.id}>
-            <Tile {...{ session, doc, preset }} onUse={() => onUse(preset)} />
+            <Tile
+              {...{ session, doc, preset }}
+              worn={worn === preset.id}
+              onUse={() => onUse(preset)}
+            />
           </li>
         ))}
       </ul>
@@ -84,16 +90,18 @@ interface TileProps {
   session: Session;
   doc: Doc | null;
   preset: Preset;
+  worn: boolean;
   onUse(): void;
 }
 
-function Tile({ session, doc, preset, onUse }: TileProps) {
+function Tile({ session, doc, preset, worn, onUse }: TileProps) {
   const dressed = useMemo(() => doc && preset.apply(doc), [preset, doc]);
   return (
     <button
       type="button"
       className="preset-tile"
-      title={`${preset.name}. ${factsOf(preset).says}`}
+      aria-pressed={worn}
+      title={`${preset.name}. ${factsOf(preset).says} Brings its own colours and lettering.`}
       onClick={onUse}
     >
       <span className="preset-tile-frame">

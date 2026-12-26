@@ -1,4 +1,3 @@
-import { TextAaIcon } from '@phosphor-icons/react/dist/csr/TextAa';
 import { TextAlignCenterIcon } from '@phosphor-icons/react/dist/csr/TextAlignCenter';
 import { TextAlignJustifyIcon } from '@phosphor-icons/react/dist/csr/TextAlignJustify';
 import { TextAlignLeftIcon } from '@phosphor-icons/react/dist/csr/TextAlignLeft';
@@ -170,12 +169,7 @@ function Type({ session, editor, view, objects, edit }: Part) {
           edit('Change font', (object) => type.setFont(object, next));
         }}
       />
-      <Button
-        className="hold"
-        label="Browse all fonts"
-        icon={<TextAaIcon size={16} />}
-        onClick={() => setBrowsing(true)}
-      />
+      <Button className="on-axis" label="Browse all fonts" onClick={() => setBrowsing(true)} />
       <FontBrowser
         {...{ session }}
         open={browsing}

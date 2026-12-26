@@ -320,15 +320,19 @@ interface InkFieldProps {
   hint: string;
   value: Colour;
   palette: Palette;
+  /** One of a list, where the colour says enough and its number would say nothing. */
+  plain?: boolean;
   extra?: ReactNode;
   onChange: Change<Colour>;
 }
 
 /** One colour, in a row of its own. */
-export function InkField({ label, hint, value, palette, extra, onChange }: InkFieldProps) {
+export function InkField(props: InkFieldProps) {
+  const { label, hint, value, palette, plain, extra, onChange } = props;
   return (
     <PaintRow
       {...{ label, hint, extra }}
+      plain={plain ?? false}
       chip={paints.paintCss(value, palette)}
       says={paints.colourName(value)}
     >

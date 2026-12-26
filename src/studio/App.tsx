@@ -19,7 +19,7 @@ import {
 import type { DemoId } from '../audio/demos.ts';
 import { writeLength } from '../doc/formats.ts';
 import { LIMITS } from '../doc/read.ts';
-import type { ImageObject } from '../doc/types.ts';
+import type { Doc, ImageObject } from '../doc/types.ts';
 import * as act from '../editor/actions.ts';
 import { boundsOfAll } from '../editor/geometry.ts';
 import { newArt, newImage, newShape, newText, newTexture, placeFor } from '../editor/make.ts';
@@ -227,11 +227,18 @@ export function App({ session, keeper, shelf, came }: Studio) {
   }, [preview]);
 
   const plates = usePlates(view.doc.palette);
-  const wearPreset = ({ name, apply }: Preset) => {
+  /** The last preset, and the sheet as it was with nothing but that done to it. */
+  const [wore, setWore] = useState<{ id: string; doc: Doc } | null>(null);
+  const wearPreset = ({ id, name, apply }: Preset) => {
     setWriting(null);
     editor.edit('Use preset', apply);
+    setWore({ id, doc: editor.doc });
     note(`${name} is on the sheet. Undo brings the last one back.`);
   };
+  // An undo takes it off, a redo puts it on again.
+  const { states } = editor;
+  const at = wore ? states.indexOf(wore.doc) : -1;
+  const worn = wore && at >= 0 && at <= states.indexOf(view.doc) ? wore.id : null;
   const { unit } = view.doc.page;
   const length = useCallback((mm: number) => writeLength(mm, unit), [unit]);
   const [words, say] = useSpoken(editor, length);
@@ -1002,7 +1009,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
               <SideBody part={open.presets ? 'presets' : 'layers'} tabs={!compact}>
                 {open.presets ? (
                   <PresetPanel
-                    {...{ session, shelf, view }}
+                    {...{ session, shelf, view, worn }}
                     ready={!waiting}
                     onUse={wearPreset}
                     onAll={() => setBrowsing(true)}

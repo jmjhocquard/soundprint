@@ -30,7 +30,7 @@ export function FontPicker({ value, other, own, onChange }: FontPickerProps) {
   const about = useHint(hint);
   const beside = useBeside(94);
   return (
-    <div className="pick" data-hint={hint}>
+    <div className="pick font-pick" data-hint={hint}>
       <span id={id} className="pick-label">
         Font
       </span>
@@ -49,7 +49,7 @@ export function FontPicker({ value, other, own, onChange }: FontPickerProps) {
           aria-labelledby={`${id} ${id}-value`}
           aria-describedby={about.id}
         >
-          <span id={`${id}-value`}>{value?.name ?? other}</span>
+          <span id={`${id}-value`}>{value ? <Drawn family={value} /> : other}</span>
           <span className="pick-icon">
             <CaretDownIcon size={12} />
           </span>
@@ -69,16 +69,7 @@ export function FontPicker({ value, other, own, onChange }: FontPickerProps) {
               <Combobox.List className="fonts-list">
                 {(family: CatalogueFamily) => (
                   <Combobox.Item key={family.id} value={family} className="fonts-item">
-                    {family.symbols || isLocal(family.id) ? (
-                      <span>{family.name}</span>
-                    ) : (
-                      <img
-                        src={`${import.meta.env.BASE_URL}fonts/${specimenOf(family)}`}
-                        alt={family.name}
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    )}
+                    <Drawn {...{ family }} later />
                     <Combobox.ItemIndicator>
                       <CheckIcon size={14} />
                     </Combobox.ItemIndicator>
@@ -93,3 +84,16 @@ export function FontPicker({ value, other, own, onChange }: FontPickerProps) {
     </div>
   );
 }
+
+/** The name of a font in its own letters, or in ours where it has none for that. */
+const Drawn = ({ family, later }: { family: CatalogueFamily; later?: boolean }) =>
+  family.symbols || isLocal(family.id) ? (
+    <span>{family.name}</span>
+  ) : (
+    <img
+      src={`${import.meta.env.BASE_URL}fonts/${specimenOf(family)}`}
+      alt={family.name}
+      loading={later ? 'lazy' : 'eager'}
+      decoding="async"
+    />
+  );

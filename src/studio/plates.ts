@@ -22,6 +22,8 @@ export interface Plates {
   registers: readonly [string, string, string];
   /** The one colour that the grey panels take from the sheet. */
   accent: string;
+  /** Words on it, where something chosen is filled with it. */
+  onAccent: string;
   /** What the sheet lies on, and words there. */
   ground: string;
   onGround: string;
@@ -50,7 +52,7 @@ export function platesOf(palette: Palette): Plates {
     (toOklch(paper)[1] >= GREY ? clearOf(paper, SHELL.well, MARKS) : SHELL.ink);
   const ground = groundOf(paper);
   return {
-    ...{ paper, words, accent, ground, onGround: plainOn(ground) },
+    ...{ paper, words, accent, onAccent: plainOn(accent), ground, onGround: plainOn(ground) },
     registers: [register(0), register(1), register(2)],
   };
 }
@@ -72,7 +74,7 @@ function groundOf(paper: string): string {
 }
 
 /** Black or white, whichever reads better there. One of the two always reaches 4.5:1. */
-const plainOn = (ground: string): string =>
+export const plainOn = (ground: string): string =>
   contrast('#000000', ground) >= contrast('#ffffff', ground) ? '#000000' : '#ffffff';
 
 /** The same hue, as much darker or lighter as it takes to stand out from the ground. */
