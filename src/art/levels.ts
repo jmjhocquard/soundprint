@@ -33,13 +33,14 @@ export function threeRegisters(
   const parts = (id: 'low' | 'middle' | 'high') => {
     const read = FEATURES[id].read(passage);
     const reads = Math.max(1, Math.round(STEPS / count));
-    const levels = Float32Array.from({ length: count }, (_, i) => {
+    // In full, for a rounded one would move marks of older sheets by a hair.
+    const levels = Float64Array.from({ length: count }, (_, i) => {
       let sum = 0;
       for (let r = 0; r < reads; r++) sum += read((i + (r + 0.5) / reads) / count);
       return sum / reads;
     });
     if (reading.even) evenOut(levels, count, reading.even);
-    return levels.map((level) => shaped(Math.min(1, level), reading));
+    return Float32Array.from(levels, (level) => shaped(Math.min(1, level), reading));
   };
   return [parts('low'), parts('middle'), parts('high')];
 }

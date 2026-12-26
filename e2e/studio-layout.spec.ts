@@ -43,7 +43,10 @@ test('shows the sheet in every layout, and takes the one that is chosen', async 
 
 test('leaves everything where it is when nothing arranges it any more', async ({ studio }) => {
   await openLayouts(studio);
-  await layouts(studio).getByRole('button', { name: 'By hand' }).click();
+  const byHand = layouts(studio).getByRole('button', { name: 'By hand' });
+  await byHand.click();
+  // Chosen, it is the other way round from the rest, so its words have to change with its ground.
+  await expect(byHand).toHaveCSS('background-color', 'rgb(22, 22, 22)');
   await studio.keyboard.press('Escape');
   await settled(studio);
   const doc = await documentOf(studio);

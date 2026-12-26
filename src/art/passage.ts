@@ -366,7 +366,7 @@ const BACKGROUND = 0.12;
  * played in it and not a hole between two blocks. What stands out within a
  * stretch still does.
  */
-export function evenOut(values: Float32Array, columns: number, share: number): void {
+export function evenOut(values: Float32Array | Float64Array, columns: number, share: number): void {
   const peaks = new Float32Array(columns);
   for (let i = 0; i < values.length; i++) {
     const c = i % columns;

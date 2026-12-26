@@ -45,8 +45,8 @@ test('finds presets by words and by what they are made of', async ({ studio }) =
   await expect(cards(studio)).toHaveCount(gallery);
   await browser(studio).getByRole('combobox', { name: 'Colour' }).click();
   await studio.getByRole('option', { name: 'Dark paper' }).click();
-  await expect(cards(studio)).toHaveCount(1);
-  await expect(card(studio, 'black-room')).toBeVisible();
+  await expect(cards(studio)).toHaveCount(2);
+  for (const id of ['black-room', 'root-note']) await expect(card(studio, id)).toBeVisible();
   await search(studio).fill('no such thing');
   await expect(browser(studio).getByText('No preset fits all of this.')).toBeVisible();
   await browser(studio).getByRole('button', { name: 'Show all presets' }).click();
