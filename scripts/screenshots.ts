@@ -46,7 +46,8 @@ async function settled(page: Page): Promise<void> {
     const samples = [...document.querySelectorAll<HTMLElement>('canvas[data-state]')];
     const seen = samples.filter((one) => {
       const { top, bottom } = one.getBoundingClientRect();
-      return bottom > 0 && top < innerHeight;
+      const list = one.closest('.preset-panel-list')?.getBoundingClientRect();
+      return bottom > (list?.top ?? 0) && top < (list?.bottom ?? innerHeight);
     });
     return (
       document.querySelector('main')?.getAttribute('aria-busy') === 'false' &&
@@ -134,7 +135,7 @@ async function together(page: Page, pictures: readonly Buffer[]): Promise<Buffer
       const rows = Math.ceil(images.length / across);
       canvas.height = rows * high + (rows + 1) * gap;
       const context = canvas.getContext('2d') as CanvasRenderingContext2D;
-      context.fillStyle = '#c4c7c1';
+      context.fillStyle = '#cfcfcd';
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.imageSmoothingQuality = 'high';
       images.forEach((image, i) => {
