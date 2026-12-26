@@ -224,7 +224,7 @@ export function setSizing(
       ? { mode }
       : mode === 'box'
         ? { mode, down: 'start', overflow: 'show' }
-        : { mode, lines };
+        : { mode, lines, careful: true };
   // A fitted text has a size that only its box knew.
   const size = sizing.mode === 'fit' && block?.lines.length ? block.size : object.style.size;
   return { ...setStyle(object, { size }), sizing: next };

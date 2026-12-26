@@ -36,7 +36,7 @@ export function openingDoc(): Doc {
   });
   const sheet = headland.apply(plain);
   const { id, paper, inks } = sky;
-  const layout = sheet.layout && { ...sheet.layout, artist: 2.2, rules: 2 };
+  const layout = sheet.layout && { ...sheet.layout, artist: 2.2, rules: 3 };
   return { ...sheet, palette: { id, paper, inks }, layout, objects: inOrder(sheet.objects) };
 }
 

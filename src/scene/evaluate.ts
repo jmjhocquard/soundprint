@@ -29,7 +29,13 @@ import type {
   ShapeObject,
   TextObject,
 } from '../doc/types.ts';
-import { layOutText, type TextBlock, type TextRequest, type Typefaces } from '../text/layout.ts';
+import {
+  layOutText,
+  type TextBlock,
+  type TextRequest,
+  type Typefaces,
+  unset,
+} from '../text/layout.ts';
 import { runsOn } from '../text/shape.ts';
 import { type Matrix, matrixOf, times } from './matrix.ts';
 import { shapeOutline, textOutline } from './outline.ts';
@@ -246,7 +252,7 @@ export function evaluate(doc: Doc, resources: Resources): Evaluated {
     const look = { ...object.style, ...style };
     const words = filled(text ?? object.text);
     const block = setText({ text: words, style: look, sizing, width, height }, faces);
-    if (block.lines.length === 0 && faces.cuts(look, words).length === 0) unmeasured.add(object.id);
+    if (unset(words, look, faces)) unmeasured.add(object.id);
     return block;
   };
 

@@ -3,7 +3,7 @@ import { fromClassic } from '../doc/classic.ts';
 import { LIMITS, readDocText } from '../doc/read.ts';
 import type { Doc } from '../doc/types.ts';
 import { walk } from '../editor/tree.ts';
-import { LOCAL } from '../fonts/local.ts';
+import { isLocal } from '../fonts/local.ts';
 import { decodeSettings } from '../v1/settings.ts';
 import { assetsOf, soundsOf } from './files.ts';
 
@@ -102,7 +102,7 @@ export async function linkTo(doc: Doc): Promise<Link> {
     pictures: assetsOf(one.objects).length > 0,
     sound: soundsOf(one).length > 0,
     fonts: [...walk(one.objects)].some(
-      ({ object }) => object.kind === 'text' && object.style.font.startsWith(LOCAL),
+      ({ object }) => object.kind === 'text' && isLocal(object.style.font),
     ),
     series: (series?.sheets.length ?? 0) > 0,
   };

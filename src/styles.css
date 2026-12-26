@@ -288,15 +288,6 @@ button:disabled {
 
 /* -------------------------------------------------------------- Inspector */
 
-.group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap);
-}
-.group h2 {
-  font-size: 13px;
-  font-weight: 600;
-}
 .info {
   /*
    * Always the same height. If a longer hint made it grow, the panel above would
@@ -1083,10 +1074,7 @@ input[type="text"]:focus-visible {
   }
   .forms-item[data-highlighted],
   .fonts-item[data-highlighted],
-  .browser-row[aria-selected="true"],
-  .browser-shelf[aria-pressed="true"],
   .layer[data-chosen],
-  .dock button[aria-pressed="true"],
   .splitter:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: -2px;

@@ -74,7 +74,7 @@ jobs:
         run: |
           # A mirror that stops answering would otherwise hold the job until it is given up.
           for attempt in 1 2 3; do
-            timeout 120 sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 install -y \
+            sudo timeout 120 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 install -y \
               --no-install-recommends pulseaudio pulseaudio-utils poppler-utils ffmpeg && break
           done
           pulseaudio --start --exit-idle-time=-1

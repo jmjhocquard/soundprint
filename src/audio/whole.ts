@@ -116,29 +116,79 @@ function flac(view: DataView): Stated | null {
 
 /** How far from the end the last frame can begin. Larger ones are allowed, but nobody makes them. */
 const FARTHEST = 1 << 19;
+/** What a frame can say about its rate and its samples, in the place of the head of the file. */
+const RATES = [
+  ...[0, 88_200, 176_400, 192_000, 8000, 16_000, 22_050, 24_000, 32_000, 44_100, 48_000, 96_000],
+];
+const DEPTHS = [0, 8, 12, -1, 16, 20, 24, 32];
+
+/**
+ * Which sample a frame begins with, if one begins here. Sound that is packed
+ * holds every pattern sooner or later, so all of what is said has to fit.
+ */
+function frameAt(view: DataView, at: number): number | null {
+  if (view.getUint8(at) !== 0xff || view.getUint8(at + 1) >> 1 !== 0x7c) return null;
+  const [block, rate] = [view.getUint8(at + 2) >> 4, view.getUint8(at + 2) & 15];
+  const [sides, depth] = [view.getUint8(at + 3) >> 4, (view.getUint8(at + 3) >> 1) & 7];
+  if (block === 0 || rate === 15 || sides > 10 || view.getUint8(at + 3) & 1) return null;
+  // The head of the file: 20 bits of rate, 3 of channels and 5 of depth, both less one.
+  const head = view.getUint32(18);
+  if (rate > 0 && rate < 12 && RATES[rate] !== head >>> 12) return null;
+  if ((sides < 8 ? sides : 1) !== ((head >>> 9) & 7)) return null;
+  if (depth > 0 && DEPTHS[depth] !== ((head >>> 4) & 31) + 1) return null;
+  // A number of one to seven bytes, written as in UTF-8.
+  const lead = view.getUint8(at + 4);
+  const ones = Math.clz32(~(lead << 24));
+  if (ones === 1 || ones > 7) return null;
+  const length = ones || 1;
+  const more = (block === 6 ? 1 : block === 7 ? 2 : 0) + (rate === 12 ? 1 : rate > 12 ? 2 : 0);
+  const check = at + 4 + length + more;
+  if (check >= view.byteLength) return null;
+  let number = ones ? lead & (0x7f >> ones) : lead;
+  for (let i = 1; i < length; i++) {
+    const next = view.getUint8(at + 4 + i);
+    if (next >> 6 !== 2) return null;
+    number = number * 64 + (next & 63);
+  }
+  if (crc8(view, at, check) !== view.getUint8(check)) return null;
+  // Frames of one size are counted. Those of many sizes say their first sample.
+  const counted = (view.getUint8(at + 1) & 1) === 0;
+  return counted ? number * view.getUint16(8) : number;
+}
 
 /** Where the last frame of a FLAC begins, and which sample it begins with. */
 function lastFrame(view: DataView): { at: number; first: number } | null {
-  const end = Math.max(42, view.byteLength - FARTHEST);
+  let start = 4;
+  for (let last = false; !last; ) {
+    const block = view.getUint32(start);
+    last = block >>> 31 === 1;
+    start += 4 + (block & 0xffffff);
+  }
+  const end = Math.max(start, view.byteLength - FARTHEST);
   for (let at = view.byteLength - 6; at >= end; at--) {
-    if (view.getUint8(at) !== 0xff || view.getUint8(at + 1) >> 1 !== 0x7c) continue;
-    // A number of one to seven bytes, written as in UTF-8.
-    const lead = view.getUint8(at + 4);
-    const ones = Math.clz32(~(lead << 24));
-    if (ones === 1 || ones > 7) continue;
-    const length = ones || 1;
-    const [block, rate] = [view.getUint8(at + 2) >> 4, view.getUint8(at + 2) & 15];
-    const more = (block === 6 ? 1 : block === 7 ? 2 : 0) + (rate === 12 ? 1 : rate > 12 ? 2 : 0);
-    const check = at + 4 + length + more;
-    if (block === 0 || rate === 15 || check >= view.byteLength) continue;
-    if (crc8(view, at, check) !== view.getUint8(check)) continue;
-    let number = ones ? lead & (0x7f >> ones) : lead;
-    for (let i = 1; i < length; i++) number = number * 64 + (view.getUint8(at + 4 + i) & 63);
-    // Frames of one size are counted. Those of many sizes say their first sample.
-    const counted = (view.getUint8(at + 1) & 1) === 0;
-    return { at, first: counted ? number * view.getUint16(8) : number };
+    const first = frameAt(view, at);
+    // Only where another frame ends, whose checksum says so, does this one begin.
+    if (first !== null && (at === start || endsFrame(view, start, at))) return { at, first };
   }
   return null;
+}
+
+function endsFrame(view: DataView, start: number, end: number): boolean {
+  if (end - 2 < start) return false;
+  const sum = view.getUint16(end - 2);
+  for (let at = end - 8; at >= Math.max(start, end - FARTHEST); at--) {
+    if (frameAt(view, at) !== null && crc16(view, at, end - 2) === sum) return true;
+  }
+  return false;
+}
+
+function crc16(view: DataView, from: number, to: number): number {
+  let sum = 0;
+  for (let at = from; at < to; at++) {
+    sum ^= view.getUint8(at) << 8;
+    for (let bit = 0; bit < 8; bit++) sum = ((sum << 1) ^ (sum & 0x8000 ? 0x8005 : 0)) & 0xffff;
+  }
+  return sum;
 }
 
 function crc8(view: DataView, from: number, to: number): number {
@@ -169,11 +219,18 @@ export function mendedFlac(file: ArrayBuffer): ArrayBuffer | null {
   return mended;
 }
 
+/** “OggS” */
+const OGGS = 0x4f676753;
+
 function ogg(view: DataView): Stated {
+  const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
   let last = 0;
   for (let at = 0; at + 27 <= view.byteLength; ) {
-    if (text(view, at, 4) !== 'OggS') {
-      at++;
+    if (view.getUint32(at) !== OGGS) {
+      // An unfinished download can end in millions of zeros.
+      const next = bytes.indexOf(0x4f, at + 1);
+      if (next < 0) break;
+      at = next;
       continue;
     }
     last = view.getUint8(at + 5);

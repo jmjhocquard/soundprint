@@ -82,6 +82,11 @@ describe('the layouts', () => {
       if (!title || title.hidden || !block || title.place.turn !== 0) continue;
       const foot = title.place.y - title.place.height / 2 + block.height + block.depth;
       expect(foot, id).toBeLessThanOrEqual(100);
+      // What was printed by 2.0 stays where it was.
+      const old = { ...banner, layout: { ...(banner.layout as LayoutChoice), rules: 2 } };
+      if (id === 'plate') {
+        expect(seen(old).objects.get('title')?.place.y).toBeGreaterThan(title.place.y);
+      }
     }
   });
 
@@ -92,7 +97,7 @@ describe('the layouts', () => {
     for (const { id: layout } of LAYOUTS) {
       for (const wide of [false, true]) {
         let doc = laid({ ...titled(long), layout: null }, layout);
-        expect(doc.layout?.rules).toBe(2);
+        expect(doc.layout?.rules).toBe(3);
         if (wide) doc = pages.turnPage(doc, see(doc), 'reflow');
         const block = see(doc).blocks.get('title');
         if (!block?.lines.length) continue;

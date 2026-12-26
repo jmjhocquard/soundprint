@@ -880,7 +880,7 @@ input[aria-invalid="true"] {
 .layouts > .popup-top .button:not(.button-bare) {
   background: var(--well);
 }
-.layouts-top .button[aria-pressed="true"] {
+.layouts > .popup-top .button[aria-pressed="true"] {
   color: var(--panel);
   background: var(--ink);
 }

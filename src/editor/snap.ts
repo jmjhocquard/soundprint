@@ -1,4 +1,4 @@
-import type { Doc, Leaf } from '../doc/types.ts';
+import type { Doc } from '../doc/types.ts';
 import type { Evaluated } from '../scene/evaluate.ts';
 import { type Edges, edgesOf } from './geometry.ts';
 
@@ -282,7 +282,3 @@ export function distributeBy(parts: readonly Edges[], axis: Axis): number[] {
   }
   return steps;
 }
-
-/** Bounds of whole objects as they are seen, for aligning groups as one thing. */
-export const seenLeaves = (leaves: readonly Leaf[], { objects }: Evaluated): Leaf[] =>
-  leaves.map((leaf) => objects.get(leaf.id) ?? leaf).filter(({ hidden }) => !hidden);

@@ -495,10 +495,10 @@ export class Extractor {
   }
 }
 
-/** Measures whole channels at once. The import path streams the same steps. */
 /** Far over the largest whole number that a sample can be. Some programs write those as they are. */
 const ABSURD = 1e10;
 
+/** Measures whole channels at once. The import path streams the same steps. */
 export function extract(channels: readonly Float32Array[], rate: number): SoundMap {
   const frames = channels.reduce((most, data) => Math.max(most, data.length), 0);
   const extractor = new Extractor(frames, channels.length, rate);

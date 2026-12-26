@@ -12,7 +12,6 @@ const BY_SCRIPT: Readonly<Record<string, readonly string[]>> = {
   Hebr: ['noto-sans-hebrew'],
   Taml: ['noto-sans-tamil'],
   Thai: ['noto-sans-thai'],
-  ...{ Hani: [], Hira: [], Kana: [] },
 };
 
 const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;

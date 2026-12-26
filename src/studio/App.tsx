@@ -37,6 +37,7 @@ import { download } from './download.ts';
 import { Export } from './Export.tsx';
 import { Film } from './Film.tsx';
 import {
+  AUDIO_FILES,
   DOC_ENDING,
   docFile,
   isAudio,
@@ -85,7 +86,6 @@ import { useShape, useWindow } from './useShape.ts';
 import { useSights } from './useSights.ts';
 import { useSpoken } from './useSpoken.ts';
 
-/** What a drag can line up with. */
 /** What a link cannot carry. */
 const LEFT: Record<Left, string> = {
   pictures: 'your pictures',
@@ -94,6 +94,7 @@ const LEFT: Record<Left, string> = {
   series: 'the other sheets of the series',
 };
 
+/** What a drag can line up with. */
 const SNAPS = [
   ['sheet', 'Sheet and margins'],
   ['guides', 'Guides'],
@@ -957,7 +958,7 @@ export function App({ session, keeper, shelf, came }: Studio) {
         ref={tape}
         type="file"
         hidden
-        accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm,.aif,.aiff,.aifc"
+        accept={AUDIO_FILES}
         aria-label="Audio file"
         onChange={({ target }) => {
           const [file] = target.files ?? [];

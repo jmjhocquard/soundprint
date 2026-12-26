@@ -432,7 +432,7 @@ class DocReader {
     const title = fields.number('title', 0.02, 4, 1);
     const caption = fields.number('caption', 0.001, 0.2, 0.0165);
     const artist = fields.maybe('artist', () => fields.number('artist', 1, 4, 1));
-    const rules = fields.maybe('rules', () => fields.number('rules', 2, 2, 2));
+    const rules = fields.maybe('rules', () => fields.number('rules', 2, 3, 2));
     fields.done();
     if (layoutOf(id)) return { id, title, caption, ...present({ artist, rules }) };
     fields.note('id', 'Unknown layout. Objects stay where they were last.');
@@ -860,6 +860,7 @@ class DocReader {
         ...present({
           exact: fields.maybe('exact', () => fields.boolean('exact')),
           even: fields.maybe('even', () => fields.boolean('even')),
+          careful: fields.maybe('careful', () => fields.boolean('careful')),
         }),
       };
     };

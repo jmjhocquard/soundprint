@@ -11,6 +11,7 @@ import { type ReactNode, useRef } from 'react';
 import { Button } from './controls.tsx';
 import type { Drawable, Tool } from './hand.ts';
 import { TOOL_KEYS } from './keys.ts';
+import { Item } from './MenuItem.tsx';
 
 const TOOLS: readonly { id: Tool; name: string; icon: ReactNode }[] = [
   { id: 'select', name: 'Select', icon: <CursorIcon size={18} /> },
@@ -58,17 +59,11 @@ export const AddMenu = ({ onAdd, onPicture, onTexture }: AddMenuProps) => (
       <Menu.Positioner className="popup-positioner" side="top" sideOffset={6} align="end">
         <Menu.Popup className="popup menu menu-narrow">
           {THINGS.map(({ id, name }) => (
-            <Menu.Item key={id} className="menu-item menu-item-plain" onClick={() => onAdd(id)}>
-              {name}
-            </Menu.Item>
+            <Item key={id} name={name} onClick={() => onAdd(id)} />
           ))}
           <Menu.Separator className="menu-separator" />
-          <Menu.Item className="menu-item menu-item-plain" onClick={onPicture}>
-            Picture
-          </Menu.Item>
-          <Menu.Item className="menu-item menu-item-plain" onClick={onTexture}>
-            Texture
-          </Menu.Item>
+          <Item name="Picture" onClick={onPicture} />
+          <Item name="Texture" onClick={onTexture} />
         </Menu.Popup>
       </Menu.Positioner>
     </Menu.Portal>

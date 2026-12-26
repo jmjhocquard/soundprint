@@ -1,4 +1,4 @@
-import { type Triple, toHex } from '../doc/colour.ts';
+import { gamma, type Triple, toHex } from '../doc/colour.ts';
 
 /** Colours of an Adobe Swatch Exchange file. */
 export interface SwatchGroup {
@@ -10,8 +10,6 @@ const GROUP = 0xc001;
 const GROUP_END = 0xc002;
 const COLOUR = 0x0001;
 const MOST = 2000;
-
-const gamma = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
 
 /** CIE Lab as Adobe writes it, for the light of a print shop (D50), as the screen shows it. */
 function fromLab([L, a, b]: Triple): Triple {

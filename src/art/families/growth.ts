@@ -47,7 +47,7 @@ export const growth: Family = {
     {
       id: 'reach',
       label: 'Reach',
-      min: 2,
+      min: 3,
       max: 30,
       step: 1,
       hint: 'From how far a root is drawn to a sound. Far ones grow long and bare.',
@@ -263,7 +263,7 @@ interface Knot {
  * it. A place that was reached is used up.
  */
 function drawRoots(input: ArtInput, frame: Frame) {
-  const { passage, reading, ink: inkOf, seed } = input;
+  const { passage, reading, seed } = input;
   const get = reader(input.params);
   const random = createRandom(seed ^ 0x6f0075);
   const grid = passage.whole.grid(256, 64, reading, 0.004, 0.02);
@@ -381,16 +381,15 @@ function drawRoots(input: ArtInput, frame: Frame) {
     }
     tip = from_;
   }
-  return thicken(input, frame, knots, now, inkOf);
+  return thicken(input, frame, knots, now);
 }
 
 /** Roots as outlines, each as thick as all that hangs on it asks for. */
 function thicken(
-  { params, passage }: ArtInput,
+  { params, passage, ink: inkOf }: ArtInput,
   frame: Frame,
   knots: Knot[],
   grid: { at(u: number, v: number): number },
-  inkOf: ArtInput['ink'],
 ) {
   const get = reader(params);
   const children: number[][] = knots.map(() => []);

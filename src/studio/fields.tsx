@@ -49,6 +49,8 @@ export function Num({
   const id = useId();
   const about = useHint(hint);
   const [draft, setDraft] = useState<number | null | undefined>(undefined);
+  /** The press that is under way is what brought the focus here. */
+  const fresh = useRef(false);
   const bounds = { ...(min !== undefined && { min }), ...(max !== undefined && { max }) };
   return (
     <div className="num" data-hint={hint} data-sign={sign !== undefined || undefined}>
@@ -93,6 +95,16 @@ export function Num({
           aria-describedby={about.id}
           placeholder={value === null ? 'Mixed' : ''}
           onFocus={({ target }) => target.select()}
+          onPointerDown={({ currentTarget }) => {
+            fresh.current = document.activeElement !== currentTarget;
+          }}
+          onMouseUp={(event) => {
+            const { selectionStart, selectionEnd, value: text } = event.currentTarget;
+            // All of the number was selected. Safari would put a caret there where the press ends.
+            const all = selectionStart === 0 && selectionEnd === text.length;
+            if (fresh.current && all) event.preventDefault();
+            fresh.current = false;
+          }}
           onGiveUp={() => setDraft(undefined)}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;

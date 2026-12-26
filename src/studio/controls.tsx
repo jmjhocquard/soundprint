@@ -460,12 +460,3 @@ export function Button({
     </button>
   );
 }
-
-export function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="group" aria-label={title}>
-      <h2>{title}</h2>
-      {children}
-    </section>
-  );
-}

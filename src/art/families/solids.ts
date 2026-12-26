@@ -112,7 +112,9 @@ function drawCubes(input: ArtInput, frame: Frame) {
   const get = reader(input.params);
   const tops = Math.round(get('tops'));
   // A strip is half a cube wide. Its triangles are half an edge high.
-  const strips = Math.round(get('across')) * 2;
+  // A long band would take thousands of cubes too small to see, so there they stay larger.
+  const room = Math.max(4, Math.floor((90 * frame.short) / frame.long));
+  const strips = 2 * Math.min(Math.round(get('across')), room);
   const across = Math.max(4, Math.round((strips * frame.width) / frame.short / 2) * 2);
   const wide = frame.width / across;
   const edge = wide / Math.cos(Math.PI / 6);

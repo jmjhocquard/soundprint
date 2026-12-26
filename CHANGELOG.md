@@ -29,8 +29,9 @@
 
 ### Fixed
 
-- **Words in any script are printed.** Characters that a font lacks came out as crossed boxes. They now come from another font, as 2.0 had promised, and the panels say so when no font has one. Long titles in Japanese, Chinese or Thai are broken without a hyphen.
-- Leaving a number field no longer rounds the number, and with it takes the object out of its layout. A decimal comma counts as a point: 12,5 was read as 125. Escape gives back the number there was.
+- **Words in any script are printed.** Characters that a font lacks came out as crossed boxes. They now come from another font, as 2.0 had promised, and the panels say so when no font has one. Long titles in Japanese, Chinese or Thai are broken without a hyphen, and long Arabic words are not broken at all. Sheets made with 2.0 keep their lines.
+- Letters that hang below the line, such as g and y, stay on low sheets like banners in new layouts.
+- Leaving a number field no longer rounds the number, and with it takes the object out of its layout. A decimal comma counts as a point: 12,5 was read as 125. Escape gives back the number there was. In Safari a click selects the whole number, as it does elsewhere.
 - Locked objects stay where they are when others are aligned, spaced or flipped.
 - Shortcuts work on Cyrillic and other keyboards without Latin letters, and brackets on keyboards that need AltGr for them.
 - Opening a palette file no longer pushes out palettes that were saved.

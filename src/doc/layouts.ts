@@ -11,10 +11,11 @@ export interface LayoutSpec {
   arrange(desk: Desk): void;
 }
 
-/** The seven layouts of 1.x. Their proportions are pinned by `tests/fixtures/sheets-1.1.jsonl`. */
-/** How far tails that hang into the margin have to be lifted so that they stay on the sheet. */
-const outOf = ({ depth }: { depth: number }, margin: number) => Math.max(0, depth - margin * 0.9);
+/** How far a title has to be lifted whose tails would hang over the edge of a low sheet. */
+const outOf = ({ careful, margin }: Desk, { depth }: { depth: number }) =>
+  careful && depth > margin ? depth - margin * 0.9 : 0;
 
+/** The seven layouts of 1.x. Their proportions are pinned by `tests/fixtures/sheets-1.1.jsonl`. */
 const CLASSIC: readonly LayoutSpec[] = [
   {
     id: 'plate',
@@ -34,7 +35,7 @@ const CLASSIC: readonly LayoutSpec[] = [
         );
         desk.art({ x: margin, y: margin, width: artWidth, height: height - margin * 2 });
         desk.stack(desk.captions, x, margin + cap, room);
-        if (title) desk.title(title, x, height - margin - title.height - outOf(title, margin));
+        if (title) desk.title(title, x, height - margin - title.height - outOf(desk, title));
         return;
       }
       const title = desk.fit({ width: width - margin * 2, height: height * 0.17, lines: 2 });
@@ -125,7 +126,7 @@ const CLASSIC: readonly LayoutSpec[] = [
       if (!wide && beside < size * 12) {
         desk.row(margin, margin + cap + desk.rowLift(across), across);
       } else desk.stack(desk.captions, margin, (wide ? margin : y) + cap, beside);
-      if (title) desk.title(title, margin, height - margin - title.height - outOf(title, margin));
+      if (title) desk.title(title, margin, height - margin - title.height - outOf(desk, title));
     },
   },
   {

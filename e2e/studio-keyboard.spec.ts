@@ -245,7 +245,12 @@ for (const [width, height] of [
     for (const key of ['Tab', 'Shift+Tab']) {
       for (let i = 0; i < 40; i++) {
         await studio.keyboard.press(key);
-        const stop = await look();
+        let stop = await look();
+        // WebKit scrolls to a field a moment after it has the focus.
+        for (let wait = 0; stop && !stop.seen && wait < 5; wait++) {
+          await studio.waitForTimeout(100);
+          stop = await look();
+        }
         if (stop) stops.set(`${key}: ${stop.name}`, stop.seen);
       }
     }

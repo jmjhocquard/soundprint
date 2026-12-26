@@ -55,6 +55,32 @@ describe('whether a file is all there', () => {
     }
   });
 
+  it('is not taken in by packed sound that looks like the head of a frame', () => {
+    const file = read('tone.flac');
+    const bytes = new Uint8Array(file);
+    // A copy of the third frame's head, with its right checksum, near the end of the last one.
+    const heads: number[] = [];
+    for (let at = 42; at < bytes.length - 6; at++) {
+      if (bytes[at] === 0xff && bytes[at + 1] === 0xf8 && bytes[at + 4] === heads.length) {
+        heads.push(at);
+      }
+    }
+    expect(heads.length).toBeGreaterThan(5);
+    const forged = bytes.slice();
+    forged.set(bytes.slice(heads[2], (heads[2] as number) + 8), bytes.length - 40);
+    expect(statedBy(forged.buffer)).toEqual({ seconds: 4, cut: false });
+    expect(mendedFlac(forged.buffer)).toBeNull();
+  });
+
+  it('gives up at once on an Ogg that ends in nothing', () => {
+    const whole = new Uint8Array(read('tone.ogg'));
+    const padded = new Uint8Array(60_000_000);
+    padded.set(whole);
+    const started = performance.now();
+    expect(statedBy(padded.buffer)?.cut).toBe(false);
+    expect(performance.now() - started).toBeLessThan(1500);
+  });
+
   it('does not take a size that a recorder left open for a cut', () => {
     for (const size of [0, 0x7fffffff, 0xffffffff]) {
       const wav = encodeWav([new Float32Array(8000)], 8000);
@@ -120,6 +146,22 @@ describe('an AIFF', () => {
       32: (i: number) => view.getFloat32(i * 4, true),
     }[bits];
     for (let i = 1; i < 6000; i += 7) expect(at(i)).toBeCloseTo(tone(i / 22_050), 3);
+  });
+
+  it('can have its samples before what says how to read them', () => {
+    const file = new Uint8Array(read('tone.aiff'));
+    const view = new DataView(file.buffer);
+    const chunks: Uint8Array[] = [];
+    for (let at = 12; at + 8 <= file.length; ) {
+      const size = view.getUint32(at + 4);
+      const next = at + 8 + size + (size % 2);
+      chunks.push(file.slice(at, next));
+      at = next;
+    }
+    const other = new Uint8Array(
+      [file.slice(0, 12), ...chunks.reverse()].flatMap((part) => [...part]),
+    );
+    expect(wavOfAiff(other.buffer)).toEqual(wavOfAiff(file.buffer));
   });
 
   it('is left alone when it is packed, or is something else', () => {

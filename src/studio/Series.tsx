@@ -33,7 +33,14 @@ import { Button, onSinglePress, Toggle } from './controls.tsx';
 import { sizeOf, TROUBLES } from './Documents.tsx';
 import { download } from './download.ts';
 import { Pick } from './fields.tsx';
-import { exportFailure, FILE_KINDS, type FileKind, pngChoices, stemOf } from './files.ts';
+import {
+  AUDIO_FILES,
+  exportFailure,
+  FILE_KINDS,
+  type FileKind,
+  pngChoices,
+  stemOf,
+} from './files.ts';
 import type { Keeper } from './keeper.ts';
 import { Item } from './MenuItem.tsx';
 import { SheetSample } from './SheetSample.tsx';
@@ -51,7 +58,6 @@ interface SeriesProps {
   onOpen(open: boolean): void;
   /** Opens a kept document in the place of this one. */
   onPick(id: string): void;
-  /** It was closed while files were being made, which ends that. */
   /** What became of the work that was still going on when this was closed. */
   onStop(says: string): void;
   /** Is given what takes files that are dropped on the page. */
@@ -309,7 +315,7 @@ function Board(props: BoardProps) {
           type="file"
           hidden
           multiple
-          accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm,.aif,.aiff,.aifc"
+          accept={AUDIO_FILES}
           aria-label="Audio files of the series"
           onChange={({ target }) => {
             const files = [...(target.files ?? [])];

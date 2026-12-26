@@ -26,6 +26,8 @@ export function wavOfAiff(file: ArrayBuffer): ArrayBuffer | null {
     );
   if (file.byteLength < 12 || tag(0) !== 'FORM' || !['AIFF', 'AIFC'].includes(tag(8))) return null;
   let format: { channels: number; bytes: number; rate: number; kind: string } | null = null;
+  /** The samples can stand before what says how to read them. */
+  let samples: { from: number; end: number } | null = null;
   for (let at = 12; at + 8 <= file.byteLength; ) {
     const size = view.getUint32(at + 4);
     const body = at + 8;
@@ -38,18 +40,18 @@ export function wavOfAiff(file: ArrayBuffer): ArrayBuffer | null {
       };
     }
     if (tag(at) === 'SSND' && body + 8 <= file.byteLength) {
-      const kind = format && KINDS[format.kind];
-      if (!format || !kind || format.channels === 0 || !(format.rate > 0)) return null;
-      if (kind.float ? ![4, 8].includes(format.bytes) : format.bytes < 1 || format.bytes > 4) {
-        return null;
-      }
-      const from = body + 8 + view.getUint32(body);
       const end = Math.min(body + size, file.byteLength);
-      return written(new Uint8Array(file, 0, end), Math.min(from, end), format, kind);
+      samples = { from: Math.min(body + 8 + view.getUint32(body), end), end };
     }
+    if (format && samples) break;
     at = body + size + (size % 2);
   }
-  return null;
+  const kind = format && KINDS[format.kind];
+  if (!samples || !format || !kind || format.channels === 0 || !(format.rate > 0)) return null;
+  if (kind.float ? ![4, 8].includes(format.bytes) : format.bytes < 1 || format.bytes > 4) {
+    return null;
+  }
+  return written(new Uint8Array(file, 0, samples.end), samples.from, format, kind);
 }
 
 function written(

@@ -104,8 +104,10 @@ export class Desk {
   readonly facts: readonly Caption[];
   readonly bleed: number;
   readonly patches = new Map<string, Patch>();
-  /** Whether the sheet follows the proportions of this version, and not those of 1.x. */
+  /** Whether the sheet follows the proportions of 2.0, and not those of 1.x. */
   readonly modern: boolean;
+  /** Whether it follows those of 2.1 as well. */
+  readonly careful: boolean;
   readonly #set: SetText;
   readonly #share: number;
   readonly #title: TextObject | null;
@@ -130,6 +132,7 @@ export class Desk {
     this.#share = Math.max(0.05, Math.min(1, doc.layout?.title ?? 1));
     this.#set = set;
     this.modern = (doc.layout?.rules ?? 1) >= 2;
+    this.careful = (doc.layout?.rules ?? 1) >= 3;
     const texts = objects.filter(
       (object): object is TextObject =>
         object.kind === 'text' && !object.hidden && filled(object.text).trim() !== '',
@@ -208,7 +211,12 @@ export class Desk {
   }
 
   #fitted(lines: number): Extract<Sizing, { mode: 'fit' }> {
-    return { mode: 'fit', lines, ...(this.modern && { even: true }) };
+    return {
+      mode: 'fit',
+      lines,
+      ...(this.modern && { even: true }),
+      ...(this.careful && { careful: true }),
+    };
   }
 
   /**

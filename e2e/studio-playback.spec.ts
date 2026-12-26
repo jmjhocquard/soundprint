@@ -132,7 +132,7 @@ test('looks closer at the sound, and keeps the playhead in sight', async ({ stud
   await closer.click();
   await closer.click();
   await expect.poll(async () => (await facts()).times).toBeGreaterThan(7.8);
-  expect(await facts()).toMatchObject({ fits: true, head: true });
+  await expect.poll(facts).toMatchObject({ fits: true, head: true });
   await expect(closer).toBeDisabled();
 
   // The page turns when the playhead leaves it.

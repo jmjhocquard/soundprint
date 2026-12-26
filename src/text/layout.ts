@@ -88,7 +88,7 @@ const LONG_WORD = 13;
 const LONG_DENSE = 6;
 const MOST_PARTS = 24;
 /** Broken without a sign. */
-const UNHYPHENATED = /[\p{Script=Hangul}\p{Script=Hebrew}]$/u;
+const UNHYPHENATED = /[-_./\p{Script=Hangul}\p{Script=Hebrew}]$/u;
 /** Up to here every way to break a text is tried with its real widths. */
 const FEW = { words: 40, letters: 600 };
 const FEW_TO_EVEN = { words: 60, letters: 1200 };
@@ -148,9 +148,16 @@ class Setter {
   }
 }
 
+/** Whether words cannot be set yet, because one of their fonts is not there. */
+export const unset = (text: string, style: TextStyle, faces: Typefaces): boolean =>
+  text.trim() !== '' && faces.cuts(style, printed(text, style)).length === 0;
+
+/** The letters that are printed of a text. */
+const printed = (text: string, style: TextStyle) => applyCase(text.normalize('NFC'), style.case);
+
 /** Sets a text in its box. The same request always gives the same block. */
 export function layOutText(request: TextRequest, faces: Typefaces): TextBlock {
-  const text = applyCase(request.text.normalize('NFC'), request.style.case);
+  const text = printed(request.text, request.style);
   const setter = new Setter(request.style, faces, text);
   const box = { width: request.width, height: request.height };
   if (setter.cuts.length === 0 || !text.trim()) {
@@ -193,7 +200,7 @@ function fitted(
   setter: Setter,
   text: string,
   box: { width: number; height: number },
-  { lines: most, exact, even = false }: Extract<Sizing, { mode: 'fit' }>,
+  { lines: most, exact, even = false, careful = false }: Extract<Sizing, { mode: 'fit' }>,
 ): TextBlock {
   const { cap, style } = setter;
   const typed = text
@@ -229,7 +236,7 @@ function fitted(
   if (typed.length > 1) consider(typed, 1);
   else {
     const whole = (typed[0] ?? '').split(/\s+/).filter(Boolean).map(asWord);
-    const broken = whole.flatMap(breakWord);
+    const broken = whole.flatMap((word) => (careful ? breakInScript(word) : breakWord(word)));
     const attempts = broken.length === whole.length ? [whole] : [whole, broken];
     // Another line has to be worth it, and a broken word even more so.
     const edges = [even ? 1.12 : 1.04, 1.35];
@@ -282,11 +289,11 @@ const missingIn = (setter: Setter, lines: readonly string[]) =>
 const asWord = (text: string): Piece => ({ text, glue: ' ', hyphen: '' });
 
 /** The parts a long word may be broken into, where the lines would be too long without. */
-function breakWord({ text: word }: Piece): Piece[] {
-  const parts = splitGraphemes(word);
-  if (isDense(word)) {
-    const small = pieces(word);
-    if (parts.length < LONG_DENSE || small.length < 2) return [asWord(word)];
+function breakInScript(word: Piece): Piece[] {
+  const { text } = word;
+  if (isDense(text)) {
+    const small = pieces(text);
+    if (splitGraphemes(text).length < LONG_DENSE || small.length < 2) return [word];
     // Few enough parts that every way to break them can be tried.
     const each = Math.ceil(small.length / MOST_PARTS);
     const out = Array.from({ length: Math.ceil(small.length / each) }, (_, i) => ({
@@ -296,7 +303,13 @@ function breakWord({ text: word }: Piece): Piece[] {
     }));
     return [...out.slice(0, -1), asWord((out.at(-1) as Piece).text)];
   }
-  if (parts.length < LONG_WORD || runsOn(word)) return [asWord(word)];
+  return runsOn(text) ? [word] : breakWord(word, UNHYPHENATED);
+}
+
+/** The same without a thought for the script. No sign is added after what `bare` finds. */
+function breakWord({ text: word }: Piece, bare = /[-_./]$/): Piece[] {
+  const parts = splitGraphemes(word);
+  if (parts.length < LONG_WORD) return [asWord(word)];
   // Prefer a break the word already has, such as after a hyphen.
   const middle = parts.length / 2;
   let cut = Math.ceil(middle);
@@ -308,8 +321,7 @@ function breakWord({ text: word }: Piece): Piece[] {
     }
   });
   const [first, rest] = [parts.slice(0, cut).join(''), parts.slice(cut).join('')];
-  const bare = /[-_./]$/.test(first) || UNHYPHENATED.test(first);
-  return [asWord(bare ? first : `${first}-`), asWord(rest)];
+  return [asWord(bare.test(first) ? first : `${first}-`), asWord(rest)];
 }
 
 const linesFrom = (words: readonly Piece[], starts: readonly number[]) =>

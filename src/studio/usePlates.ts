@@ -9,14 +9,10 @@ export function usePlates(palette: Palette): Plates {
   const plates = useMemo(() => platesOf(palette), [key]);
   useLayoutEffect(() => {
     const { style } = document.documentElement;
-    const [low, middle, high] = plates.registers;
     const lent = {
       '--paper': plates.paper,
       '--words': plates.words,
       '--accent': plates.accent,
-      '--lows': low,
-      '--middles': middle,
-      '--highs': high,
     };
     for (const [name, value] of Object.entries(lent)) style.setProperty(name, value);
   }, [plates]);

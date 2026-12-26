@@ -35,17 +35,8 @@ export function setForm(object: ArtObject, form: string): ArtObject {
   );
   const keep = (key: keyof Reading) =>
     alike(object.reading[key], before.reading[key]) ? after.reading[key] : object.reading[key];
-  const { even = 0 } = object.reading;
-  return {
-    ...object,
-    form,
-    params,
-    reading: {
-      floor: keep('floor'),
-      contrast: keep('contrast'),
-      ...(even > 0 && { even }),
-    } as Reading,
-  };
+  const reading = { floor: keep('floor'), contrast: keep('contrast') } as Partial<Reading>;
+  return setReading({ ...object, form, params }, reading);
 }
 
 /** Another family. Its settings mean other things, so they all start afresh. */

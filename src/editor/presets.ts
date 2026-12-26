@@ -101,7 +101,7 @@ function lookOf(doc: Doc, recipe: Recipe): Look {
       ...{ id: layout, title: recipe.title ?? 1 },
       caption: (recipe.small ?? 16.5) / 1000,
       artist: recipe.artist ?? ARTIST[layout] ?? 1,
-      rules: 2,
+      rules: 3,
     },
     finish: recipe.finish ?? 'none',
     objects: inOrder(objects).map((object): DocObject => {

@@ -411,7 +411,11 @@ export class Session {
       const font = this.#fontTrouble(shown);
       if (font) throw new NotReadyError(font);
       const unset = shown.notices.some(({ kind }) => kind === 'font');
-      if (unset || styles.some((style) => ['idle', 'loading'].includes(library.state(style)))) {
+      if (
+        unset ||
+        library.lending ||
+        styles.some((style) => ['idle', 'loading'].includes(library.state(style)))
+      ) {
         // One font can lead to another, but not for ever.
         if (++rounds > 8) throw new NotReadyError(UNSET);
         await (signal ? abortable(library.load(styles), signal) : library.load(styles));
