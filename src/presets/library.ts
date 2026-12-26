@@ -151,6 +151,11 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ layout: 'open', font: 'kaisei-decol' },
         ...{ text: 'klee-one', figures: 2, uses: WALL },
       },
+      {
+        ...{ id: 'bare-plum', name: 'Bare plum', art: 'growth/roots', by: 'one' },
+        ...{ params: { from: 2, bend: 80, thick: 70 }, palette: 'vermilion', layout: 'obi' },
+        ...{ font: 'zen-kurenaido', text: 'zen-kurenaido', finish: 'rag', uses: BOTH },
+      },
     ],
   },
   {
@@ -262,6 +267,12 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ palette: 'raw-red', layout: 'masthead', font: 'boldonse', letters: 'upper' },
         ...{ text: 'ibm-plex-mono', uses: POSTER },
       },
+      {
+        ...{ id: 'tower-blocks', name: 'Tower blocks', art: 'solids/cubes', by: 'level' },
+        ...{ params: { across: 5, height: 12, tops: 0, stripes: 7 }, palette: 'concrete' },
+        ...{ layout: 'loud', font: 'archivo', cut: { wght: 900 }, letters: 'upper' },
+        ...{ text: 'archivo', finish: 'copy', uses: BOTH },
+      },
     ],
   },
   {
@@ -296,6 +307,11 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ overprint: true, palette: 'sunflower-drum', layout: 'label', font: 'chunk' },
         ...{ text: 'work-sans', finish: 'riso', uses: BOTH },
       },
+      {
+        ...{ id: 'seed-head', name: 'Seed head', art: 'growth/bloom', by: 'level' },
+        ...{ params: { petals: 420, open: 30, half: 70 }, palette: 'sunflower-drum' },
+        ...{ layout: 'band', font: 'cooper', text: 'space-mono', finish: 'riso', uses: POSTER },
+      },
     ],
   },
   {
@@ -324,6 +340,11 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ id: 'grey-stage-play', name: 'Stage plan', art: 'tiles/fans', by: 'section' },
         ...{ params: { across: 3, split: 30, lines: 2, weight: 100 }, palette: 'workshop' },
         ...{ layout: 'overhang', font: 'staatliches', letters: 'upper', text: 'jost', uses: HALL },
+      },
+      {
+        ...{ id: 'skyline', name: 'Skyline', art: 'solids/cubes', by: 'pitch' },
+        ...{ palette: 'workshop', layout: 'plate', font: 'jost', cut: { wght: 700 } },
+        ...{ letters: 'lower', text: 'jost', uses: POSTER },
       },
     ],
   },
@@ -446,6 +467,11 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ palette: 'bone-on-black', layout: 'round', title: 0.8, font: 'josefin-sans' },
         ...{ text: 'raleway', figures: 1, uses: WALL },
       },
+      {
+        ...{ id: 'root-note', name: 'Root note', art: 'growth/roots', by: 'pitch' },
+        ...{ params: { detail: 100, tips: 9, thick: 40 }, palette: 'graphite', layout: 'mat' },
+        ...{ font: 'spectral', text: 'spectral', finish: 'rag', uses: WALL },
+      },
     ],
   },
   {
@@ -472,6 +498,11 @@ export const COLLECTIONS: readonly PresetCollection[] = [
         ...{ id: 'marmalade-sun', name: 'Marmalade sun', art: 'polar/burst', by: 'section' },
         ...{ palette: 'marmalade', layout: 'spine' },
         ...{ font: 'manosque', text: 'josefin-sans', uses: BOTH },
+      },
+      {
+        ...{ id: 'dahlia', name: 'Dahlia', art: 'growth/bloom', by: 'section' },
+        ...{ palette: 'magenta-sky', layout: 'overhang', font: 'gravitas-one' },
+        ...{ text: 'work-sans', uses: BOTH },
       },
     ],
   },

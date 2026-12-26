@@ -9,6 +9,9 @@
 - **A closer look at the sound.** The strip can be made up to eight times as long, to choose a passage more exactly. It has a volume, can be muted, and plays a passage once or again and again.
 - **AIFF files** open in every browser.
 - **Files that were cut off** are recognised, and you are told how much is missing.
+- **Two new families of drawing.** Growth has roots that reach for every place where it sounds, and a flower whose petals are as full as each moment is loud. Solids piles up cubes, seen from above at a slant. That makes 26 families with 59 forms.
+- **Six new presets** for them: Skyline, Tower blocks, Bare plum, Root note, Dahlia and Seed head.
+- **What a steered setting hears** is drawn as a graph, with what becomes of it and where the playhead is on it. One press starts it over.
 - **Presets beside the sheet,** each drawn from the open sound. The whole library, with search and filters, is one press away.
 
 ### Changed

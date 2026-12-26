@@ -4,6 +4,7 @@ import { coil } from './families/coil.ts';
 import { diagram } from './families/diagram.ts';
 import { field } from './families/field.ts';
 import { grain } from './families/grain.ts';
+import { growth } from './families/growth.ts';
 import { hatch } from './families/hatch.ts';
 import { liquid } from './families/liquid.ts';
 import { loom } from './families/loom.ts';
@@ -18,6 +19,7 @@ import { raster } from './families/raster.ts';
 import { ribbon } from './families/ribbon.ts';
 import { score } from './families/score.ts';
 import { script } from './families/script.ts';
+import { solids } from './families/solids.ts';
 import { strata } from './families/strata.ts';
 import { tiles } from './families/tiles.ts';
 import { trails } from './families/trails.ts';
@@ -46,6 +48,8 @@ export const ALL_FAMILIES: readonly Family[] = [
   loom,
   script,
   trails,
+  solids,
+  growth,
 ];
 
 export type FamilyId =
@@ -72,7 +76,9 @@ export type FamilyId =
   | 'grain'
   | 'loom'
   | 'script'
-  | 'trails';
+  | 'trails'
+  | 'solids'
+  | 'growth';
 
 export function familyOf(id: FamilyId): Family {
   const found = ALL_FAMILIES.find((family) => family.id === id);

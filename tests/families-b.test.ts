@@ -22,6 +22,8 @@ const IDS = [
   'loom',
   'script',
   'trails',
+  'solids',
+  'growth',
 ];
 
 const UNIT = 3;

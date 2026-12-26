@@ -38,7 +38,7 @@ const OWN_INKS: ReadonlySet<string> = new Set<Form>([
 const SEEDED: ReadonlySet<string> = new Set<Form>([
   ...(['field/eddies', 'field/rings', 'field/veil', 'mosaic/stones'] as const),
   ...(['liquid/drops', 'liquid/ripple', 'grain/planets', 'grain/spray'] as const),
-  ...(['trails/comets', 'trails/plumes'] as const),
+  ...(['trails/comets', 'trails/plumes', 'growth/roots'] as const),
 ]);
 
 export function reactsTo(family: FamilyId, form: string): Reacts {

@@ -4,7 +4,7 @@ React, Vite and strict TypeScript, with hand-written CSS on top of [Base UI](htt
 
 ```
 src/audio     decoding, limits, measuring, the built-in pieces
-src/art       24 families of drawing: measurements in, flat layers of marks out
+src/art       26 families of drawing: measurements in, flat layers of marks out
 src/doc       the document: its types, pages, layouts, palettes, and the one way in from outside
 src/text      setting type with HarfBuzz: shaping, line breaks, lines that bend
 src/fonts     the catalogue of fonts, loading them, fonts from a person's own files

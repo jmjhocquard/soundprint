@@ -12,7 +12,7 @@ The studio stays a studio for still sheets. Without a play button pressed or a m
 
 - **Build up**: what has been heard stays, so the last moment is the finished sheet. **Pass by**: what is heard now stands out and dies away. **Pulse**: the whole drawing answers to the level of the sound.
 - Most forms are drawn once, and each mark grows and shrinks by the time it sounds. That is cheap, and it cannot move a mark from its place.
-- 22 of the 56 forms are surfaces or lines that run through the whole piece, where shrinking single marks looks broken. They are drawn again from a sound that has been turned down (`moves: 'levels'` on the form). Order, places and scale come from the whole passage, and only sizes from what is heard, so nothing jumps while it plays. Which forms do this was decided from pictures of both ways.
+- 24 of the 59 forms are surfaces or lines that run through the whole piece, where shrinking single marks looks broken. They are drawn again from a sound that has been turned down (`moves: 'levels'` on the form). Order, places and scale come from the whole passage, and only sizes from what is heard, so nothing jumps while it plays. Which forms do this was decided from pictures of both ways.
 - A pulse is evened out until the sheet cannot flash more than three times in a second, for any sound. That is the limit of WCAG 2.3.1, counted as strictly as it can be: as if every change were a change in brightness.
 
 ## How the brief's points are served

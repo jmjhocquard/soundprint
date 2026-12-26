@@ -10,13 +10,13 @@ Under the sheet is the sound itself. Drag its two handles to choose the passage 
 
 ## Start from a preset
 
-**Presets** holds 99 finished designs in 20 collections, all drawn from the sound that is open. Search them by name, drawing, font or mood, or narrow them down by layout, lettering, colour and use. A preset brings its artwork, type, colours and layout, and keeps your words and your sound. **Keep my colours** and **Keep my lettering** show every preset in the palette or the fonts of your own sheet.
+**Presets** holds 105 finished designs in 20 collections, all drawn from the sound that is open. Search them by name, drawing, font or mood, or narrow them down by layout, lettering, colour and use. A preset brings its artwork, type, colours and layout, and keeps your words and your sound. **Keep my colours** and **Keep my lettering** show every preset in the palette or the fonts of your own sheet.
 
 Save a sheet as a preset of your own with **Save this sheet**. Your presets can be put into groups, saved as a file and imported again.
 
 ## The artwork
 
-There are 24 families of drawing with 56 forms between them. Each reads the sound in its own way: as stacked profiles, a groove, cut paper, a braid of registers, an etching, a woven cloth. Select the artwork to change its form, its settings and its colours. A sheet can hold several artworks, each with a form and colours of its own.
+There are 26 families of drawing with 59 forms between them. Each reads the sound in its own way: as stacked profiles, a groove, cut paper, a braid of registers, an etching, a woven cloth. Select the artwork to change its form, its settings and its colours. A sheet can hold several artworks, each with a form and colours of its own.
 
 - **Draw another version** gives another arrangement where a form scatters its marks. The same number always gives the same drawing.
 - **Vary the settings** moves every setting a little. Press it until something catches your eye, and undo when you went too far. Whatever is chosen under **Settings that stay** does not move.
@@ -138,32 +138,37 @@ Most of these keys work while the sheet or the list of layers has the focus. The
 | Line                                      | `L`     |
 | Add one in the middle, with a tool chosen | `Enter` |
 
-### Selected objects
+### Edit
 
-| To                             | Press          |
-| ------------------------------ | -------------- |
-| Move a little                  | `Arrows`       |
-| Move ten times as far          | `Shift+Arrows` |
-| Edit words, or go into a group | `Enter`        |
-| Let go, one step out           | `Escape`       |
-| Copy                           | `Ctrl+C`       |
-| Cut                            | `Ctrl+X`       |
-| Paste                          | `Ctrl+V`       |
-| Duplicate                      | `Ctrl+D`       |
-| Delete                         | `Delete`       |
-| Select all                     | `Ctrl+A`       |
-| Group                          | `Ctrl+G`       |
-| Ungroup                        | `Ctrl+Shift+G` |
-| Clip to the lowest one         | `Ctrl+Alt+M`   |
-| Bring to front                 | `Shift+]`      |
-| Bring forward                  | `]`            |
-| Send backward                  | `[`            |
-| Send to back                   | `Shift+[`      |
-| Lock                           | `Ctrl+L`       |
-| Unlock                         | `Ctrl+Shift+L` |
-| Hide                           | `Ctrl+Shift+H` |
-| Flip across                    | `Shift+H`      |
-| Flip upside down               | `Shift+V`      |
+| To                             | Press    |
+| ------------------------------ | -------- |
+| Edit words, or go into a group | `Enter`  |
+| Let go, one step out           | `Escape` |
+| Copy                           | `Ctrl+C` |
+| Cut                            | `Ctrl+X` |
+| Paste                          | `Ctrl+V` |
+| Duplicate                      | `Ctrl+D` |
+| Delete                         | `Delete` |
+| Select all                     | `Ctrl+A` |
+
+### Arrange
+
+| To                     | Press          |
+| ---------------------- | -------------- |
+| Move a little          | `Arrows`       |
+| Move ten times as far  | `Shift+Arrows` |
+| Group                  | `Ctrl+G`       |
+| Ungroup                | `Ctrl+Shift+G` |
+| Clip to the lowest one | `Ctrl+Alt+M`   |
+| Bring to front         | `Shift+]`      |
+| Bring forward          | `]`            |
+| Send backward          | `[`            |
+| Send to back           | `Shift+[`      |
+| Lock                   | `Ctrl+L`       |
+| Unlock                 | `Ctrl+Shift+L` |
+| Hide                   | `Ctrl+Shift+H` |
+| Flip across            | `Shift+H`      |
+| Flip upside down       | `Shift+V`      |
 
 ### List of layers
 

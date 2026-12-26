@@ -10,7 +10,7 @@ Open a track, a field recording or a voice memo. Soundprint measures it, draws i
 
 ## Drawn from the sound
 
-Every line comes from something in the recording. There are 24 families of drawing with 56 forms between them, and each one reads the sound in its own way. The same file and settings always give the same sheet.
+Every line comes from something in the recording. There are 26 families of drawing with 59 forms between them, and each one reads the sound in its own way. The same file and settings always give the same sheet.
 
 ![Ten posters made with Soundprint, each from a preset](docs/screenshots/gallery.png)
 
@@ -18,7 +18,7 @@ Any setting of a drawing can follow what happens in the sound: loudness, bass, t
 
 ## Composed like a poster
 
-- **Presets.** 99 finished designs in 20 collections, from Swiss Modernism to Underground Techno, all shown with your own sound. Keep your colours or your lettering while you try them, and save presets of your own.
+- **Presets.** 105 finished designs in 20 collections, from Swiss Modernism to Underground Techno, all shown with your own sound. Keep your colours or your lettering while you try them, and save presets of your own.
 - **Layouts.** 22 of them, which answer to the size of the sheet and the length of the words. Drag anything out of the layout, and put it back.
 - **Objects.** Text, artwork, shapes, pictures and textures, with layers, groups, masks, blend modes, snapping, guides and undo for everything.
 - **Colour.** 56 palettes, gradients, overprint, misprint, and finishes such as Risograph, screen print and newsprint. Take a palette from a picture or from the sound itself.
