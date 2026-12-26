@@ -1,4 +1,5 @@
 import { type RefObject, useLayoutEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 /** Content size of an element in CSS pixels, kept current. */
 export function useSize(ref: RefObject<HTMLElement | null>) {
@@ -9,7 +10,10 @@ export function useSize(ref: RefObject<HTMLElement | null>) {
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return;
       const { width, height } = entry.contentRect;
-      setSize((now) => (now.width === width && now.height === height ? now : { width, height }));
+      // At once, or this frame would still show what was laid out for the size before.
+      flushSync(() =>
+        setSize((now) => (now.width === width && now.height === height ? now : { width, height })),
+      );
     });
     observer.observe(element);
     return () => observer.disconnect();

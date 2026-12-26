@@ -311,6 +311,59 @@ function Rows({ session, found, words, size, id, liked, onChoose }: RowsProps) {
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: `reveal` is made anew each time
   useLayoutEffect(() => reveal(at), [at]);
+  /** Room under the last row, so that the end of the list lies on a whole row too. */
+  const rest = found.length * tall > height && height > 0 ? height % tall : 0;
+  // A wheel or a finger can leave a row cut through its name. Once it rests, it goes on to the next whole one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another list is another end
+  useEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    let rested = element.scrollTop;
+    const settle = () => {
+      const [rows, was] = [element.scrollTop / tall, rested / tall];
+      // Onwards, so that the smallest step moves the list. A pixel or so is no step.
+      const near = Math.abs(rows - Math.round(rows)) * tall < 2;
+      const whole = near ? Math.round(rows) : rows > was ? Math.ceil(rows) : Math.floor(rows);
+      rested = whole * tall;
+      if (Math.abs(rested - element.scrollTop) > 0.5) element.scrollTo({ top: rested });
+    };
+    const heeded = new AbortController();
+    const options = { signal: heeded.signal, passive: true };
+    // Safari says when a scroll ends only in its latest versions, and Firefox not after a wheel.
+    // Then it has ended once nothing has moved for a while.
+    const silent = !('onscrollend' in window);
+    let byTime = silent;
+    let held = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const end = () => {
+      clearTimeout(timer);
+      byTime = silent;
+      settle();
+    };
+    const wait = () => {
+      clearTimeout(timer);
+      if (byTime && !held) timer = setTimeout(end, 160);
+    };
+    const hold = (on: boolean) => () => {
+      held = on;
+      wait();
+    };
+    element.addEventListener('scrollend', end, options);
+    element.addEventListener('scroll', wait, options);
+    element.addEventListener('touchstart', hold(true), options);
+    element.addEventListener('touchend', hold(false), options);
+    element.addEventListener('touchcancel', hold(false), options);
+    element.addEventListener(
+      'wheel',
+      () => {
+        byTime = true;
+        wait();
+      },
+      options,
+    );
+    heeded.signal.addEventListener('abort', () => clearTimeout(timer));
+    return () => heeded.abort();
+  }, [tall, found]);
   // Another list or another size begins with the chosen font in the middle.
   // biome-ignore lint/correctness/useExhaustiveDependencies: moving through the list is no reason
   useLayoutEffect(() => {
@@ -346,7 +399,7 @@ function Rows({ session, found, words, size, id, liked, onChoose }: RowsProps) {
       onScroll={({ currentTarget }) => setTop(currentTarget.scrollTop)}
       onKeyDown={press}
     >
-      <div style={{ height: found.length * tall }} role="presentation">
+      <div style={{ height: found.length * tall + rest }} role="presentation">
         {shown.map((index) => {
           const family = found[index] as CatalogueFamily;
           const by = [...new Set([...family.designers, family.foundry])].filter(Boolean).join(', ');

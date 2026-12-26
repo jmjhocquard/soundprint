@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { Doc, DocObject, GroupObject, ShapeObject } from '../src/doc/types.ts';
+import type { Doc, DocObject, GroupObject, ShapeObject, TextObject } from '../src/doc/types.ts';
 import { Editor } from '../src/editor/editor.ts';
 import { rowsOf } from '../src/editor/rows.ts';
 import { Layers } from '../src/studio/panels/Layers.tsx';
@@ -17,15 +17,21 @@ const group = (id: string, ...children: DocObject[]): GroupObject => ({
   place: { x: 0, y: 0, width: 0, height: 0, turn: 0, flipX: false, flipY: false },
 });
 
-/** Lists and items as brackets, with the names in them: what a screen reader counts and nests. */
-function outline(doc: Doc): string {
+function drawn(doc: Doc): string {
   const editor = new Editor(doc, {
     ...{ faces: { cuts: () => [] }, sound: () => null, art: () => undefined },
   });
-  const html = renderToStaticMarkup(
-    createElement(Layers, { editor, view: editor.view, several: false, onEnter: () => {} }),
+  return renderToStaticMarkup(
+    createElement(Layers, {
+      ...{ editor, view: editor.view, several: false, open: true },
+      ...{ onEnter: () => {}, onNeed: () => {} },
+    }),
   );
-  const parts = html.matchAll(/<(\/?)(ul|li)\b[^>]*>|class="layer-name"[^>]*>([^<]*)</g);
+}
+
+/** Lists and items as brackets, with the names in them: what a screen reader counts and nests. */
+function outline(doc: Doc): string {
+  const parts = drawn(doc).matchAll(/<(\/?)(ul|li)\b[^>]*>|class="layer-name"[^>]*>([^<]*)</g);
   return [...parts]
     .map(([, end, tag, name]) => name ?? (tag === 'ul' ? (end ? ']' : '[') : end ? ')' : '('))
     .join('');
@@ -43,6 +49,28 @@ describe('the list of layers', () => {
     const nested = doc(group('g', box('a'), group('h', box('b'))), group('i', box('c')), box('d'));
     const names = rowsOf(nested, new Set()).map(({ object }) => object.id);
     expect(outline(nested).replaceAll(/[^a-z]/g, '')).toBe(names.join(''));
+  });
+
+  it('ends with the sheet, which is no layer', () => {
+    const html = drawn({ ...openingDoc(), layout: null, objects: [box('a')] });
+    const [list, after] = html.split('</ul>') as [string, string];
+    expect(list).not.toContain('layer-sheet');
+    expect(after).toMatch(/class="layer-sheet" aria-pressed="true"/);
+    expect(after).toContain('16 × 20 in');
+    expect(drawn({ ...openingDoc(), layout: null, objects: [] })).toContain('layer-sheet');
+  });
+
+  it('says what a text shows, unless its name does', () => {
+    const text = (id: string, words: string): DocObject => ({
+      ...(openingDoc().objects.find(({ kind }) => kind === 'text') as TextObject),
+      ...{ id, text: words, name: id },
+    });
+    const objects = [text('Peak -3', 'Peak {peak}'), text('Head', '{title}'), text('x', 'Own')];
+    const html = drawn({ ...openingDoc(), layout: null, objects });
+    const roles = [...html.matchAll(/class="layer-role" aria-hidden="true">([^<]*)</g)];
+    expect(roles.map(([, role]) => role)).toEqual(['Title']);
+    expect(html).toMatch(/data-rank="lead"/);
+    expect(html).toMatch(/data-rank="small"/);
   });
 
   it('makes no list for what is not a group', () => {

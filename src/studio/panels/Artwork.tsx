@@ -22,6 +22,7 @@ import { FORMS, FormPicker } from '../FormPicker.tsx';
 import { GoToPart, Length, Pick, Section } from '../fields.tsx';
 import { InkField, StopsField } from '../PaintField.tsx';
 import type { Session } from '../session.ts';
+import { groupsOf, isSwitch, summaryOf } from '../settingGroups.ts';
 import type { PanelProps } from './Position.tsx';
 import { Steering } from './Steering.tsx';
 
@@ -32,8 +33,6 @@ interface ArtworkProps extends PanelProps {
   /** Where the playhead is, as a share of the passage. */
   moment(): number;
 }
-
-const isSwitch = ({ min, max, step }: ParamSpec) => min === 0 && max === 1 && step === 1;
 
 /** What an artwork draws, from which part of the sound, and in which colours. */
 export function Artwork({ session, editor, view, objects, moment }: ArtworkProps) {
@@ -61,6 +60,57 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
   );
   const raised = alike && reacts.floor && reading.floor > start.reading.floor;
   const changed = !same(params, start.params) || !same(reading, start.reading);
+  const setting = (spec: ParamSpec) => {
+    const { id, label, hint: says, min, max, step, unit } = spec;
+    const value = settingOf(params, spec);
+    const steered = mappingTo(first, id);
+    if (steered && !steered.off) {
+      return (
+        <div key={id} className="follows">
+          <p>
+            <span>{label}</span> follows {FEATURES[steered.from].name.toLowerCase()}
+          </p>
+          <Button
+            bare
+            label={`Change what ${label.toLowerCase()} follows`}
+            icon={<SlidersHorizontalIcon size={16} />}
+            onClick={() => {
+              setSteering(id);
+              goTo('Sound');
+            }}
+          />
+        </div>
+      );
+    }
+    const set = (next: number, gesture?: string) =>
+      edit(`Change ${label.toLowerCase()}`, (o) => art.setParam(o, id, next), gesture);
+    if (spec.names) {
+      return (
+        <Choice<string>
+          key={id}
+          {...{ label, hint: says }}
+          value={String(value)}
+          options={spec.names.map((name, i) => ({ id: String(min + i), name }))}
+          onChange={(next) => set(Number(next))}
+        />
+      );
+    }
+    return isSwitch(spec) ? (
+      <Toggle
+        key={id}
+        {...{ label, hint: says }}
+        checked={value === 1}
+        onChange={(on) => set(on ? 1 : 0)}
+      />
+    ) : (
+      <Fader
+        key={id}
+        {...{ label, hint: says, value, min, max, step, unit }}
+        rest={start.params[id] ?? min}
+        onChange={(next) => set(next, `param ${id}`)}
+      />
+    );
+  };
   return (
     <>
       <Section
@@ -104,7 +154,7 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
         />
         {oneFamily && (
           <>
-            <p className="quiet">{hint}</p>
+            <p className="quiet form-says">{hint}</p>
             {empty && (
               <div className="empty-art">
                 <p role="status">
@@ -136,59 +186,30 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
             )}
           </>
         )}
-        {alike &&
-          art.paramsOf(family, form).map((spec) => {
-            const { id, label, hint: says, min, max, step, unit } = spec;
-            const value = settingOf(params, spec);
-            const steered = mappingTo(first, id);
-            if (steered && !steered.off) {
-              return (
-                <div key={id} className="follows">
-                  <p>
-                    <span>{label}</span> follows {FEATURES[steered.from].name.toLowerCase()}
-                  </p>
-                  <Button
-                    bare
-                    label={`Change what ${label.toLowerCase()} follows`}
-                    icon={<SlidersHorizontalIcon size={16} />}
-                    onClick={() => {
-                      setSteering(id);
-                      goTo('Sound');
-                    }}
-                  />
-                </div>
-              );
-            }
-            const set = (next: number, gesture?: string) =>
-              edit(`Change ${label.toLowerCase()}`, (o) => art.setParam(o, id, next), gesture);
-            if (spec.names) {
-              return (
-                <Choice<string>
-                  key={id}
-                  {...{ label, hint: says }}
-                  value={String(value)}
-                  options={spec.names.map((name, i) => ({ id: String(min + i), name }))}
-                  onChange={(next) => set(Number(next))}
-                />
-              );
-            }
-            return isSwitch(spec) ? (
-              <Toggle
-                key={id}
-                {...{ label, hint: says }}
-                checked={value === 1}
-                onChange={(on) => set(on ? 1 : 0)}
-              />
-            ) : (
-              <Fader
-                key={id}
-                {...{ label, hint: says, value, min, max, step, unit }}
-                rest={start.params[id] ?? min}
-                onChange={(next) => set(next, `param ${id}`)}
-              />
-            );
-          })}
       </Section>
+      {alike &&
+        groupsOf(family, form).map(({ name, specs }) => (
+          <Section
+            key={`${family} ${name}`}
+            id={`${family} ${name}`}
+            part="Drawing"
+            title={name}
+            summary={summaryOf(specs, first)}
+            always={
+              objects.some((object) => art.movedIn(object, specs).length > 0) && (
+                <ResetGroup
+                  name={name}
+                  labels={specs.map(({ label }) => label)}
+                  onReset={() =>
+                    edit(`Reset ${name.toLowerCase()}`, (o) => art.resetParams(o, specs))
+                  }
+                />
+              )
+            }
+          >
+            {specs.map(setting)}
+          </Section>
+        ))}
       {alike && (
         <Section part="Drawing" title="Variation">
           <Button
@@ -218,7 +239,23 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
         </Section>
       )}
       {alike && reacts.floor && (
-        <Section part="Sound" title="Reading">
+        <Section
+          part="Sound"
+          title="Reading"
+          always={
+            objects.some((object) => !same(object.reading, start.reading)) && (
+              <ResetGroup
+                name="Reading"
+                labels={[
+                  'Threshold',
+                  reacts.contrast && 'Contrast',
+                  reacts.even && 'Evenness',
+                ].filter((label) => label !== false)}
+                onReset={() => edit('Reset reading', art.resetReading)}
+              />
+            )
+          }
+        >
           <Fader
             label="Threshold"
             hint="Sound quieter than this leaves no mark."
@@ -265,6 +302,33 @@ export function Artwork({ session, editor, view, objects, moment }: ArtworkProps
       )}
       <Colours {...{ view, objects, edit }} />
     </>
+  );
+}
+
+/** Puts back what a group holds. */
+function ResetGroup({
+  name,
+  labels,
+  onReset,
+}: {
+  name: string;
+  labels: readonly string[];
+  onReset(): void;
+}) {
+  return (
+    <button
+      type="button"
+      className="section-reset"
+      aria-label={`Reset ${name}`}
+      data-hint={`Puts back ${labels.map((label) => label.toLowerCase()).join(', ')}.`}
+      onClick={({ currentTarget }) => {
+        onReset();
+        // It goes away with nothing left to put back, and hands the focus to its group.
+        currentTarget.closest('.section')?.querySelector<HTMLElement>('[aria-expanded]')?.focus();
+      }}
+    >
+      Reset
+    </button>
   );
 }
 

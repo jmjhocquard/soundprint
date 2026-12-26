@@ -83,14 +83,14 @@ test('keeps a sound of your own, with its audio', async ({ studio }) => {
   const picker = studio.getByLabel('Audio file');
   await openPanel(studio, 'Sound');
   await picker.setInputFiles(toneFile('night_bus.wav'));
-  const bar = studio.getByRole('region', { name: 'Playback and passage' });
+  const bar = studio.getByRole('region', { name: 'Passage', exact: true });
   await expect(bar).toContainText('0:02 Mono');
   await settled(studio);
   await kept(studio);
   await reload(studio);
   await openPanel(studio, 'Sound');
   await expect(bar).toContainText('0:02 Mono');
-  await expect(bar.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await expect(studio.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   await expect(studio.getByText('which is not part of it')).toHaveCount(0);
   // A file made of it can be drawn wherever it is opened, but not heard.
   const file = await saveDocument(studio);

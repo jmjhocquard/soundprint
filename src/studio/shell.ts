@@ -1,5 +1,5 @@
 /**
- * How the workspace is arranged. `wide` has a panel on each side of the sheet.
+ * How the workspace is arranged. `wide` has all panels in one column at the right of the sheet.
  * On smaller screens one panel is open at a time: `beside` the sheet, or `under` it.
  */
 export type Shape = 'wide' | 'beside' | 'under';
@@ -11,32 +11,44 @@ export const BESIDE =
 
 export type Docked = 'presets' | 'settings' | 'layers' | 'sound';
 export const DOCKED: readonly Docked[] = ['presets', 'settings', 'layers', 'sound'];
-/** What the panel on the left of a wide window can hold. */
+/** What the upper panel of a wide window can hold. */
 export type Side = 'presets' | 'layers';
 
-/** Sizes of the panels. In pixels, but `under` is a share of the height, so that it suits a turned screen. */
+/** Sizes of the panels, in pixels or in shares of the height, which suit any window. */
 export interface Sizes {
-  layers: number;
+  /** The width of the column that the panels of a wide window stand in. */
   settings: number;
+  /** The share of that column that presets and layers have. 0 until somebody chose one: as much as they need. */
+  upper: number;
   beside: number;
   under: number;
 }
 
-export const SIZES: Sizes = { layers: 232, settings: 288, beside: 300, under: 0.38 };
+export const SIZES: Sizes = { settings: 320, upper: 0, beside: 300, under: 0.38 };
 
 export const BOUNDS: Record<keyof Sizes, readonly [number, number]> = {
-  layers: [180, 420],
+  upper: [0, 1],
   settings: [264, 520],
   beside: [240, 480],
-  under: [0.15, 0.8],
+  under: [0.05, 0.95],
 };
 
 /** What the sheet keeps, however large the panels were made. */
 const LEAST_STAGE = { wide: 320, beside: 200, under: 120 };
 /** The strip of buttons at the edge of a small screen. */
 export const DOCK = 64;
-/** Header and dock above and below the sheet on a phone. */
-const BARS = 114;
+/** Header, sound and dock above and below the sheet on a phone. */
+const BARS = 162;
+/** Above the column of a wide window. */
+export const HEADER = 48;
+/** The sound under the header of a wide window, as tall as `desk.css` makes it. */
+export const SOUND = 112;
+/** The tools at the left of a wide window. */
+const TOOLS = 48;
+/** What is left of either panel in the column. */
+const LEAST_PANEL = { upper: 132, settings: 200 };
+/** Presets and layers take no more than this share by themselves. */
+const MOST_UPPER = 0.45;
 
 export interface Room {
   value: number;
@@ -45,8 +57,10 @@ export interface Room {
 }
 
 export interface Rooms {
-  layers: Room;
-  settings: Room;
+  /** The width of the column. */
+  column: Room;
+  /** The height of its upper panel. */
+  upper: Room;
   /** The one panel of a small screen. */
   panel: Room;
 }
@@ -56,33 +70,29 @@ export function roomsFor(
   shape: Shape,
   { width, height }: { width: number; height: number },
   sizes: Sizes,
-  open: { layers: boolean; settings: boolean },
+  /** What would show all that is in the upper panel of the column, in pixels. */
+  need = Number.POSITIVE_INFINITY,
 ): Rooms {
   const room = (value: number, min: number, max: number): Room => {
     const most = Math.max(min, Math.round(max));
     return { value: Math.round(Math.min(most, Math.max(min, value))), min, max: most };
   };
-  const [leastLayers, mostLayers] = BOUNDS.layers;
-  const [leastSettings, mostSettings] = BOUNDS.settings;
-  const free = width - LEAST_STAGE.wide;
-  // The settings come first, and the layers get what is left.
-  const settings = room(
-    sizes.settings,
-    leastSettings,
-    Math.min(mostSettings, free - (open.layers ? leastLayers : 0)),
-  );
-  const layers = room(
-    sizes.layers,
-    leastLayers,
-    Math.min(mostLayers, free - (open.settings ? settings.value : 0)),
-  );
-  const panel =
-    shape === 'under'
-      ? room(sizes.under * height, 120, height - BARS - LEAST_STAGE.under)
-      : room(
-          sizes.beside,
-          BOUNDS.beside[0],
-          Math.min(BOUNDS.beside[1], width - DOCK - LEAST_STAGE.beside),
-        );
-  return { layers, settings, panel };
+  const [least, most] = BOUNDS.settings;
+  const tall = height - HEADER;
+  return {
+    column: room(sizes.settings, least, Math.min(most, width - TOOLS - LEAST_STAGE.wide)),
+    upper: room(
+      sizes.upper > 0 ? sizes.upper * tall : Math.min(need, MOST_UPPER * tall),
+      LEAST_PANEL.upper,
+      tall - LEAST_PANEL.settings,
+    ),
+    panel:
+      shape === 'under'
+        ? room(sizes.under * height, 120, height - BARS - LEAST_STAGE.under)
+        : room(
+            sizes.beside,
+            BOUNDS.beside[0],
+            Math.min(BOUNDS.beside[1], width - DOCK - LEAST_STAGE.beside),
+          ),
+  };
 }

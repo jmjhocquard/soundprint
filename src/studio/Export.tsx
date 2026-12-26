@@ -31,6 +31,7 @@ import {
 } from './files.ts';
 import { NotReadyError, type Session } from './session.ts';
 import { Unprinted } from './Unprinted.tsx';
+import { useOffSheet } from './useBeside.ts';
 
 interface ExportProps {
   session: Session;
@@ -46,6 +47,7 @@ interface ExportProps {
 type Said = { tone: 'busy' | 'done' | 'failed'; text: string };
 
 export function Export({ session, view, open, onOpen, onEnd, onFilm }: ExportProps) {
+  const place = useOffSheet(8);
   const { doc, shown } = view;
   const { page } = doc;
   const { scene } = shown;
@@ -165,7 +167,7 @@ export function Export({ session, view, open, onOpen, onEnd, onFilm }: ExportPro
         <span>Export</span>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner className="popup-positioner" sideOffset={8} align="end">
+        <Popover.Positioner className="popup-positioner" {...place}>
           <Popover.Popup className="popup export">
             <Popover.Title className="popup-title">Export</Popover.Title>
             <Choices className="export-choices" disabled={busy}>

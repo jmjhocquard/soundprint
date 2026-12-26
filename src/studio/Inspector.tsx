@@ -37,13 +37,11 @@ interface InspectorProps {
   hidden: boolean;
   /** In the first line, beside the name of what is selected. */
   end?: ReactNode;
-  /** Under the settings. */
-  foot?: ReactNode;
 }
 
 /** The settings of whatever is selected, or of the sheet when nothing is. */
 export function Inspector(props: InspectorProps) {
-  const { session, view, moment, onPicture, onFilm, hidden, end, foot } = props;
+  const { session, view, moment, onPicture, onFilm, hidden, end } = props;
   const { editor } = session;
   const { doc, shown, selection } = view;
   const objects = selection.flatMap((id) => find(doc, id) ?? []);
@@ -129,7 +127,6 @@ export function Inspector(props: InspectorProps) {
           </GoToPart>
         </Tabs.Root>
       </OpenPart>
-      {foot}
     </aside>
   );
 }

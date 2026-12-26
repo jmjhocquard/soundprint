@@ -4,30 +4,47 @@
   display: grid;
   height: 100dvh;
   overflow: clip;
-  grid-template: "header header header" 48px "side stage inspector" minmax(0, 1fr) "sound sound sound" auto / var(
-      --layers
-    ) minmax(0, 1fr) var(--settings);
+  /* The sound runs along the top of the ground, and the sheet hangs from it. */
+  grid-template:
+    "header header header" 48px "sound sound column" auto "tools stage column" minmax(0, 1fr) / 48px
+    minmax(0, 1fr) var(--column);
 }
 .desk [hidden] {
   display: none;
 }
 .desk-middle {
   display: grid;
+  position: relative;
   grid-area: stage;
   min-width: 0;
   min-height: 0;
 }
-.desk-side {
-  grid-area: side;
+.desk-tools {
+  grid-area: tools;
+  padding-top: 10px;
+  background: var(--bench);
+}
+/* Presets and layers above, the settings of what is chosen there below. */
+.desk-column {
   display: flex;
+  position: relative;
+  grid-area: column;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border-right: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+}
+.desk-side {
+  display: flex;
+  flex: 0 0 var(--upper);
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
   background: var(--panel);
 }
 .desk-side .layers {
-  flex: 1;
+  flex: 0 1 auto;
   align-content: start;
   min-height: 0;
   padding: 0 6px 8px;
@@ -74,36 +91,44 @@
     background: var(--ink);
   }
 }
-.splitter[data-side="left"] {
-  grid-area: side;
-  justify-self: end;
-  margin-right: -4px;
-}
 .splitter[data-side="right"] {
-  grid-area: inspector;
+  grid-area: column;
   justify-self: start;
-  margin-left: -4px;
+  margin-left: -5px;
+}
+.splitter[data-side="top"] {
+  flex: none;
+  width: 100%;
+  height: 9px;
+  margin-block: -4px;
+  cursor: row-resize;
+}
+.splitter[data-side="top"]::before {
+  inset: 4px 0;
+}
+.splitter[data-side="top"]:focus-visible::before {
+  inset: 3px 0;
 }
 .bring-back {
   position: absolute;
-  bottom: 10px;
-}
-.bring-back[data-side="left"] {
-  left: 10px;
-}
-.bring-back[data-side="right"] {
+  z-index: 1;
   right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 4px;
 }
 .bring-back .button {
   background: var(--panel);
 }
 .desk-inspector {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  grid-area: inspector;
   min-height: 0;
-  border-left: 1px solid var(--line);
   background: var(--panel);
+}
+.desk-side:not([hidden]) ~ .desk-inspector {
+  border-top: 1px solid var(--ink);
 }
 .inspector-title {
   min-width: 0;
@@ -183,8 +208,34 @@
   padding-right: 10px;
 }
 .section h2 {
-  flex: 1;
+  flex: 1 0 auto;
   font-size: 13px;
+}
+/* What a folded group is set to. */
+.section-summary {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.section-reset {
+  flex: none;
+  min-height: 28px;
+  margin-right: -6px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--soft);
+  background: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .section-reset:hover {
+    color: var(--ink);
+    background: var(--well);
+  }
 }
 .section h2 button {
   display: flex;
@@ -370,6 +421,17 @@ input[aria-invalid="true"] {
 .pick-list,
 .menu-narrow {
   width: 236px;
+}
+/* All of it at once in a low window. */
+@media (max-height: 499px) {
+  .menu-add {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 320px;
+  }
+  .menu-add .menu-separator {
+    grid-column: 1 / -1;
+  }
 }
 .pick-list .menu-item {
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -1248,8 +1310,13 @@ input[aria-invalid="true"] {
 .browser-list:focus-visible {
   outline-offset: -2px;
 }
+/* Under the frame of the list, which shows that it has the keyboard. */
+.browser-list {
+  isolation: isolate;
+}
 .browser-list > div {
   position: relative;
+  z-index: -1;
 }
 .browser-row {
   position: absolute;
@@ -2396,6 +2463,33 @@ input[aria-invalid="true"] {
   gap: 2px;
   margin-left: 8px;
 }
+.desk-tools .tools {
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+.desk-tools .button {
+  width: 34px;
+  min-height: 34px;
+  color: var(--on-bench);
+}
+.desk-tools .button:is([aria-pressed="true"], [data-on]) {
+  color: var(--panel);
+  background: var(--ink);
+}
+.desk-tools .button:focus-visible {
+  outline-color: var(--on-bench);
+}
+.desk-tools .tools-shape {
+  gap: 1px;
+  padding: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .desk-tools .button:hover:not([aria-pressed="true"], [data-on]) {
+    background: color-mix(in srgb, var(--on-bench) 14%, transparent);
+  }
+}
 .tools-shape {
   gap: 4px;
   padding: 0 7px;
@@ -2411,6 +2505,7 @@ input[aria-invalid="true"] {
 
 .header-tools {
   display: flex;
+  flex: none;
   gap: 8px;
 }
 .unkept-mark {
@@ -2447,7 +2542,7 @@ input[aria-invalid="true"] {
 .preset-panel-list {
   display: grid;
   flex: 1;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   gap: 12px 10px;
   align-content: start;
   min-height: 0;
@@ -2471,7 +2566,7 @@ input[aria-invalid="true"] {
   display: grid;
   height: 118px;
   container-type: size;
-  place-items: center;
+  place-items: center start;
 }
 .preset-tile .preset-sample {
   width: min(100cqw, 100cqh * var(--ratio));
@@ -2504,6 +2599,13 @@ input[aria-invalid="true"] {
 }
 .layers[data-moving] {
   cursor: grabbing;
+}
+/* A shade at the top says that there are rows above. The first one scrolls along and covers it. */
+.desk-side .layers,
+.side-body:has(> .layer-sheet) {
+  background:
+    linear-gradient(var(--panel) 16px, transparent) 0 0 / 100% 28px no-repeat local,
+    linear-gradient(rgb(0 0 0 / 18%), transparent) 0 0 / 100% 9px no-repeat scroll;
 }
 .layers-left {
   display: flex;
@@ -2539,7 +2641,7 @@ input[aria-invalid="true"] {
 .layer {
   position: relative;
   display: grid;
-  grid-template-columns: 18px 20px minmax(0, 1fr) auto auto;
+  grid-template-columns: 18px 20px minmax(0, 1fr) auto auto auto;
   align-items: center;
   height: var(--row);
   padding-left: calc(var(--depth) * 14px);
@@ -2557,6 +2659,98 @@ input[aria-invalid="true"] {
 }
 .layer[data-faint][data-chosen] .layer-name {
   color: var(--well-deep);
+}
+/* The artwork and the title are read first, the figures of the sound last. */
+.layer[data-rank="lead"] .layer-name {
+  font-size: 14px;
+  font-stretch: var(--wide);
+  font-weight: 650;
+}
+.layer[data-rank="small"]:not([data-chosen]) .layer-name {
+  color: var(--soft);
+}
+.layer-role {
+  max-width: 12em;
+  padding: 0 8px;
+  overflow: hidden;
+  color: var(--soft);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.layer > * {
+  grid-row: 1;
+}
+.layer .layer-role {
+  grid-column: 4;
+  justify-self: end;
+}
+/* The role lies where the lock and the eye appear, and makes way for them. */
+@media (pointer: fine) {
+  .layer .layer-role {
+    margin-right: -48px;
+    pointer-events: none;
+  }
+  .layer:is(:hover, :focus-within, :has(.layer-switch:is([aria-pressed="true"], [data-inherited])))
+    .layer-role {
+    visibility: hidden;
+  }
+}
+/* Under a finger the lock and the eye stay, and in a narrow panel the name needs what is left. */
+.layers {
+  container: layers / inline-size;
+}
+@media (pointer: coarse) {
+  @container layers (max-width: 279px) {
+    .layer .layer-role {
+      display: none;
+    }
+  }
+}
+.layer[data-chosen] .layer-role {
+  color: var(--well-deep);
+}
+.layer-sheet {
+  display: grid;
+  flex: none;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  width: calc(100% - 12px);
+  min-height: calc(var(--row) + 8px);
+  margin: 0 6px 8px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  color: inherit;
+  text-align: left;
+  background: none;
+  cursor: default;
+}
+.layer-paper {
+  justify-self: center;
+  height: 22px;
+  max-width: 26px;
+  margin-left: 14px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.layer-sheet-name {
+  padding: 0 4px;
+  font-weight: 600;
+}
+.layer-sheet[aria-pressed="true"] {
+  border-top-color: transparent;
+  border-radius: var(--radius);
+  color: var(--panel);
+  background: var(--ink);
+}
+.layer-sheet[aria-pressed="true"] .layer-role {
+  color: var(--well-deep);
+}
+.layer-sheet:focus-visible {
+  outline-offset: -2px;
+}
+.layer-sheet[aria-pressed="true"]:focus-visible {
+  outline-color: var(--panel);
 }
 .layer-fold {
   display: grid;
@@ -2694,66 +2888,246 @@ input[aria-invalid="true"] {
   }
 }
 
-.desk-sound {
-  grid-area: sound;
-  min-width: 0;
-  border-top: 1px solid var(--line);
+/* ------------------------------------------------------------- Listening */
+
+/* In the header of a wide window, over the middle of the sound. */
+.listen {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
-.desk-sound .transport {
-  grid-template-columns: auto auto minmax(0, 1fr);
-  min-height: 112px;
+.header .listen {
+  margin-left: auto;
 }
-.desk-sound .transport-keys {
-  width: auto;
+.play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  color: var(--panel);
+  background: var(--ink);
+  transition: transform 120ms var(--out);
 }
-.desk-sound .clock {
-  min-width: 82px;
+.clock {
+  /* Fixed, so that nothing beside it moves with the numbers. */
+  min-width: 58px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  white-space: nowrap;
 }
-/* A row of its own on a small screen, where fingers need the room. */
+.listen-more {
+  display: flex;
+  gap: 2px;
+}
 .listening {
   display: grid;
   gap: 6px;
   width: 240px;
   padding: 12px 14px;
 }
+
+/* ------------------------------------------------------------- The sound */
+
+/* Printed along the top on the paper of the sheet, which begins at the passage. */
+.desk-sound {
+  grid-area: sound;
+  min-width: 0;
+  color: var(--words);
+  background: var(--paper);
+}
+.desk-sound .button {
+  color: inherit;
+}
+.desk-sound .button[aria-pressed="true"],
 .desk-sound .play {
-  width: 48px;
-  height: 48px;
+  color: var(--paper);
+  background: var(--words);
+}
+.desk-sound .button[aria-disabled="true"] {
+  opacity: 0.55;
+}
+@media (hover: hover) and (pointer: fine) {
+  .desk-sound .button:hover:not([aria-disabled="true"], [aria-pressed="true"]),
+  .sound-choice:hover {
+    background: color-mix(in srgb, var(--words) 14%, transparent);
+  }
+}
+.transport {
+  /* The touch areas of the handles reach past the edge. The page must not grow for them. */
+  overflow-x: clip;
+  min-width: 0;
+}
+.strip-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 2px 10px 0 38px;
 }
 .sound-choice {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 1px 8px;
-  align-items: center;
-  width: 196px;
-  min-height: 48px;
-  padding: 6px 10px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 10px;
   border: 0;
   border-radius: var(--radius);
   text-align: left;
   color: inherit;
   background: none;
 }
-@media (hover: hover) and (pointer: fine) {
-  .sound-choice:hover {
-    background: color-mix(in srgb, var(--words) 14%, transparent);
-  }
-}
 .sound-choice-name {
   overflow: hidden;
-  font-size: 17px;
+  font-size: 16px;
   font-stretch: var(--wide);
   font-weight: 650;
-  line-height: 1.2;
+  line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.sound-choice svg {
+  flex: none;
+}
 .sound-choice-facts {
-  grid-column: 1 / -1;
-  font-size: 13px;
+  flex: none;
+  white-space: nowrap;
+}
+.strip-range {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.strip-range span {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.strip-zoom {
+  display: flex;
+  gap: 2px;
 }
 .sound-missing {
-  grid-column: 2 / 4;
+  padding: 4px 16px 14px 48px;
+}
+.transport-note {
+  padding: 4px 16px 8px 48px;
+}
+/* The wave begins where the ground of the sheet does. */
+.tape {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  padding-right: 16px;
+}
+.tape-window {
+  min-width: 0;
+}
+/* Longer than its window, it scrolls. The handles at both ends keep their room. */
+.tape[data-zoomed] .tape-window {
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-color: var(--words) transparent;
+  scrollbar-width: thin;
+}
+.tape[data-zoomed] .tape-long {
+  padding: 0 6px;
+}
+.registers {
+  display: grid;
+  grid-auto-rows: 1fr;
+  align-items: center;
+  height: 54px;
+  padding: 0 6px 8px 0;
+  font-size: 11px;
+  line-height: 1;
+  text-align: right;
+}
+.wave {
+  position: relative;
+  height: 54px;
+}
+.wave canvas {
+  position: sticky;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.wave input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: text;
+  opacity: 0;
+  touch-action: pan-y;
+}
+.wave:has(input:focus-visible) {
+  outline: 2px solid var(--words);
+  outline-offset: 2px;
+}
+.playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 2px;
+  background: var(--words);
+  /* Clear of the marks on both sides, whatever their ink. */
+  box-shadow: 0 0 0 2px var(--paper);
+  pointer-events: none;
+}
+/* At the lower edge of the paper, where the passage goes on to the sheet. */
+.passage-control {
+  height: 18px;
+  touch-action: none;
+}
+.passage-track {
+  top: 8px;
+  height: 2px;
+  background: color-mix(in srgb, var(--words) 30%, transparent);
+}
+.passage-fill {
+  background: var(--words);
+}
+.passage-thumb {
+  width: 10px;
+  height: 18px;
+  cursor: ew-resize;
+  background: var(--words);
+}
+.passage-thumb::after {
+  position: absolute;
+  inset: -8px -12px;
+  content: "";
+}
+/* Close together, the handles stand outside the passage they mark, so both can be seen. */
+.passage[data-close="true"] .passage-thumb {
+  transform: translateX(-5px);
+}
+.passage[data-close="true"] .passage-thumb:last-child {
+  transform: translateX(5px);
+}
+.passage[data-close="true"] .passage-thumb::after {
+  inset: -8px 0 -8px -24px;
+}
+.passage[data-close="true"] .passage-thumb:last-child::after {
+  inset: -8px -24px -8px 0;
+}
+.passage-thumb:has(:focus-visible) {
+  outline: 2px solid var(--words);
+  outline-offset: 3px;
+  /* Around the frame too, where it reaches over the ground. */
+  box-shadow: 0 0 0 7px var(--paper);
+}
+@media (max-height: 700px) {
+  .registers,
+  .wave {
+    height: 42px;
+  }
 }
 .desk-stage progress {
   width: 120px;
@@ -2761,6 +3135,24 @@ input[aria-invalid="true"] {
 }
 
 /* ------------------------------------------------------------- The sheet */
+
+/* What the control under the pointer does, on the ground at the foot of the sheet. */
+.info {
+  position: absolute;
+  z-index: 1;
+  bottom: 0;
+  left: 0;
+  max-width: 100%;
+  padding: 6px 12px;
+  color: var(--on-bench);
+  background: var(--bench);
+  text-wrap: pretty;
+  pointer-events: none;
+}
+/* Clear of the buttons that bring the panels back. */
+.desk-middle:has(.bring-back) > .info {
+  max-width: calc(100% - 96px);
+}
 
 .desk-stage {
   --mark: #0a6cff;
@@ -2795,6 +3187,26 @@ input[aria-invalid="true"] {
   box-shadow:
     0 1px 2px rgb(0 0 0 / 25%),
     0 10px 30px rgb(0 0 0 / 18%);
+}
+.neck {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.neck-edge {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 10px;
+  background: linear-gradient(rgb(0 0 0 / 34%), rgb(0 0 0 / 12%) 30%, transparent);
+  pointer-events: none;
+}
+.neck-flat {
+  stop-color: var(--paper);
+}
+.neck-bent {
+  stop-color: color-mix(in oklab, var(--paper) 70%, var(--bench));
 }
 .desk-canvas,
 .desk-overlay {
@@ -2934,7 +3346,7 @@ input[aria-invalid="true"] {
 .desk[data-preview] {
   grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr);
 }
-.desk[data-preview] :is(.header, .desk-side, .desk-inspector, .desk-sound, .splitter, .dock) {
+.desk[data-preview] :is(.header, .desk-column, .desk-tools, .desk-sound, .splitter, .dock) {
   display: none;
 }
 .preview-end {
@@ -2954,7 +3366,12 @@ input[aria-invalid="true"] {
 /* One panel at a time, and a strip of buttons to choose it. The queries are in `shell.ts` too. */
 @media (max-width: 899px), (max-height: 499px) {
   .desk {
-    grid-template: "header" auto "stage" minmax(0, 1fr) "panel" auto "dock" auto / minmax(0, 1fr);
+    grid-template:
+      "header" auto "sound" auto "stage" minmax(0, 1fr) "panel" auto "dock" auto /
+      minmax(0, 1fr);
+  }
+  .desk-column {
+    display: contents;
   }
   .desk .header {
     gap: 4px;
@@ -2977,11 +3394,7 @@ input[aria-invalid="true"] {
   .desk .header .sound {
     flex: 0 1 auto;
   }
-  .header-tools {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-  .desk :is(.desk-side, .desk-inspector, .desk-sound) {
+  .desk :is(.desk-side, .desk-inspector) {
     box-sizing: border-box;
     grid-area: panel;
     border: 0;
@@ -2989,6 +3402,15 @@ input[aria-invalid="true"] {
   }
   .desk :is(.desk-side, .desk-inspector) {
     height: var(--panel-size);
+  }
+  /* So little is in sight here that the row of the sheet scrolls with the layers. */
+  .side-body:has(> .layer-sheet) {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .desk-side .layers {
+    flex: none;
+    overflow: visible;
   }
   .splitter[data-side="bottom"] {
     grid-area: panel;
@@ -3045,10 +3467,10 @@ input[aria-invalid="true"] {
   }
   /* A line at the foot, so that a message never lies on the title. */
   .desk-stage .messages {
-    top: auto;
     bottom: 8px;
-    width: max-content;
+    left: 50%;
     max-width: calc(100% - 16px);
+    transform: translateX(-50%);
   }
   .desk-stage .message {
     flex-wrap: nowrap;
@@ -3057,17 +3479,102 @@ input[aria-invalid="true"] {
   .desk-stage .message p {
     flex: 0 1 auto;
   }
-  .desk-sound .transport {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px 12px;
-    padding: 10px 14px 12px;
+  /* Folded, the sound is one line: play, the time, and the whole of it. */
+  .desk-sound[data-folded] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+    padding: 0 14px 0 8px;
   }
-  .desk-sound .sound-choice {
-    width: 100%;
-    padding-left: 0;
+  .desk-sound[data-folded] :is(.strip-top, .passage, .listen-more) {
+    display: none;
   }
-  .desk-sound :is(.tape, .sound-missing, .transport-note) {
+  .desk-sound[data-folded] > .transport:only-child {
     grid-column: 1 / -1;
+  }
+  .desk-sound[data-folded] .sound-missing {
+    overflow: hidden;
+    padding: 12px 6px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .desk-sound[data-folded] .transport-note {
+    grid-column: 1 / -1;
+  }
+  .desk-sound[data-folded] .wave {
+    height: 32px;
+    margin-block: 6px;
+  }
+  /* As tall as the line allows, and still as large to press as a finger needs. */
+  .desk-sound[data-folded] .play {
+    position: relative;
+    width: 36px;
+    height: 36px;
+  }
+  .desk-sound[data-folded] .play::after {
+    position: absolute;
+    inset: -4px;
+    content: "";
+  }
+  .desk-sound:not([data-folded]) {
+    padding-bottom: 2px;
+  }
+  .desk-sound .listen {
+    gap: 8px;
+  }
+  .desk-sound:not([data-folded]) .listen {
+    padding: 4px 8px 0;
+  }
+  .desk-sound .listen-more {
+    margin-left: auto;
+  }
+  .desk-sound .play {
+    width: 44px;
+    height: 44px;
+  }
+  .desk-sound .clock {
+    min-width: 50px;
+    font-size: 15px;
+  }
+  .strip-top {
+    flex-wrap: wrap;
+    gap: 0 8px;
+    padding: 0 8px 0 4px;
+  }
+  .strip-top .sound-choice {
+    flex: 1;
+    min-height: 44px;
+    align-items: center;
+  }
+  .strip-top .strip-range {
+    order: 1;
+    width: 100%;
+    margin: 0;
+    padding: 0 10px 4px;
+  }
+  .desk-sound :is(.sound-missing, .transport-note) {
+    padding: 4px 14px 12px;
+  }
+  .tape {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 14px;
+  }
+  .desk-sound[data-folded] .tape {
+    padding: 0;
+  }
+  .registers {
+    display: none;
+  }
+  .passage-control {
+    height: 28px;
+  }
+  .passage-track {
+    top: 13px;
+  }
+  .passage-thumb {
+    width: 12px;
+    height: 28px;
   }
   /* What a control does is said while it is held, over the sheet. */
   .desk > .info {
@@ -3091,8 +3598,14 @@ input[aria-invalid="true"] {
     pointer-events: none;
   }
 }
-/* No room for tools in the header of a phone, so the dock has a button that adds things. */
-@media (max-width: 639px) {
+/* The settings of a drawing begin in sight there. Its description is also where it is chosen. */
+@media (max-width: 639px), (max-height: 499px) {
+  .form-says {
+    display: none;
+  }
+}
+/* No room for tools in the header of a phone or beside the sound, so the dock has a button that adds things. */
+@media (max-width: 639px), (orientation: landscape), (max-height: 499px) {
   .header-tools {
     display: none;
   }
@@ -3121,25 +3634,29 @@ input[aria-invalid="true"] {
   .desk {
     grid-template: "header header header" auto "stage panel dock" minmax(0, 1fr) / minmax(0, 1fr) auto auto;
   }
-  .header-tools {
-    display: flex;
+  /* The folded line of the sound shares the row of the header. */
+  .desk:has(.desk-sound[data-folded]) .header {
+    margin-right: 42%;
   }
-  .desk :is(.desk-side, .desk-inspector, .desk-sound) {
+  .desk-sound[data-folded] {
+    grid-area: header;
+    justify-self: end;
+    width: 42%;
+  }
+  .desk :is(.desk-side, .desk-inspector),
+  .desk-sound:not([data-folded]) {
     width: var(--panel-size);
     height: auto;
     border-top: 0;
     border-left: 1px solid var(--line);
   }
-  /* The name has a line of its own, or it would be cut. */
-  .desk-sound .sound-choice {
-    grid-column: 1 / -1;
-  }
-  .desk-sound .transport {
-    min-height: 0;
-  }
-  .desk-sound {
+  .desk-sound:not([data-folded]) {
+    grid-area: panel;
     overflow-y: auto;
-    background: var(--paper);
+  }
+  /* The panel is as high as the window, so the sound takes what the lines around it leave. */
+  .desk-sound:not([data-folded]) .wave {
+    height: clamp(54px, 100dvh - 204px, 220px);
   }
   .splitter[data-side="right"] {
     grid-area: panel;
@@ -3158,8 +3675,25 @@ input[aria-invalid="true"] {
   .dock button[aria-pressed="true"] {
     box-shadow: inset 3px 0 0 var(--accent);
   }
+}
+/* From this width on the tools fit in the header again, beside a shorter line of the sound. */
+@media (min-width: 800px) and (max-width: 899px) and (orientation: landscape),
+  (min-width: 800px) and (max-height: 499px) {
+  .header-tools {
+    display: flex;
+  }
+  .header-tools .tools {
+    gap: 0;
+    margin-left: 0;
+  }
   .dock .dock-add {
     display: none;
+  }
+  .desk:has(.desk-sound[data-folded]) .header {
+    margin-right: 27%;
+  }
+  .desk-sound[data-folded] {
+    width: 27%;
   }
 }
 /* Fingers need more to hold than a line. */
@@ -3173,19 +3707,26 @@ input[aria-invalid="true"] {
     padding: 0 7px;
   }
   .section-head,
+  .section-reset,
   .section h2 button {
     min-height: 44px;
   }
-  .splitter:not([data-side="bottom"]) {
+  .splitter:not([data-side="bottom"], [data-side="top"]) {
     width: 24px;
   }
-  .splitter[data-side="left"] {
-    margin-right: -12px;
+  .splitter[data-side="top"] {
+    height: 24px;
+    margin-block: -12px;
+  }
+  .splitter[data-side="top"]::before {
+    inset: 10px calc(50% - 22px);
+    border-radius: 2px;
+    background: var(--ink);
   }
   .splitter[data-side="right"] {
     margin-left: -12px;
   }
-  .splitter:not([data-side="bottom"])::before {
+  .splitter:not([data-side="bottom"], [data-side="top"])::before {
     inset: calc(50% - 22px) 10px;
     border-radius: 2px;
     background: var(--ink);

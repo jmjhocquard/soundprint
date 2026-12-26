@@ -37,7 +37,7 @@ const REDRAWN: Readonly<Record<string, { params: Params; reading: Reading }>> = 
     reading: { floor: 0.16, contrast: 1.3, even: 1 },
   },
   longshore: {
-    params: { rows: 44, relief: 44, lean: -46, soften: 20, weight: 3 },
+    params: { rows: 58, relief: 27, lean: -100, soften: 7, weight: 2.5 },
     reading: { floor: 0.3, contrast: 1.2, even: 1 },
   },
   survey: { params: { strips: 2 }, reading: { floor: 0.2, contrast: 1, even: 1 } },

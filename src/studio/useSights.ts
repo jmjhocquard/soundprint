@@ -13,7 +13,7 @@ export interface Sights {
   /** Whether the panels beside the sheet are open, where there is room for both. */
   layers: boolean;
   settings: boolean;
-  /** What the panel on the left shows. */
+  /** What the upper panel shows. */
   side: Side;
   sizes: Sizes;
   /** Whether the artwork goes along while the sound plays. */

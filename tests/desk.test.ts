@@ -1145,12 +1145,12 @@ describe('what a person sees while working', () => {
     expect(start).toMatchObject({ rulers: false, guides: true, snap: true });
     const changed = {
       ...{ ...start, rulers: true, snapTo: { ...start.snapTo, grid: false } },
-      ...{ layers: false, dock: 'none', sizes: { ...start.sizes, layers: 300, under: 0.5 } },
+      ...{ layers: false, dock: 'none', sizes: { ...start.sizes, upper: 0.5, under: 0.5 } },
     };
     expect(readSights(JSON.stringify(changed))).toEqual(changed);
     for (const odd of [
       ...['', '7', 'null', '[]', '{"rulers":"yes","snapTo":3,"more":true}'],
-      '{"sizes":{"layers":9000,"settings":"wide","under":null},"dock":"kitchen","layers":0}',
+      '{"sizes":{"layers":232,"upper":9000,"settings":"wide","under":null},"dock":"kitchen","layers":0}',
     ]) {
       expect(readSights(odd)).toEqual(start);
     }
@@ -1158,33 +1158,49 @@ describe('what a person sees while working', () => {
 });
 
 describe('the room of the panels', () => {
-  const both = { layers: true, settings: true };
   it('is what somebody chose, as long as the sheet keeps enough', () => {
     const wide = { width: 1440, height: 900 };
-    const rooms = roomsFor('wide', wide, { ...SIZES, layers: 300, settings: 400 }, both);
-    expect([rooms.layers.value, rooms.settings.value]).toEqual([300, 400]);
+    const rooms = roomsFor('wide', wide, { ...SIZES, upper: 0.5, settings: 400 });
+    expect([rooms.column.value, rooms.upper.value]).toEqual([400, 426]);
     for (const width of [900, 1024, 1280, 2560]) {
-      const most = roomsFor(
-        'wide',
-        { width, height: 700 },
-        { ...SIZES, layers: 420, settings: 520 },
-        both,
-      );
-      // At 900 both panels at their least leave the sheet that much and no less.
-      expect(width - most.layers.value - most.settings.value).toBeGreaterThanOrEqual(320);
+      const { column } = roomsFor('wide', { width, height: 700 }, { ...SIZES, settings: 520 });
+      expect(width - column.value).toBeGreaterThanOrEqual(368);
     }
-    // A closed panel gives its room to the other one.
-    const size = { width: 1000, height: 700 };
-    const large = { ...SIZES, settings: 520 };
-    expect(roomsFor('wide', size, large, both).settings.value).toBe(500);
-    expect(roomsFor('wide', size, large, { ...both, layers: false }).settings.value).toBe(520);
+  });
+  it('leaves something of both panels in a low window', () => {
+    for (const height of [500, 600, 768, 1440]) {
+      for (const share of [0.05, SIZES.upper, 0.5, 0.95]) {
+        const { upper } = roomsFor('wide', { width: 900, height }, { ...SIZES, upper: share });
+        expect(upper.value).toBeGreaterThanOrEqual(132);
+        expect(height - 48 - upper.value).toBeGreaterThanOrEqual(200);
+      }
+    }
+  });
+  it('gives presets and layers what they need until somebody chose a height', () => {
+    const wide = { width: 1440, height: 900 };
+    const upper = (sizes: Partial<typeof SIZES>, need?: number) =>
+      roomsFor('wide', wide, { ...SIZES, ...sizes }, need).upper.value;
+    expect([upper({}, 310), upper({}, 900), upper({}), upper({}, 20)]).toEqual([
+      310, 383, 383, 132,
+    ]);
+    expect(upper({ upper: 0.7 }, 310)).toBe(596);
+  });
+  it('is read again as it was chosen, however tall the window', () => {
+    for (const height of [600, 950, 1080, 1440, 2160]) {
+      const { min, max } = roomsFor('wide', { width: 1440, height }, SIZES).upper;
+      for (const chosen of [min, max]) {
+        const sizes = { ...SIZES, upper: chosen / (height - 48) };
+        const read = readSights(JSON.stringify({ sizes })).sizes;
+        expect(roomsFor('wide', { width: 1440, height }, read).upper.value).toBe(chosen);
+      }
+    }
   });
   it('is one panel on a small screen, as a share of the height or a width', () => {
-    const phone = roomsFor('under', { width: 390, height: 844 }, SIZES, both).panel;
-    expect(phone).toEqual({ value: 321, min: 120, max: 610 });
-    const small = roomsFor('under', { width: 320, height: 500 }, { ...SIZES, under: 0.8 }, both);
-    expect(small.panel.value).toBe(266);
-    const turned = roomsFor('beside', { width: 667, height: 375 }, { ...SIZES, beside: 480 }, both);
+    const phone = roomsFor('under', { width: 390, height: 844 }, SIZES).panel;
+    expect(phone).toEqual({ value: 321, min: 120, max: 562 });
+    const small = roomsFor('under', { width: 320, height: 500 }, { ...SIZES, under: 0.8 });
+    expect(small.panel.value).toBe(218);
+    const turned = roomsFor('beside', { width: 667, height: 375 }, { ...SIZES, beside: 480 });
     expect(turned.panel).toEqual({ value: 403, min: 240, max: 403 });
   });
 });

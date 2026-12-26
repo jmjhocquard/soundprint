@@ -1,7 +1,7 @@
 /*
- * A light table, true grey so that colours are judged as they print. The only
- * colour in it comes from the open sheet: its paper and inks print the sound
- * along the foot, and one ink marks what a control is set to (`plates.ts`
+ * The panels are a true grey. All colour comes from the open sheet: its paper
+ * and inks print the sound along the top, the ground under it leans a little
+ * towards that paper, and one ink marks what a control is set to (`plates.ts`
  * keeps them legible). Anything chosen is solid ink.
  */
 :root {
@@ -10,7 +10,9 @@
   --field: #ffffff;
   --well: #e6e6e5;
   --well-deep: #d6d6d5;
-  --bench: #d0d0cf;
+  /* What the sheet lies on, and words there. Until the sheet is open. */
+  --bench: #8f8f8e;
+  --on-bench: #000000;
   --line: #d3d3d2;
   /* The outline of a thing that can be used, which has to be seen. */
   --edge: #767675;
@@ -86,7 +88,7 @@ button:disabled {
 [tabindex="-1"]:is(h1, h2):focus {
   outline: 0;
 }
-.transport :focus-visible {
+.desk-sound :focus-visible {
   outline-color: var(--words);
 }
 .message :focus-visible {
@@ -108,12 +110,6 @@ button:disabled {
   grid-area: header;
 }
 
-.transport {
-  /* The handles' touch areas reach past the edge. The page must not grow for them. */
-  overflow-x: clip;
-  grid-area: transport;
-}
-
 .header {
   display: flex;
   align-items: center;
@@ -124,6 +120,7 @@ button:disabled {
 }
 .header h1 {
   display: flex;
+  flex: none;
   width: 204px;
   line-height: 0;
 }
@@ -140,6 +137,7 @@ button:disabled {
 }
 .header-end {
   display: flex;
+  flex: none;
   gap: 4px;
   margin-left: auto;
 }
@@ -153,6 +151,10 @@ button:disabled {
   border: 0;
   border-radius: var(--radius);
   background: none;
+}
+/* Only the name gives way when it is long. */
+.sound > :not(.header-name) {
+  flex: none;
 }
 
 /* ---------------------------------------------------------------- Buttons */
@@ -184,7 +186,7 @@ button:disabled {
   background: var(--ink);
 }
 .button:active:not([aria-disabled="true"]),
-.play:active:not(:disabled) {
+.play:active {
   transform: scale(0.96);
 }
 .button:disabled,
@@ -242,13 +244,14 @@ button:disabled {
 
 .messages {
   position: absolute;
-  bottom: 10px;
-  left: 50%;
+  z-index: 1;
+  bottom: 36px;
+  left: 12px;
   display: grid;
   gap: 8px;
   width: max-content;
-  max-width: calc(100% - 24px);
-  transform: translateX(-50%);
+  /* On the ground beside the sheet, as far as there is any. */
+  max-width: min(420px, 100% - 24px, max(232px, var(--beside, 0px) - 24px));
 }
 .messages > div {
   display: grid;
@@ -288,21 +291,6 @@ button:disabled {
 
 /* -------------------------------------------------------------- Inspector */
 
-.info {
-  /*
-   * Always the same height. If a longer hint made it grow, the panel above would
-   * move while a control is being pressed, and the press would miss.
-   */
-  --lines: 4;
-  flex: none;
-  box-sizing: content-box;
-  height: calc(var(--lines) * 1lh);
-  padding: 8px 14px 9px;
-  border-top: 1px solid var(--line);
-  color: var(--soft);
-  overflow: hidden;
-  text-wrap: pretty;
-}
 /* One strip of keys, not a box for each. */
 .keys {
   display: grid;
@@ -420,7 +408,29 @@ button:disabled {
   padding: 0 6px;
   background: var(--field);
 }
+/* Only there when there is something to put back. */
+.fader-back {
+  position: absolute;
+  top: 0;
+  right: 54px;
+  display: grid;
+  width: 28px;
+  height: var(--value);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--soft);
+  background: none;
+  place-items: center;
+}
+.fader[data-moved] .fader-label {
+  right: 86px;
+}
 @media (hover: hover) and (pointer: fine) {
+  .fader-back:hover {
+    color: var(--ink);
+    background: var(--well);
+  }
   .fader .number:hover:not(:focus) {
     background: var(--well);
   }
@@ -509,188 +519,6 @@ input[type="text"]:focus-visible {
 .hold {
   justify-content: flex-start;
   background: var(--well);
-}
-
-/* -------------------------------------------------------------- Transport */
-
-.transport {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 16px;
-  min-height: 112px;
-  padding: 8px 16px 10px 14px;
-  color: var(--words);
-  background: var(--paper);
-  transition:
-    color 160ms,
-    background-color 160ms;
-}
-.transport-keys {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 200px;
-}
-.play {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border: 0;
-  border-radius: 50%;
-  color: var(--paper);
-  background: var(--words);
-  transition: transform 120ms var(--out);
-}
-.play:disabled {
-  opacity: 0.5;
-}
-.clock {
-  display: grid;
-  flex: 1;
-  font-size: 18px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
-.clock-length {
-  font-size: 13px;
-  white-space: nowrap;
-}
-.transport .button {
-  color: inherit;
-}
-.transport .button[aria-pressed="true"] {
-  color: var(--paper);
-  background: var(--words);
-}
-.transport .button[aria-disabled="true"] {
-  opacity: 0.55;
-}
-@media (hover: hover) and (pointer: fine) {
-  .transport .button:hover:not([aria-disabled="true"], [aria-pressed="true"]) {
-    background: color-mix(in srgb, var(--words) 14%, transparent);
-  }
-}
-.transport-note {
-  grid-column: 1 / -1;
-}
-.tape {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  min-width: 0;
-}
-.tape-window {
-  grid-column: 2;
-  min-width: 0;
-}
-/* Longer than its window, it scrolls. The handles at both ends keep their room. */
-.tape[data-zoomed] .tape-window {
-  overflow: auto hidden;
-  overscroll-behavior-x: contain;
-  scrollbar-color: var(--words) transparent;
-  scrollbar-width: thin;
-}
-.tape[data-zoomed] .tape-long {
-  padding: 0 6px;
-}
-.tape-long {
-  box-sizing: border-box;
-}
-.transport-more {
-  display: grid;
-  grid-template-columns: repeat(2, auto);
-  gap: 2px;
-}
-.registers {
-  display: grid;
-  grid-auto-rows: 1fr;
-  grid-column: 1;
-  align-items: center;
-  align-self: end;
-  height: 70px;
-  padding: 0 10px 8px 0;
-  font-size: 11px;
-  line-height: 1;
-}
-.passage-control {
-  height: 20px;
-  margin-bottom: 4px;
-  touch-action: none;
-}
-.passage-track {
-  top: 9px;
-  height: 2px;
-  background: color-mix(in srgb, var(--words) 30%, transparent);
-}
-.passage-fill {
-  background: var(--words);
-}
-.passage-thumb {
-  width: 10px;
-  height: 20px;
-  cursor: ew-resize;
-  background: var(--words);
-}
-.passage-thumb::after {
-  position: absolute;
-  inset: -8px -12px;
-  content: "";
-}
-/* Close together, the handles stand outside the passage they mark, so both can be seen. */
-.passage[data-close="true"] .passage-thumb {
-  transform: translateX(-5px);
-}
-.passage[data-close="true"] .passage-thumb:last-child {
-  transform: translateX(5px);
-}
-.passage[data-close="true"] .passage-thumb::after {
-  inset: -8px 0 -8px -24px;
-}
-.passage[data-close="true"] .passage-thumb:last-child::after {
-  inset: -8px -24px -8px 0;
-}
-.passage-thumb:has(:focus-visible) {
-  outline: 2px solid var(--words);
-  outline-offset: 3px;
-}
-.wave {
-  position: relative;
-  height: 70px;
-}
-.wave canvas {
-  position: sticky;
-  left: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.wave input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  cursor: text;
-  opacity: 0;
-  touch-action: pan-y;
-}
-.wave:has(input:focus-visible) {
-  outline: 2px solid var(--words);
-  outline-offset: 2px;
-}
-.playhead {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -1px;
-  width: 2px;
-  background: var(--words);
-  /* Clear of the marks on both sides, whatever their ink. */
-  box-shadow: 0 0 0 2px var(--paper);
-  pointer-events: none;
 }
 
 /* ----------------------------------------------------------------- Popups */
@@ -810,6 +638,19 @@ input[type="text"]:focus-visible {
 .export-status {
   overflow-wrap: anywhere;
 }
+/* Both ways to save in one row, where height is short. */
+@media (max-width: 599px), (max-height: 499px) {
+  .export {
+    width: min(372px, calc(100vw - 16px));
+  }
+  .export-foot {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .export-status {
+    order: 1;
+    grid-column: 1 / -1;
+  }
+}
 /* Out of the way, but there, so that what comes into it is read out. */
 .export-status:empty {
   position: absolute;
@@ -838,15 +679,6 @@ input[type="text"]:focus-visible {
   }
 }
 
-@media (max-height: 760px) {
-  .transport {
-    min-height: 88px;
-  }
-  .wave {
-    height: 48px;
-  }
-}
-
 @media (max-width: 759px), (max-height: 500px) {
   .header {
     gap: 4px;
@@ -862,12 +694,6 @@ input[type="text"]:focus-visible {
     clip-path: inset(50%);
   }
 
-  /* At the top, clear of the button below. */
-  .messages {
-    top: 8px;
-    bottom: auto;
-    width: calc(100% - 16px);
-  }
   .message:has(.button) {
     flex-wrap: wrap;
   }
@@ -875,76 +701,11 @@ input[type="text"]:focus-visible {
     flex: 1 1 100%;
   }
 
-  .info {
-    --lines: 2;
-    padding: 5px 12px 6px;
-    line-height: 1.3;
-  }
-
-  .transport {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 12px;
-    /* As tall as it will be with a sound in it, so the sheet does not jump. */
-    min-height: 70px;
-    padding: 6px 14px 8px 8px;
-  }
-  .transport-keys {
-    width: auto;
-  }
-  .play {
-    width: 48px;
-    height: 48px;
-  }
-  .registers {
-    display: none;
-  }
-  .transport-keys {
-    gap: 8px;
-  }
-  .clock {
-    /* Fixed, so the waveform keeps its width while a handle moves. */
-    width: 60px;
-    font-size: 15px;
-  }
-  .clock-length {
-    font-size: 11.5px;
-  }
-  .wave {
-    height: 40px;
-  }
   .popup-positioner {
     max-width: 100vw;
   }
 }
 
-/* Too little room to spare any for hints. A held control shows its own over the sheet. */
-@media (max-width: 759px) and (max-height: 700px), (max-height: 500px) {
-  .info {
-    display: none;
-  }
-  .info[data-held="true"] {
-    position: fixed;
-    box-sizing: border-box;
-    z-index: 5;
-    top: 54px;
-    left: 8px;
-    display: block;
-    width: calc(100% - 16px);
-    max-width: 380px;
-    height: auto;
-    padding: 9px 12px;
-    border: 0;
-    border-radius: var(--radius);
-    color: var(--panel);
-    background: var(--ink);
-    pointer-events: none;
-  }
-}
-@media (max-height: 500px) {
-  .export {
-    width: min(560px, calc(100vw - 16px));
-  }
-}
 /*
  * A desktop window zoomed to 400% is this small. Nothing fits beside anything
  * else, so the parts stack at their natural height and the page scrolls.
@@ -1010,6 +771,13 @@ input[type="text"]:focus-visible {
   .fader-label {
     right: 72px;
   }
+  .fader-back {
+    right: 64px;
+    width: 44px;
+  }
+  .fader[data-moved] .fader-label {
+    right: 112px;
+  }
   .fader-thumb::before {
     width: 8px;
     margin-left: -2px;
@@ -1022,7 +790,7 @@ input[type="text"]:focus-visible {
   *::before,
   *::after {
     /* biome-ignore lint/complexity/noImportantStyles: whoever asks for less motion gets it everywhere, whatever a rule for one part says */
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
   }
 }
 /* High contrast themes drop backgrounds and shadows, so edges and marks have to carry the shapes. */

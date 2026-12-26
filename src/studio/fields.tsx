@@ -253,20 +253,35 @@ interface SectionProps {
   part: Part;
   /** Closed ones hold what is seldom needed. */
   open?: boolean;
-  /** Beside the title. */
+  /** Beside the title while it is open. */
   extra?: ReactNode;
+  /** Beside the title, folded or not. */
+  always?: ReactNode;
+  /** What is in it, in a few words, while it is folded away. */
+  summary?: string;
+  /** What its fold is remembered by. The title, if nothing else. */
+  id?: string;
   children: ReactNode;
 }
 
 const remembered = new Map<string, boolean>();
 
 /** Settings that belong together. They can be folded away, and stay so for the next object too. */
-export function Section({ title, part, open = true, extra, children }: SectionProps) {
+export function Section({
+  title,
+  part,
+  open = true,
+  extra,
+  always,
+  summary,
+  id: key = title,
+  children,
+}: SectionProps) {
   const id = useId();
   const current = useContext(OpenPart);
-  const [shown, setShown] = useState(remembered.get(title) ?? open);
+  const [shown, setShown] = useState(remembered.get(key) ?? open);
   const toggle = () => {
-    remembered.set(title, !shown);
+    remembered.set(key, !shown);
     setShown(!shown);
   };
   if (current !== null && current !== part) return null;
@@ -279,7 +294,13 @@ export function Section({ title, part, open = true, extra, children }: SectionPr
             {title}
           </button>
         </h2>
+        {!shown && summary && (
+          <span className="section-summary" title={summary}>
+            {summary}
+          </span>
+        )}
         {shown && extra}
+        {always}
       </div>
       {shown && <div className="section-body">{children}</div>}
     </section>

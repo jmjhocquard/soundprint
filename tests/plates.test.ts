@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
-import { contrast, toOklch } from '../src/doc/colour.ts';
+import { contrast, fromOklch, toOklch } from '../src/doc/colour.ts';
 import { NAMED_PALETTES } from '../src/doc/palettes.ts';
 import type { Palette } from '../src/doc/types.ts';
-import { clearOf, MARKS, platesOf, SHELL, WORDS } from '../src/studio/plates.ts';
+import { clearOf, GROUND, MARKS, platesOf, SHELL, WORDS } from '../src/studio/plates.ts';
 
 const holds = (palette: Palette) => {
   const plates = platesOf(palette);
@@ -14,6 +14,9 @@ const holds = (palette: Palette) => {
   for (const ground of [SHELL.panel, SHELL.well]) {
     expect(contrast(plates.accent, ground), `${name}: accent`).toBeGreaterThanOrEqual(MARKS);
   }
+  const { ground, onGround } = plates;
+  expect(contrast(ground, plates.paper), `${name}: ${ground}`).toBeGreaterThanOrEqual(GROUND);
+  expect(contrast(onGround, ground), `${name}: words on ${ground}`).toBeGreaterThanOrEqual(WORDS);
 };
 
 test('every palette can print the sound strip and lend the panels a colour', () => {
@@ -27,6 +30,20 @@ test('palettes that nobody would choose hold too', () => {
   for (const paper of papers) {
     for (const some of [...inks, [paper], [paper, paper, '#123456']]) {
       holds({ id: some.join('-'), paper, inks: some });
+    }
+  }
+});
+
+test('every paper stands out from the ground, which stays close to a grey', () => {
+  for (let light = 0; light <= 1.0001; light += 0.02) {
+    for (const [chroma, hue] of [0, 60, 140, 260].flatMap((hue) =>
+      [0, 0.08, 0.2].map((c) => [c, hue]),
+    )) {
+      const { hex: paper } = fromOklch([light, chroma as number, hue as number]);
+      holds({ id: 'sweep', paper, inks: ['#161616'] });
+      expect(toOklch(platesOf({ id: 'a', paper, inks: ['#161616'] }).ground)[1]).toBeLessThan(
+        0.025,
+      );
     }
   }
 });

@@ -17,8 +17,10 @@ export const wavFile = (name: string, channels: Float32Array[], rate: number): U
 
 export const toneFile = (name = 'tone.wav') => wavFile(name, [sine(2, 44_100, 440, 0.5)], 44_100);
 
-/** Where the sound is played, chosen and cut. */
-export const bar = (page: Page) => page.getByRole('region', { name: 'Playback and passage' });
+/** Where the sound is chosen and cut. */
+export const bar = (page: Page) => page.getByRole('region', { name: 'Passage', exact: true });
+/** Where it is heard. */
+export const player = (page: Page) => page.getByRole('region', { name: 'Playback', exact: true });
 export const choice = (page: Page, name: string) =>
   bar(page).getByRole('button', { name: `Sound: ${name}` });
 
@@ -26,7 +28,7 @@ export const documentOf = async (page: Page): Promise<Doc> => documentIn(await s
 
 /** Seconds, as the player shows them. */
 export const clock = async (page: Page) => {
-  const said = (await bar(page).locator('.clock span').first().textContent()) ?? '';
+  const said = (await player(page).locator('.clock span').first().textContent()) ?? '';
   const [minutes = 0, seconds = 0] = said.split(':').map(Number);
   return minutes * 60 + seconds;
 };
