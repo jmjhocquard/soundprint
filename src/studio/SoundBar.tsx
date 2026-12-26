@@ -37,7 +37,7 @@ export function SoundBar(props: SoundBarProps) {
   const menu = (
     <Menu.Root>
       <Menu.Trigger className="sound-choice">
-        <span className="sound-choice-name">
+        <span className="sound-choice-name" title={named?.name}>
           <span className="unseen">Sound: </span>
           {named?.name ?? 'No sound'}
         </span>

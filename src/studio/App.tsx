@@ -600,7 +600,9 @@ export function App({ session, keeper, shelf, came }: Studio) {
         </h1>
         <Menu.Root>
           <Menu.Trigger className="sound">
-            <span className="header-name">{view.doc.name || 'Untitled'}</span>
+            <span className="header-name" title={view.doc.name}>
+              {view.doc.name || 'Untitled'}
+            </span>
             {why && (
               <span className="unkept-mark">
                 <span aria-hidden="true">!</span>

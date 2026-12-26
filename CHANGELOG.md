@@ -18,6 +18,8 @@
 ### Fixed
 
 - **The list of fonts never rests on a row that is cut through its name,** whether it is moved with a wheel, a finger or the keyboard, and its frame is whole when it has the keyboard.
+- **Export leaves the sheet in sight on phones and tablets.** It opens beside the sheet or under it, where it lay over it.
+- **A long name no longer pushes the tools over Undo and Redo** on a tablet held upright. Pointing at a name that is shortened shows all of it.
 
 ## 2.1.0
 
