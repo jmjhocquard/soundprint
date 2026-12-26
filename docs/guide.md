@@ -4,7 +4,7 @@ Soundprint opens on a finished sheet, drawn from a built-in piece. Everything on
 
 ## The window
 
-The sheet is in the middle. On the left are **Presets** and **Layers**. On the right are the settings of whatever is selected, divided into parts such as Drawing, Sound, Colour and Place. With nothing selected they are those of the sheet itself: Sheet, Words, Colour, Print and Motion. The line at the foot of the settings explains the control you point at.
+The sheet is in the middle. On the left are **Presets** and **Layers**. On the right are the settings of whatever is selected, divided into parts such as Drawing, Sound, Colour and Place. With nothing selected they are those of the sheet itself: Sheet, Words, Colour, Print and Motion. The settings of a drawing come in groups. A folded group says what it is set to, and **Reset** puts it back to where the drawing starts. The arrow beside a number does the same for that one setting. The line at the foot of the settings explains the control you point at.
 
 Along the bottom runs the sound, printed in the inks of the open sheet: highs, middles and lows, one above the other. That is what the drawing hears.
 

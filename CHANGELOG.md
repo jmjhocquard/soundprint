@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **The settings of a drawing are in groups** named after what they do there, such as Stack and Ridges for Strata. A folded group says what it is set to, and one press puts a group back to where the drawing starts.
+- **An arrow beside the number** puts a single setting back, wherever a bar is not at its usual place. A double click on the bar still does the same.
+
 ## 2.1.0
 
 ### Added
