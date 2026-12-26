@@ -1,7 +1,7 @@
 import { Popover } from '@base-ui/react/popover';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { EASINGS, type EasingId, MOTIONS, type MotionId } from '../../art/moment.ts';
 import { formatDuration } from '../../doc/figures.ts';
 import { FORMAT_GROUPS, UNITS } from '../../doc/formats.ts';
@@ -362,15 +362,7 @@ function Colours({ session, editor, view }: PanelProps & { session: Session }) {
                 held ? `ink ${i}` : undefined,
               )
             }
-            more={
-              i > 0 && (
-                <Button
-                  className="hold"
-                  label="Make this the main ink"
-                  onClick={() => editor.edit('Change main ink', (now) => makeMain(now, i))}
-                />
-              )
-            }
+            onMain={i > 0 && (() => editor.edit('Change main ink', (now) => makeMain(now, i)))}
             extra={
               inks.length > 1 && (
                 <Button
@@ -578,14 +570,17 @@ interface PaletteColourProps {
   value: string;
   /** What it is printed on, to say whether words can be read. */
   paper?: string;
-  /** More that can be done with it, where it is mixed. */
-  more?: ReactNode;
+  /** Makes it the main ink, where it is not. */
+  onMain?: (() => void) | false;
   extra?: ReactNode;
   onChange(hex: string, held: boolean): void;
 }
 
 /** A colour of the palette, as a bar of itself that opens the mixer. The code on it can be typed. */
-function PaletteColour({ label, hint, value, paper, more, extra, onChange }: PaletteColourProps) {
+function PaletteColour(props: PaletteColourProps) {
+  const { label, hint, value, paper, onMain, extra, onChange } = props;
+  /** Another ink takes this place when this one becomes the main ink, and is mixed from there. */
+  const [turn, setTurn] = useState(0);
   const row = useRef<HTMLDivElement>(null);
   const { compact, place } = useInPlace(22, row);
   return (
@@ -600,8 +595,17 @@ function PaletteColour({ label, hint, value, paper, more, extra, onChange }: Pal
           <Popover.Positioner className="popup-positioner" {...place}>
             <Popover.Popup className="popup paint-popup" data-in-place={compact || undefined}>
               <PopupTop title={label} back={compact} />
-              <Mixer value={value} paper={paper} onChange={onChange} />
-              {more}
+              <Mixer key={turn} value={value} paper={paper} onChange={onChange} />
+              {onMain && (
+                <Button
+                  className="hold"
+                  label="Make this the main ink"
+                  onClick={() => {
+                    onMain();
+                    setTurn(turn + 1);
+                  }}
+                />
+              )}
             </Popover.Popup>
           </Popover.Positioner>
         </Popover.Portal>

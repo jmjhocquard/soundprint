@@ -29,6 +29,10 @@ interface ColourPickProps {
 /** One colour: from the palette, which it then follows, or one of its own. */
 export function ColourPick({ label, value, palette, onChange }: ColourPickProps) {
   const { hex, alpha } = resolveColour(value, palette);
+  const [was] = useState(value);
+  const first = resolveColour(was, palette);
+  // One that follows the palette goes on following it. An opacity set since then stays.
+  const old = first.alpha === alpha ? was : paints.withAlpha(first.hex, alpha);
   const slots = ['paper', ...palette.inks.map((_, i) => `ink${i + 1}`)];
   return (
     <div className="colour-pick">
@@ -56,6 +60,7 @@ export function ColourPick({ label, value, palette, onChange }: ColourPickProps)
       <Mixer
         value={hex}
         paper={palette.paper}
+        before={{ hex: first.hex, same: old === value, back: () => onChange(old, false) }}
         onChange={(next, held) => onChange(paints.withAlpha(next, alpha), held)}
       />
       <Fader
@@ -81,6 +86,13 @@ export function StopsField({ stops: given, palette, onChange }: StopsProps) {
   const stops = paints.sorted(given);
   const [chosen, setChosen] = useState(0);
   const index = Math.min(chosen, stops.length - 1);
+  /** Counts the colours that were taken in hand. A stop has no name, and its place can change. */
+  const [hand, setHand] = useState(0);
+  const take = (i: number) => {
+    setChosen(i);
+    setHand((now) => now + 1);
+  };
+  const choose = (i: number) => i !== index && take(i);
   const stop = stops[index] as Stop;
   const bar = paints.gradientCss({ type: 'linear', angle: 0, stops }, palette);
   const start = stops[0] as Stop;
@@ -101,7 +113,7 @@ export function StopsField({ stops: given, palette, onChange }: StopsProps) {
               ),
             }}
             onClick={() => {
-              setChosen(0);
+              take(0);
               onChange(ramp.stops(palette, start.colour), false);
             }}
           />
@@ -116,7 +128,7 @@ export function StopsField({ stops: given, palette, onChange }: StopsProps) {
         onValueChange={(next, { activeThumbIndex }) => {
           const at = (next as readonly number[])[activeThumbIndex];
           if (at === undefined) return;
-          setChosen(activeThumbIndex);
+          choose(activeThumbIndex);
           onChange(paints.setStop(stops, activeThumbIndex, { at: at / 100 }), true);
         }}
       >
@@ -130,8 +142,8 @@ export function StopsField({ stops: given, palette, onChange }: StopsProps) {
                 className="stops-thumb"
                 data-chosen={i === index || undefined}
                 aria-label={`Colour ${i + 1} of ${stops.length}, ${paints.colourName(colour)}`}
-                onFocus={() => setChosen(i)}
-                onPointerDown={() => setChosen(i)}
+                onFocus={() => choose(i)}
+                onPointerDown={() => choose(i)}
               >
                 <span className="chip" style={{ background: paints.paintCss(colour, palette) }} />
               </Slider.Thumb>
@@ -162,7 +174,7 @@ export function StopsField({ stops: given, palette, onChange }: StopsProps) {
             disabled={stops.length >= paints.MOST_STOPS}
             onClick={() => {
               const added = paints.addStop(stops, palette);
-              setChosen(added.index);
+              take(added.index);
               onChange(added.stops, false);
             }}
           />
@@ -172,7 +184,7 @@ export function StopsField({ stops: given, palette, onChange }: StopsProps) {
             icon={<XIcon size={15} />}
             disabled={stops.length < 3}
             onClick={() => {
-              setChosen(Math.max(0, index - 1));
+              take(Math.max(0, index - 1));
               onChange(paints.dropStop(stops, index), false);
             }}
           />
@@ -188,6 +200,7 @@ export function StopsField({ stops: given, palette, onChange }: StopsProps) {
         </div>
       </div>
       <ColourPick
+        key={hand}
         label={`Colour ${index + 1}`}
         value={stop.colour}
         palette={palette}

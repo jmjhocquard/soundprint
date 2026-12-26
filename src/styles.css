@@ -922,8 +922,17 @@ input[type="text"]:focus-visible {
   /* These show colours, which are what they are about. */
   .chip,
   .swatches,
-  .swatches span {
+  .swatches span,
+  .ink-bar,
+  .ink > :is(.colour-name, .number, .colour-wrong),
+  .mixer-pair,
+  .fader-scale,
+  .ramp,
+  .stops-track {
     forced-color-adjust: none;
+  }
+  .stops-thumb {
+    forced-color-adjust: auto;
   }
   .forms-item[data-highlighted],
   .fonts-item[data-highlighted],

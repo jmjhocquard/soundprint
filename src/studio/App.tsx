@@ -234,13 +234,14 @@ export function App({ session, keeper, shelf, came }: Studio) {
   const [wore, setWore] = useState<{ id: string; doc: Doc } | null>(null);
   const wearPreset = ({ id, name, apply }: Preset) => {
     setWriting(null);
-    editor.edit('Use preset', apply);
-    setWore({ id, doc: editor.doc });
-    note(`${name} is on the sheet.`, {
-      label: 'Undo',
-      doc: editor.doc,
-      run: () => editor.undo(),
-    });
+    const before = editor.doc;
+    // Why it was refused is said already.
+    if (!editor.edit('Use preset', apply)) return;
+    const { doc } = editor;
+    if (doc !== before || worn !== id) setWore({ id, doc });
+    // On a sheet that had it already there is no step, and an undo would take back something else.
+    const way = doc === before ? undefined : { label: 'Undo', doc, run: () => editor.undo() };
+    note(`${name} is on the sheet.`, way);
   };
   // An undo takes it off, a redo puts it on again.
   const { states } = editor;

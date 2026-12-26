@@ -177,6 +177,64 @@ test('starts a gradient from one that is ready', async ({ studio }) => {
   await settled(studio);
 });
 
+test('goes back to the colour there was, and to the ink it followed', async ({ studio }) => {
+  const { x, y, width, height } = (await studio.locator('.desk-sheet').boundingBox()) as Rect;
+  await studio.mouse.click(x + width * 0.5, y + height * 0.9);
+  await openPart(studio, 'Colour');
+  await panel(studio).getByRole('radio', { name: 'Gradient', exact: true }).click();
+  await panel(studio).getByRole('button', { name: 'All inks' }).click();
+  const coloursOf = async () => {
+    await settled(studio);
+    const { colours } = (await documentOf(studio)).objects.find(
+      ({ kind }) => kind === 'art',
+    ) as ArtObject;
+    return colours.kind === 'ramp' ? colours.stops.map(({ colour }) => colour) : [];
+  };
+  const inks = await coloursOf();
+  expect(inks.slice(0, 2)).toEqual(['ink1', 'ink2']);
+  // The first is changed, then the second, which has a colour of its own to go back to.
+  const back = panel(studio).getByRole('button', { name: /^Back to #/ });
+  const [first, second] = [/^Colour 1 of/, /^Colour 2 of/].map((name) =>
+    panel(studio).getByRole('slider', { name }),
+  );
+  const lighter = async () => {
+    await panel(studio).getByRole('slider', { name: 'Lightness' }).focus();
+    await studio.keyboard.press('Shift+ArrowRight');
+  };
+  await first?.focus();
+  await lighter();
+  await second?.focus();
+  await expect(back).toHaveAttribute('aria-disabled', 'true');
+  await lighter();
+  const changed = await coloursOf();
+  expect(changed[0]).toMatch(/^#/);
+  expect(changed[1]).toMatch(/^#/);
+  await back.focus();
+  await studio.keyboard.press('Enter');
+  // It has done what it can, and is still where the keyboard is.
+  await expect(back).toHaveAttribute('aria-disabled', 'true');
+  await expect(back).toBeFocused();
+  expect(await coloursOf()).toEqual([changed[0], ...inks.slice(1)]);
+  while (await studio.getByRole('button', { name: /^Undo/ }).isEnabled()) {
+    await studio.getByRole('button', { name: /^Undo/ }).click();
+  }
+  await settled(studio);
+});
+
+test('mixes the ink that takes the place of a new main ink from where it stands', async ({
+  studio,
+}) => {
+  const { inks } = (await documentOf(studio)).palette;
+  await openPart(studio, 'Colour');
+  await panel(studio).getByRole('button', { name: 'Mix ink 2' }).click();
+  const mixer = studio.getByRole('dialog', { name: 'Ink 2' });
+  await mixer.getByRole('button', { name: 'Make this the main ink' }).click();
+  const back = mixer.getByRole('button', { name: `Back to ${inks[0]}, as it was` });
+  await expect(back).toHaveAttribute('aria-disabled', 'true');
+  await studio.keyboard.press('Escape');
+  expect((await documentOf(studio)).palette.inks).toEqual([inks[1], inks[0], ...inks.slice(2)]);
+});
+
 test('says when words are hard to read, and makes them readable', async ({ studio }) => {
   const { palette } = await documentOf(studio);
   await openPart(studio, 'Colour');

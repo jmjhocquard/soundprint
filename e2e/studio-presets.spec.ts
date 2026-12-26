@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import type { ArtObject, Doc } from '../src/doc/types.ts';
 import { COLLECTIONS } from '../src/presets/library.ts';
 import { PRESETS as FIRST } from '../src/v1/presets.ts';
-import { expect, openPanel, saveDocument, settled, stage, test } from './studio.ts';
+import { expect, openPanel, openPart, saveDocument, settled, stage, test } from './studio.ts';
 
 const every = COLLECTIONS.reduce((sum, { recipes }) => sum + recipes.length, FIRST.length);
 const gallery = COLLECTIONS.find(({ name }) => name === 'Minimal Gallery')?.recipes.length ?? 0;
@@ -87,6 +87,32 @@ test('puts a preset on the sheet in one step, and keeps the words and what was a
   await studio.getByRole('button', { name: 'Undo use preset' }).click();
   await settled(studio);
   expect(await documentOf(studio)).toEqual(before);
+});
+
+test('offers to undo a preset only where it changed the sheet', async ({ studio }) => {
+  const wear = async () => {
+    await open(studio);
+    await search(studio).fill('quartet');
+    await card(studio, 'quartet').click();
+    await expect(browser(studio)).toBeHidden();
+    await settled(studio);
+  };
+  const message = studio.locator('.message').filter({ hasText: 'Quartet is on the sheet.' });
+  const undo = message.getByRole('button', { name: 'Undo', exact: true });
+  await wear();
+  await expect(undo).toBeVisible();
+  await openPanel(studio, 'Settings');
+  await openPart(studio, 'Words');
+  await studio.getByRole('textbox', { name: 'Title', exact: true }).fill('Kept');
+  await settled(studio);
+  await expect(undo).toBeHidden();
+  await message.getByRole('button', { name: 'Close' }).click();
+  // The sheet has it already, so an undo would take the title. The message is read
+  // once: it goes by itself, and nothing would be left to find in it.
+  await wear();
+  await expect(message).toBeVisible();
+  expect(await undo.count()).toBe(0);
+  expect((await documentOf(studio)).details.title).toBe('Kept');
 });
 
 test('shows and uses presets in the colours and the lettering of the sheet', async ({ studio }) => {

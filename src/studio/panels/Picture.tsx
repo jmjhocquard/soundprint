@@ -34,7 +34,7 @@ const TREATMENTS: readonly { id: Treatment; name: string }[] = [
 export function PicturePanel({ session, editor, view, objects, onPicture }: PictureProps) {
   const [first] = objects as readonly [ImageObject, ...ImageObject[]];
   const { palette } = view.doc;
-  const edit = (label: string, part: Partial<ImageObject>, gesture?: string): void =>
+  const edit = (label: string, part: Partial<ImageObject>, gesture?: string) =>
     editor.edit(
       label,
       (now, seen) =>
@@ -146,7 +146,7 @@ export function TexturePanel({ editor, view, objects }: TextureProps) {
     label: string,
     change: (object: TextureObject) => TextureObject,
     gesture?: string,
-  ): void =>
+  ) =>
     editor.edit(
       label,
       (now, seen) =>

@@ -134,7 +134,7 @@
   background: var(--panel);
 }
 .desk-inspector[data-of="sheet"] {
-  grid-template: "parts end" 40px "body body" minmax(0, 1fr) / minmax(0, 1fr) auto;
+  grid-template: "parts end" minmax(40px, auto) "body body" minmax(0, 1fr) / minmax(0, 1fr) auto;
 }
 .desk-inspector[data-of="sheet"] .tab {
   min-height: 40px;
@@ -202,16 +202,18 @@
 .tab[data-active] {
   color: var(--ink);
 }
-/* It runs from the last part to the next. Only painting: the list is cut to where the part stands. */
+/* It runs from the last part to the next, also where the parts are wider than their row and scroll. */
 .tab-ink {
   position: absolute;
-  right: 0;
   bottom: 0;
   left: 0;
+  width: var(--active-tab-width);
   height: 3px;
   background: var(--accent);
-  clip-path: inset(0 var(--active-tab-right) 0 var(--active-tab-left));
-  transition: clip-path var(--enter) var(--out);
+  transform: translateX(var(--active-tab-left));
+  transition:
+    transform var(--enter) var(--out),
+    width var(--enter) var(--out);
 }
 .tab:focus-visible {
   outline-offset: -2px;
@@ -1001,7 +1003,12 @@ input[aria-invalid="true"] {
   color: var(--soft);
 }
 .ink .colour-wrong {
-  color: var(--ink);
+  padding: 0 10px 6px;
+  color: inherit;
+  pointer-events: none;
+}
+.ink input[aria-invalid="true"] {
+  outline-color: currentcolor;
 }
 @media (pointer: coarse) {
   .ink .button-bare {
@@ -4284,11 +4291,8 @@ body:has(.shade) .info {
   .num .number {
     border: 0;
   }
-  .tab {
-    border-bottom: 3px solid Canvas;
-  }
-  .tab[data-active] {
-    border-bottom-color: Highlight;
+  .tab-ink {
+    background: Highlight;
   }
   .dock button[aria-pressed="true"],
   .browser-shelf[aria-pressed="true"],
@@ -4300,6 +4304,7 @@ body:has(.shade) .info {
 /* The names of the fonts are drawings in black. */
 @media (forced-colors: active) and (prefers-color-scheme: dark) {
   .fonts-item img,
+  .font-pick .pick-field img,
   .browser-name {
     filter: invert(1);
   }
