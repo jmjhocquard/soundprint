@@ -99,7 +99,7 @@ async function wear(page: Page, preset: string): Promise<void> {
   await settled(page);
 }
 
-/** Closes the message that lies over the foot of the sheet. */
+/** Closes the message beside the sheet. */
 async function dismiss(page: Page): Promise<void> {
   const message = page.locator('.message').filter({ hasText: 'is on the sheet' });
   await message.getByRole('button', { name: 'Close' }).click();

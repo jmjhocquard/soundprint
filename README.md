@@ -47,7 +47,7 @@ All under free licences, sorted by style, job, foundry and language, and shown i
 
 <p>
   <img src="docs/screenshots/tablet.png" height="420" alt="The studio on a tablet, with the settings under the sheet" />
-  <img src="docs/screenshots/mobile.png" height="420" alt="The studio on a phone, with the sheet above a panel of settings" />
+  <img src="docs/screenshots/mobile.png" height="420" alt="The studio on a phone: the sound in one line at the top, and the poster hanging from it" />
 </p>
 
 It works on phones and tablets too, with a finger, a mouse or only a keyboard.
